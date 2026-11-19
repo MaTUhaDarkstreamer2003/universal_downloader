@@ -1,95 +1,229 @@
 # Universal Downloader
 
-**Current version:** `0.30.0`  
-**Platform:** Chromium extensions (Manifest V3)  
-**Primary UI:** browser side panel, with popup entry point  
-**Project status:** working development build; site support varies by adapter.
+**Текущая базовая версия:** `0.30.0`  
+**Платформа:** расширение Chromium / Manifest V3 (основной браузер для проверки — Microsoft Edge).  
+**Статус:** рабочая база для дальнейшей разработки. Поддержка конкретных сайтов зависит от адаптера и может меняться вместе с самим сайтом.
 
-Universal Downloader scans media on supported pages and sends the results to a shared gallery and download pipeline. The project keeps site-specific extraction logic in separate content scripts so that one site's API changes are less likely to affect another adapter.
+Universal Downloader предназначен для поиска и пакетного сохранения медиа со страниц сайтов. Основная цель проекта — автоматизировать сбор и загрузку выбранных файлов, а не имитировать ручное сохранение каждого отдельного элемента.
 
-## Supported sites and current status
+> Этот README описывает направление развития и правила работы над проектом. Фактическое состояние функций сверяется с кодом и проверяется отдельно; пункты дорожной карты не означают, что они уже реализованы.
 
-| Site / adapter | Entry points and capabilities | Status |
-|---|---|---|
-| Pinterest (`content.js`) | Boards, board sections, profiles, images, videos and multi-media/carousel pins | Existing, mature adapter; preserve its behavior when changing shared code |
-| Pixiv (`pixiv_content.js`) | Artwork pages, user illustrations, manga, bookmarks, multi-page works and Ugoira | Manually tested by the project owner |
-| Booru family (`booru_content.js`) | Danbooru, Gelbooru-family sites, Moebooru-family sites, Rule34 HTML mode, e621 and e926; pagination and configurable result limit | Existing hosts reported manually tested; Rule34 HTML mode recently tested by the project owner; e621/e926 added in 0.30.0 and require manual testing |
-| JoyReactor (`joyreactor_content.js`) | Tag/search pages, GraphQL-based post collection, multiple media items and SFW/NSFW filtering based on the site's visible switch | Manually tested by the project owner |
+---
 
-### Booru hosts configured in `manifest.json`
+## 1. Принципы проекта
 
-- e621 / e926: `e621.net`, `e926.net` — added in 0.30.0; uses the posts JSON endpoint and a browser-compatible `_client` identifier; not yet manually tested.
-- Danbooru: `donmai.us`
-- Gelbooru family: `gelbooru.com`, `safebooru.org`, `xbooru.com`, `realbooru.com`, `tbib.org`, `hypnohub.net`
-- Rule34: `rule34.xxx` — HTML-based search/post extraction, with a global request pace and retries for temporary rate limits; manually tested by the project owner
-- Moebooru family: `yande.re`, `konachan.com`, `konachan.net`
+1. **Сначала надёжность, затем новые функции.** Существующие рабочие адаптеры нельзя ломать ради общей архитектуры.
+2. **Оригинал — полноценный режим.** Если выбран режим Original, файл сохраняется без изменения разрешения, качества и формата. Это относится и к очень большим изображениям (в том числе 32K+).
+3. **Обработка только по явному выбору.** Сжатие, изменение разрешения и перекодирование не должны происходить незаметно.
+4. **Пакетная загрузка — основной сценарий.** Отдельная функция имитации правого клика / Ctrl+S не является приоритетом.
+5. **Сайт-адаптеры отделены от общей загрузки.** Адаптер находит медиа; общая система отвечает за фильтры, очередь, имена файлов, загрузку и историю.
+6. **Без обхода ограничений доступа.** Не обходить приватность, платный доступ, CAPTCHA и требования авторизации. Использовать только контент и сессию, к которым пользователь имеет обычный доступ.
 
-JoyReactor host patterns currently include `joyreactor.cc`, `safereactor.cc`, `reactor.cc` and `joyreactor.com`.
+## 2. Текущая база 0.30.0
 
-This list describes the hosts configured in the current manifest; it is not a guarantee that every page type or API variant on each host is supported.
+Ниже перечислено то, что описано в текущей кодовой базе и документации. Это не гарантия работы каждого типа страниц на каждом сайте: необходимы ручные проверки в браузере.
 
-## Shared downloader
-
-The common UI and download flow are in `popup.js`; both `popup.html` and `sidepanel.html` load this file. Depending on the adapter, the shared flow includes scanning, a media gallery, selection, filename settings, download history and folder/ZIP output.
-
-The UI includes a configurable Booru result limit. Current options are 200, 500, 1,000, 5,000 or unlimited results. Unlimited mode can use substantial memory on large searches.
-
-Download history is stored locally in the browser. The extension does not implement cloud history synchronization.
-
-## Pixiv Ugoira
-
-Pixiv Ugoira is retrieved as a ZIP of image frames plus per-frame delays. The adapter downloads and parses that archive locally, decompresses supported entries with the browser's native `DecompressionStream`, draws frames to a canvas and records the animation with `MediaRecorder`.
-
-- Output format: **WebM**, not MP4.
-- The implementation does not load `fflate`, `unpkg` or another executable library from a CDN at runtime.
-- The ZIP parser targets the usual Ugoira archive layout and supports stored (method 0) and DEFLATE (method 8) entries.
-- Large animations are processed in memory; unusually large files may be memory-intensive.
-
-See `PIXIV_ADAPTER_README.txt` and `UGOIRA_README.txt` for implementation notes.
-
-## Project layout
-
-| File / directory | Purpose |
+| Адаптер | Реализованные направления |
 |---|---|
-| `manifest.json` | MV3 manifest, permissions, host patterns, content-script routing and DNR configuration |
-| `background.js` | Service worker, downloads, side-panel handling, local history and network-related behavior |
-| `popup.html` | Popup UI shell |
-| `sidepanel.html` | Side-panel UI shell |
-| `popup.js` | Shared UI, scan orchestration, gallery, settings and download pipeline |
-| `content.js` | Pinterest adapter |
-| `pixiv_content.js` | Pixiv adapter, including Ugoira handling |
-| `booru_content.js` | Danbooru/Gelbooru/Moebooru-family, Rule34 HTML, e621 and e926 adapter |
-| `joyreactor_content.js` | JoyReactor adapter |
-| `rules/cdn_rules.json` | Active declarativeNetRequest rules, including Pixiv CDN Referer and Gelbooru Referer handling |
-| `icons/` | Extension icons |
-| `PIXIV_ADAPTER_README.txt` | Pixiv-specific notes |
-| `UGOIRA_README.txt` | Ugoira conversion notes |
+| Pinterest (`content.js`) | Доски, разделы, профили, изображения, видео и медиа в каруселях |
+| Pixiv (`pixiv_content.js`) | Страницы работ, иллюстрации пользователя, манга, закладки, многостраничные работы и Ugoira |
+| Booru (`booru_content.js`) | Danbooru-, Gelbooru- и Moebooru-подобные сайты, Rule34 HTML-режим, e621/e926 |
+| JoyReactor (`joyreactor_content.js`) | Сбор публикаций и нескольких медиа с поддерживаемых страниц |
 
-## Development notes
+### Важные известные особенности
 
-- Keep site-specific parsing in that site's adapter where practical.
-- Avoid rewriting the established Pinterest/Pixiv paths while integrating a new site unless a concrete regression or shared architectural need is demonstrated.
-- `manifest.json` is the source of truth for the release version and site routing.
-- When changing supported host patterns, check both `host_permissions` and `content_scripts.matches`.
-- Treat a JavaScript syntax check as a basic sanity check only: it does not prove that an adapter works against a live site's current API.
+- **Rule34:** в 0.30.0 используется HTML-поиск и извлечение страниц публикаций. В коде есть два параллельных обработчика страниц постов, общий интервал запуска запросов около 500 мс и повторы для временных ответов 429/503.
+- **Rule34 — известная проблема:** владелец проекта сообщил, что небольшие подборки (до 9 изображений) работают хорошо, но при больших подборках, примерно от двух страниц, анализ может завершаться HTTP 403. После регистрации стало лучше, но анализ остаётся медленным. Скачивание уже найденных файлов проходит сравнительно быстро. Это отдельная приоритетная задача на диагностику; точную причину 403 ещё предстоит подтвердить.
+- **Pixiv Ugoira:** кадры ZIP преобразуются в WebM браузерными средствами. Это не универсальный видеоконвертер и не MP4-конвертация.
+- **История загрузок:** хранится локально в браузере; облачная синхронизация истории не реализована.
+- **e621/e926:** поддержка добавлена в 0.30.0; требуется отдельная ручная проверка в Edge.
+- Автоматическое определение сайта уже предусмотрено текущей схемой маршрутизации. Его нужно сохранить и проверить при рефакторинге, а не создавать заново без необходимости.
 
-## Verification performed for this package
+### Основные файлы
 
-The source package was checked for:
-- valid JSON in `manifest.json` and the active DNR rules file;
-- JavaScript syntax with `node --check`;
-- existence of manifest-referenced scripts, HTML entry points, icons and the active rules file.
+| Файл | Назначение |
+|---|---|
+| `manifest.json` | MV3-манифест, разрешения, маршрутизация сайтов и правила |
+| `background.js` | Service Worker, загрузки, боковая панель, локальная история |
+| `popup.js` | Общая логика интерфейса, сканирования, галереи и загрузки |
+| `popup.html`, `sidepanel.html` | Оболочки интерфейса |
+| `content.js` | Pinterest |
+| `pixiv_content.js` | Pixiv и Ugoira |
+| `booru_content.js` | Booru-семейство, Rule34, e621/e926 |
+| `joyreactor_content.js` | JoyReactor |
+| `rules/cdn_rules.json` | Активные declarativeNetRequest-правила |
+| `PIXIV_ADAPTER_README.txt`, `UGOIRA_README.txt` | Дополнительные заметки по Pixiv/Ugoira |
 
-These checks do **not** replace manual browser testing. The project owner reports that the existing adapters work during manual checks, including the new Rule34 HTML path. e621/e926 support is new in 0.30.0 and has not yet been manually tested in the owner’s Edge browser.
+---
 
-## Version notes
+## 3. Дорожная карта
 
-### 0.30.0
-- Adds e621.net and e926.net support through their posts JSON endpoint.
-- Improves Rule34 HTML scanning by overlapping two post-page fetch workers while globally spacing requests to about two per second; retries temporary 429/503 responses with backoff.
-- Updates the Booru adapter documentation and supported host routing.
-- New e621/e926 support still needs manual browser testing.
+Номера версий предварительные. После технического аудита этапы можно объединить, разделить или перенумеровать.
 
-### 0.29.0
-- Includes Pinterest and Pixiv adapters plus Booru-family and JoyReactor adapters.
-- Adds a configurable Booru result limit and routes supported site pages to their respective adapters.
+### Этап 0 — стабилизация 0.30.x
+
+**Приоритет: высокий.**
+
+- Провести аудит фактического состояния всех адаптеров.
+- Исправить или локализовать проблему Rule34 с HTTP 403 на больших подборках.
+- Сократить лишние запросы при анализе Rule34 и разобраться, почему анализ значительно медленнее самой загрузки.
+- Проверить пагинацию, повторные запросы, поведение при 403/429/5xx и корректность извлечения именно оригиналов.
+- Проверить e621/e926 вручную.
+- Не ухудшить скорость скачивания уже найденных файлов.
+
+### 0.31 — общая архитектура
+
+- Ввести единое представление найденного медиа: тип, источник, имя, размеры (если известны), сайт, публикация и статус.
+- Разделить ответственность адаптеров и общего загрузчика.
+- Сохранить существующее автоопределение сайта.
+- Подготовить общие интерфейсы для сканера, фильтров, очереди и обработки.
+- Не переписывать стабильные адаптеры без конкретной необходимости.
+
+### 0.32 — Universal Scan
+
+На обычных страницах искать доступные медиа через:
+
+- `img`, `src`, `srcset`, `currentSrc` и `picture`;
+- `video` и `source`;
+- GIF и анимированные изображения;
+- CSS `background-image`;
+- ленивые атрибуты вроде `data-src` и `data-original`;
+- прямые ссылки на медиа и доступные странице данные с URL медиа.
+
+Показывать найденные элементы, типы и доступные метаданные; дать фильтры и выбор перед пакетной загрузкой.
+
+Универсальный сканер не гарантирует получение защищённых, закрытых, зашифрованных или сложных потоковых медиа. Для сайтов с нестандартной логикой потребуется специализированный адаптер.
+
+**Fallback:** отдельно исследовать ограниченный запасной способ для страниц, где оригинал недоступен обычным путём. Захват изображения/видимой области может рассматриваться только как явно обозначенный неоригинальный вариант с предупреждением о потере качества. Не подменять им загрузку оригинала.
+
+### 0.33 — общая очередь загрузки
+
+- Общая очередь для нескольких страниц и сайтов.
+- Добавление выбранных результатов сканирования.
+- Ограничение одновременных загрузок.
+- Пауза/продолжение там, где это поддерживается.
+- Отмена отдельных файлов и очистка ожидающих элементов.
+- Повтор неудачных загрузок.
+- Прогресс и понятные причины ошибок.
+- Восстановление очереди после перезапуска браузера, насколько позволяет хранилище.
+- Пакетное добавление нескольких открытых вкладок с предварительным просмотром состава.
+
+### 0.34 — обработка изображений
+
+Режимы:
+
+- **Original:** исходный файл без изменения разрешения, качества и формата.
+- Сжатие без обязательного уменьшения разрешения.
+- Ограничение максимальной ширины/высоты.
+- Пользовательские размеры.
+- Комбинация изменения разрешения и качества.
+
+**Критическое требование:** Original должен сохранять даже экстремально большие изображения (например, 32K+) без автоматического уменьшения, перекодирования или сжатия.
+
+Для обработанных файлов предусмотреть ползунок качества, размеры, сохранение пропорций, выбор поддерживаемого формата и необязательное ограничение размера файла. Учитывать память при обработке больших изображений; сбой обработки не должен мешать сохранению оригинала.
+
+### 0.35 — GIF и видео
+
+- Скачивание исходного видео без перекодирования.
+- Сохранение оригинального GIF.
+- GIF → WebM.
+- Видео → WebM и MP4, если это поддерживается браузером и выбранным кодеком.
+- Настройки качества/битрейта и размера для преобразованных файлов.
+- Оценить FFmpeg WebAssembly для более широкой поддержки кодеков; загружать тяжёлый модуль только по запросу.
+- Не считать существующую Ugoira-конвертацию универсальным видеоконвертером.
+
+### 0.36 — X / Twitter
+
+- Изображения, в том числе несколько в публикации.
+- Видео и доступные оригиналы.
+- Профили/ленты и пагинация, если это можно поддерживать устойчиво.
+- До реализации исследовать текущую структуру сайта, доступность медиа и требования к сессии.
+
+### 0.37 — VK
+
+- Фотоальбомы и отдельные фотографии.
+- Вложения в публикациях и альбомы сообществ.
+- Видео — отдельным подэтапом после исследования доступного способа получения.
+
+### 0.38 — Instagram
+
+- Публикации и карусели.
+- Reels и видео.
+- Доступные публикации профилей.
+- До реализации исследовать требования к сессии и ограничения сайта.
+
+### 0.39 — интерфейс и локализация
+
+- Единый набор аккуратных SVG-иконок вместо разрозненных emoji.
+- Простой основной экран и понятный сценарий сканирования.
+- Настройки не должны сбрасывать результаты уже просканированной страницы.
+- Понятные статусы, ошибки и счётчики.
+- Локализации: русский, английский, немецкий, французский, испанский, японский, упрощённый китайский, корейский, польский и португальский.
+- Украинскую локализацию не добавлять.
+- Импорт/экспорт настроек и профили: Original, Compact, Images Only, Video Only, Custom.
+
+### 0.40 — стабилизация
+
+- Регрессионные проверки всех существующих адаптеров.
+- Большие подборки и длинные очереди.
+- Миграция/совместимость истории и настроек.
+- Обработка HTTP 403/429/5xx и ограничений частоты запросов.
+- Контроль памяти и очистка временных ресурсов.
+- Проверки в Microsoft Edge и Chromium.
+
+---
+
+## 4. Дополнительные функции в общем плане
+
+- Умные фильтры по типу, разрешению, формату и размеру.
+- Повтор неудачных загрузок.
+- Пакетная загрузка из нескольких вкладок.
+- Импорт и экспорт настроек.
+- URL-список для добавления нескольких страниц.
+- Предпросмотр и оценка количества/общего объёма, если данные доступны.
+
+## 5. Что не входит в ближайший план
+
+- Автоматическая загрузка всего со всех вкладок без предварительного просмотра и подтверждения.
+- Облачная синхронизация истории.
+- Внешний сервер для конвертации.
+- Обход авторизации, CAPTCHA, приватных или платных материалов.
+- Полноценный редактор изображений/видео.
+- Отдельный формальный бенчмарк производительности.
+- Самостоятельная функция эмуляции правого клика и Ctrl+S.
+
+---
+
+## 6. Правила работы с Git
+
+В проекте используются две основные ветки:
+
+- **`main`** — стабильная версия, принятая владельцем проекта.
+- **`develop`** — разработка, исправления и тестовые изменения.
+
+Правила:
+
+1. Новые функции и исправления сначала вносятся в `develop`.
+2. После изменений проверяются затронутые файлы, синтаксис и доступные тесты.
+3. Изменения в `main` не переносятся автоматически.
+4. Для принятия версии создаётся Pull Request из `develop` в `main`.
+5. Владелец проекта проверяет результат и сам решает, принимать ли Pull Request.
+6. Не выполнять force-push и не переписывать историю веток без отдельного согласования.
+7. Перед крупными изменениями фиксировать исходное состояние и кратко описывать затронутые файлы.
+
+**Критически важно:** непроверенная версия в `develop` не должна становиться основной без явного решения владельца.
+
+---
+
+## 7. Ближайший следующий шаг
+
+Провести полный технический аудит версии 0.30.0:
+
+1. Сверить манифест, структуру файлов, разрешения и маршрутизацию.
+2. Проверить реальные реализации Pinterest, Pixiv, Booru/Rule34 и JoyReactor.
+3. Отметить функции как реализованные, частично реализованные или отсутствующие.
+4. Диагностировать Rule34 на больших подборках.
+5. Определить, какие части можно безопасно переиспользовать для Universal Scan и общей очереди.
+6. Подготовить архитектуру 0.31 без необоснованной переписи существующего кода.
+
+Изменения в этом репозитории должны быть небольшими, проверяемыми и сначала попадать в `develop`.
