@@ -1,0 +1,130 @@
+{
+  "manifest_version": 3,
+  "name": "Universal Downloader",
+  "version": "0.30.0",
+  "description": "Universal media downloader with Pinterest, Pixiv, Booru, e621/e926 and JoyReactor support.",
+  "permissions": [
+    "sidePanel",
+    "activeTab",
+    "downloads",
+    "storage",
+    "unlimitedStorage",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "https://pinterest.com/*",
+    "https://*.pinterest.com/*",
+    "https://pinimg.com/*",
+    "https://*.pinimg.com/*",
+    "https://www.pixiv.net/*",
+    "https://*.pixiv.net/*",
+    "https://*.pximg.net/*",
+    "https://*.donmai.us/*",
+    "https://*.gelbooru.com/*",
+    "https://*.rule34.xxx/*",
+    "https://*.yande.re/*",
+    "https://*.safebooru.org/*",
+    "https://*.konachan.com/*",
+    "https://*.konachan.net/*",
+    "https://*.xbooru.com/*",
+    "https://*.realbooru.com/*",
+    "https://*.tbib.org/*",
+    "https://*.hypnohub.net/*",
+    "https://*.joyreactor.cc/*",
+    "https://*.safereactor.cc/*",
+    "https://*.reactor.cc/*",
+    "https://*.joyreactor.com/*",
+    "https://e621.net/*",
+    "https://*.e621.net/*",
+    "https://e926.net/*",
+    "https://*.e926.net/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://pinterest.com/*",
+        "https://*.pinterest.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.pixiv.net/*",
+        "https://pixiv.net/*"
+      ],
+      "js": [
+        "pixiv_content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.donmai.us/*",
+        "https://*.gelbooru.com/*",
+        "https://*.rule34.xxx/*",
+        "https://*.yande.re/*",
+        "https://*.safebooru.org/*",
+        "https://*.konachan.com/*",
+        "https://*.konachan.net/*",
+        "https://*.xbooru.com/*",
+        "https://*.realbooru.com/*",
+        "https://*.tbib.org/*",
+        "https://*.hypnohub.net/*",
+        "https://e621.net/*",
+        "https://*.e621.net/*",
+        "https://e926.net/*",
+        "https://*.e926.net/*"
+      ],
+      "js": [
+        "booru_content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.joyreactor.cc/*",
+        "https://*.safereactor.cc/*",
+        "https://*.reactor.cc/*",
+        "https://*.joyreactor.com/*"
+      ],
+      "js": [
+        "joyreactor_content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "16": "icons/convertico-icon_16x16.png",
+    "32": "icons/convertico-icon_32x32.png",
+    "48": "icons/convertico-icon_48x48.png",
+    "128": "icons/convertico-icon_128x128.png"
+  },
+  "action": {
+    "default_title": "Universal Downloader",
+    "default_icon": {
+      "16": "icons/convertico-icon_16x16.png",
+      "32": "icons/convertico-icon_32x32.png",
+      "48": "icons/convertico-icon_48x48.png",
+      "128": "icons/convertico-icon_128x128.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "version_name": "Universal Downloader v0.30.0 PRO",
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "cdn_rules",
+        "enabled": true,
+        "path": "rules/cdn_rules.json"
+      }
+    ]
+  }
+}

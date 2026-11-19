@@ -1,0 +1,2870 @@
+document.addEventListener('DOMContentLoaded', () => {
+  let keepAlivePort = chrome.runtime.connect({ name: 'keepAlive' });
+  setInterval(() => {
+    try {
+      keepAlivePort.postMessage({ ping: true });
+    } catch (e) {
+      keepAlivePort = chrome.runtime.connect({ name: 'keepAlive' });
+    }
+  }, 20000);	
+	
+	
+  const boardDisplay = document.getElementById('boardDisplay');
+  const boardStats = document.getElementById('boardStats');
+  const analyzeBtn = document.getElementById('analyzeBtn');
+  const selectAllBtn = document.getElementById('selectAllBtn');
+  const unselectAllBtn = document.getElementById('unselectAllBtn');
+  const selectNewBtn = document.getElementById('selectNewBtn');
+  const unselectVideosBtn = document.getElementById('unselectVideosBtn');
+  const unselectImagesBtn = document.getElementById('unselectImagesBtn');
+  const imageFormatSelect = document.getElementById('imageFormat');
+  const settingsBtn = document.getElementById('settingsBtn');
+  const backFromSettingsBtn = document.getElementById('backFromSettingsBtn');
+  const mainView = document.getElementById('mainView');
+  const welcomeView = document.getElementById('welcomeView');
+  const settingsView = document.getElementById('settingsView');
+  const previewColumnsSelect = document.getElementById('previewColumns');
+  const filenamePatternSelect = document.getElementById('filenamePattern');
+  const customFilenamePatternInput = document.getElementById('customFilenamePattern');
+  const languageSelect = document.getElementById('languageSelect');
+  const filenameBuilder = document.getElementById('filenameBuilder');
+  const filenameSeparator = document.getElementById('filenameSeparator');
+  const filenameBuilderPreview = document.getElementById('filenameBuilderPreview');
+  const filenameBuilderExample = document.getElementById('filenameBuilderExample');
+  const resetFilenameTemplateBtn = document.getElementById('resetFilenameTemplateBtn');
+  const previewColumnsValue = document.getElementById('previewColumnsValue');
+  const clearCurrentHistoryBtn = document.getElementById('clearCurrentHistoryBtn');
+  const clearAllHistoryBtn = document.getElementById('clearAllHistoryBtn');
+  const clearHistoryStatus = document.getElementById('clearHistoryStatus');
+  const downloadBtn = document.getElementById('fetchBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const retryBtn = document.getElementById('retryBtn');
+  const statusDiv = document.getElementById('status');
+  const progressFill = document.getElementById('progressFill');
+  const logDiv = document.getElementById('log');
+  const saveFolderBtn = document.getElementById('saveFolderBtn');
+  const saveZipBtn = document.getElementById('saveZipBtn');
+  const folderNameInput = document.getElementById('folderName');
+  const gallery = document.getElementById('gallery');
+  const selectionInfo = document.getElementById('selectionInfo');
+  const profileView = document.getElementById('profileView');
+  const profileDisplay = document.getElementById('profileDisplay');
+  const profileSelectionInfo = document.getElementById('profileSelectionInfo');
+  const profileBoardList = document.getElementById('profileBoardList');
+  const profileSelectAllBtn = document.getElementById('profileSelectAllBtn');
+  const profileUnselectAllBtn = document.getElementById('profileUnselectAllBtn');
+  const profileAnalyzeBtn = document.getElementById('profileAnalyzeBtn');
+  const profileStatus = document.getElementById('profileStatus');
+
+  let currentJob = null;
+  let lastFailedPins = [];
+  let lastFolderName = '';
+  let lastSaveMode = 'folder';
+  let currentSaveMode = 'folder';
+  let allPins = [];
+  let analysisStats = null;
+  let downloadHistory = []; 
+  let analyzedTabId = null;
+  let analysisInProgress = false;
+  let analysisStartedAt = 0;
+  let analysisTimer = null;
+  let analysisCancelRequested = false;
+  let resumeDownloadPins = [];
+  let resumeAction = null; 
+  let currentPageMode = 'board';
+  let profileBoards = [];
+  let currentProfile = null;
+  let profileStage = 'boards';
+
+  const pageStateCache = new Map();
+  let currentContextKey = null;
+  let currentPageUrl = '';
+
+  const LOCALES = {
+    ru: {
+      appTitle:'📌 Pinterest Downloader',settings:'⚙️ Настройки',readyTitle:'Готово к работе',welcomeText:'Откройте доску или профиль и нажмите «Сканировать».<br>Переходы по Pinterest не запускают анализ автоматически.',scan:'🔍 Сканировать',boardLabel:'Доска: ',profileLabel:'Профиль: ',detecting:'Определяем...',analyzingBoard:'⏳ Анализируем доску...',selectAll:'Выбрать все',clearSelection:'Снять выбор',onlyNew:'Только новые',removeVideos:'Снять видео',removeImages:'Снять картинки',refresh:'↻ Обновить',media:'Медиа',selectedZero:'Выбрано: 0 / 0',saveAs:'Сохранить как:',folder:'📁 Папка',zip:'📦 ZIP',folderArchiveName:'Имя папки / архива:',autoBoardName:'авто (имя доски)',downloadSelected:'⬇ Скачать выбранное',stop:'⏹ Стоп',retryFailed:'↻ Повторить неудачные',profileBoards:'Доски профиля',analyzeSelectedBoards:'📥 Загрузить выбранные доски',profileHint:'Выберите одну или несколько досок. После анализа медиа из них появятся в общей галерее, где можно снять отдельные элементы перед скачиванием.',back:'← Назад',imageDownload:'Скачивание изображений',imageFormatLabel:'Формат изображений (видео всегда MP4)',original:'Оригинал',filenameLabel:'Имя файла',nameNumber:'00001',nameNumberTitle:'00001 — Название',nameTitleNumber:'Название — 00001',nameTitle:'Название',nameId:'ID',nameCustom:'Настроить вручную',customTemplatePlaceholder:'Например: {n} — {title}',customHelp:'В поле «Шаблон» можно писать любой свой текст. Например, добавить слово <b>помидор</b> — оно будет в имени каждого файла. Можно использовать: <b>{n}</b> — номер, <b>{title}</b> — название, <b>{id}</b> — ID пина, <b>{ext}</b> — расширение. Всё остальное останется в имени каждого файла.',boardSections:'Разделы доски',sectionHelp:'Каждый раздел сохраняется в отдельную папку внутри доски. Пины без раздела остаются в корне доски.',language:'🌐 Язык',languageLabel:'Язык интерфейса',languageAuto:'Автоматически',languageHelp:'«Автоматически» использует язык браузера. Если перевод недоступен, используется English.',gallery:'Галерея',previewColumns:'Превью в ряд: ',downloadHistory:'История скачиваний',clearBoardHistory:'🗑️ Очистить историю этой доски',clearAllHistory:'💣 Очистить историю всех досок',historyHelp:'Очистка истории не удаляет уже скачанные файлы с диска.', booruDepth: '🔍 Глубина поиска Booru', booruLimitLabel: 'Максимум файлов для загрузки', booruLimit200: '200 медиа', booruLimit500: '500 медиа (Оптимально)', booruLimit1000: '1000 медиа', booruLimit5000: '5000 медиа (Глубокий поиск)', booruLimitUnlimited: 'Без лимита (⚠️ ест много RAM!)', booruHelp: 'Применяется к Danbooru, Gelbooru, Rule34 и подобным сайтам при сканировании по тегам.',
+      namesStructure:'📁 Имена и структура',builderHelp:'Соберите имя из готовых элементов:',tokenNumber:'Номер',tokenTitle:'Название',tokenPinId:'ID пина',separatorLabel:'Разделитель',separatorSpace:'Пробел',separatorNone:'Без разделителя',templateLabel:'Шаблон:',exampleLabel:'Пример:',resetTemplate:'↺ Сбросить шаблон',templateCodeLabel:'Код:',mainHint:'Статистика и галерея загружаются автоматически при открытии панели. История хранится локально; неудачные и остановленные загрузки можно повторить.',profileLoadError:'Не удалось получить список досок профиля.',
+      analysisElapsed:'⏱️ Анализ: {time}',stoppingAnalysis:'⏹ Останавливаем анализ...',analysisStopped:'⏹ Анализ остановлен. Нажмите «Продолжить», чтобы запустить его снова.',profileAnalyzing:'🔍 Анализируем {done}/{total} досок...',foundMedia:'Найдено медиа: {count}',imagesCount:'Картинок: {count}',videosCount:'Видео: {count}',downloadedTotal:'Скачано всего: {count}',selectedSummary:'Выбрано: {selected} / {total}',analysisDone:'✅ Анализ завершён за {time}. Выбрано {selected} из {total}',historyFormatHelp:'Скачивание одного и того же медиа в разных форматах считается отдельными загрузками в истории.',profileRefreshing:'🔍 Обновляем список досок...',profileLoading:'⏳ Загружаем доски...',profileFound:'Найдено досок: {count}. Выберите нужные и нажмите «Загрузить выбранные доски».',profileListLoading:'Загрузка списка досок…',profilePinCount:'{count} пинов',profileNoPinCount:'Количество пинов неизвестно',profileHeader:'Профиль: {name} · {count} досок',profileDone:'✅ Анализ профиля завершён за {time}. Выбрано {selected} из {total}',profileReady:'✅ Готово: {count} досок, {media} уникальных медиа.',selectBoardWarning:'⚠️ Выберите хотя бы одну доску.',selectMediaWarning:'⚠️ Выберите хотя бы одно медиа.',stopButton:'⏹ Стоп',continueButton:'▶ Продолжить',stopLoading:'⏳ Остановка...',starting:'⏳ Запуск...',secondUnit:'с',minuteUnit:'мин',restoredBoard:'↩️ Восстановлен результат анализа. Выбрано {selected} из {total}',restoredProfile:'↩️ Восстановлен результат анализа профиля. Выбрано {selected} из {total}',
+      downloadingZip: '⬇ Загрузка медиа {completed}/{total}',
+      downloadedZip: '⬇ Загружено {completed}/{total}',
+      creatingZip: '📦 Создание ZIP ({count} файлов)...',
+      downloadingFolder: '⬇ Скачивание {completed}/{total}',
+      downloadSuccess: '✅ Готово! Успешно {successful}/{total}',
+      downloadFailedSuffix: ' · ❌ Не удалось: {failed}',
+      stoppedRemaining: '⏹ Остановлено. Осталось: {remaining}. Нажмите «Продолжить».',
+      stoppedAllSaved: '⏹ Остановлено. Все выбранные медиа уже сохранены.',
+      retryProgress: '↻ Повторяем {count} неудачных...',
+      retryDonePartial: '⚠️ Повтор завершён: {successful}/{total}',
+      retryDoneSuccess: '✅ Повтор завершён: {successful}/{total}',
+      stoppingDownloads: '⏹ Останавливаем текущие загрузки...',
+      resumeDownload: '▶ Продолжаем скачивание: {count} медиа...',
+      startDownload: '⏳ Скачивание {count} медиа...',
+      retryLog: '↻ Повтор {attempt}/{max}',
+      noDownloadsError: 'Chrome не вернул ID загрузки.',
+      downloadInterrupted: 'загрузка прервана',
+      downloadTimeout: 'таймаут загрузки {time} с',
+      lostDownload: 'Chrome потерял загрузку.'
+    },
+    en: {
+      appTitle:'📌 Pinterest Downloader',settings:'⚙️ Settings',readyTitle:'Ready to go',welcomeText:'Open a board or profile and click “Scan”.<br>Browsing Pinterest does not start analysis automatically.',scan:'🔍 Scan',boardLabel:'Board: ',profileLabel:'Profile: ',detecting:'Detecting...',analyzingBoard:'⏳ Analyzing board...',selectAll:'Select all',clearSelection:'Clear selection',onlyNew:'New only',removeVideos:'Remove videos',removeImages:'Remove images',refresh:'↻ Refresh',media:'Media',selectedZero:'Selected: 0 / 0',saveAs:'Save as:',folder:'📁 Folder',zip:'📦 ZIP',folderArchiveName:'Folder / archive name:',autoBoardName:'auto (board name)',downloadSelected:'⬇ Download selected',stop:'⏹ Stop',retryFailed:'↻ Retry failed',profileBoards:'Profile boards',analyzeSelectedBoards:'📥 Download selected boards',profileHint:'Select one or more boards. After analysis, their media will appear in the gallery for individual selection.',back:'← Back',imageDownload:'Image downloads',imageFormatLabel:'Image format (video is always MP4)',original:'Original',filenameLabel:'File name',nameNumber:'00001',nameNumberTitle:'00001 — Title',nameTitleNumber:'Title — 00001',nameTitle:'Title',nameId:'ID',nameCustom:'Customize manually',customTemplatePlaceholder:'For example: {n} — {title}',customHelp:'In the “Template” field, you can write any text you want. For example, add <b>tomato</b> and it will appear in every file name. You can use: <b>{n}</b> — number, <b>{title}</b> — title, <b>{id}</b> — pin ID, <b>{ext}</b> — extension. Any other text stays in every file name.',boardSections:'Board sections',sectionHelp:'Each section is saved in its own folder inside the board. Pins without a section stay in the board root.',language:'🌐 Language',languageLabel:'Interface language',languageAuto:'Automatic',languageHelp:'“Automatic” uses your browser language. English is used if a translation is unavailable.',gallery:'Gallery',previewColumns:'Previews per row: ',downloadHistory:'Download history',clearBoardHistory:'🗑️ Clear this board’s history',clearAllHistory:'💣 Clear all history',historyHelp:'Clearing history does not delete files already saved to disk.', booruDepth: '🔍 Booru Search Depth', booruLimitLabel: 'Maximum files to load', booruLimit200: '200 media', booruLimit500: '500 media (Optimal)', booruLimit1000: '1000 media', booruLimit5000: '5000 media (Deep search)', booruLimitUnlimited: 'Unlimited (⚠️ uses high RAM!)', booruHelp: 'Applies to Danbooru, Gelbooru, Rule34 and similar sites during tag searches.',
+      namesStructure:'📁 Names and structure',builderHelp:'Build a name from ready-made elements:',tokenNumber:'Number',tokenTitle:'Title',tokenPinId:'Pin ID',separatorLabel:'Separator',separatorSpace:'Space',separatorNone:'No separator',templateLabel:'Template:',exampleLabel:'Example:',resetTemplate:'↺ Reset template',templateCodeLabel:'Code:',mainHint:'Statistics and the gallery load automatically when the panel opens. History is stored locally; failed and stopped downloads can be retried.',profileLoadError:'Could not get the profile board list.',
+      analysisElapsed:'⏱️ Analysis: {time}',stoppingAnalysis:'⏹ Stopping analysis...',analysisStopped:'⏹ Analysis stopped. Click “Continue” to run it again.',profileAnalyzing:'🔍 Analyzing {done}/{total} boards...',foundMedia:'Media found: {count}',imagesCount:'Images: {count}',videosCount:'Videos: {count}',downloadedTotal:'Downloaded: {count}',selectedSummary:'Selected: {selected} / {total}',analysisDone:'✅ Analysis completed in {time}. Selected {selected} of {total}',historyFormatHelp:'Downloading the same media in different formats is recorded as separate downloads in history.',profileRefreshing:'🔍 Refreshing board list...',profileLoading:'⏳ Loading boards...',profileFound:'Boards found: {count}. Select the ones you need and click “Download selected boards”.',profileListLoading:'Loading board list…',profilePinCount:'{count} pins',profileNoPinCount:'Pin count unknown',profileHeader:'Profile: {name} · {count} boards',profileDone:'✅ Profile analysis completed in {time}. Selected {selected} of {total}',profileReady:'✅ Ready: {count} boards, {media} unique media.',selectBoardWarning:'⚠️ Select at least one board.',selectMediaWarning:'⚠️ Select at least one media item.',stopButton:'⏹ Stop',continueButton:'▶ Continue',stopLoading:'⏳ Stopping...',starting:'⏳ Starting...',secondUnit:'s',minuteUnit:'min',restoredBoard:'↩️ Analysis result restored. Selected {selected} of {total}',restoredProfile:'↩️ Profile analysis result restored. Selected {selected} of {total}',
+      downloadingZip: '⬇ Downloading media {completed}/{total}',
+      downloadedZip: '⬇ Downloaded {completed}/{total}',
+      creatingZip: '📦 Creating ZIP ({count} files)...',
+      downloadingFolder: '⬇ Downloading {completed}/{total}',
+      downloadSuccess: '✅ Done! Success {successful}/{total}',
+      downloadFailedSuffix: ' · ❌ Failed: {failed}',
+      stoppedRemaining: '⏹ Stopped. Remaining: {remaining}. Click “Continue”.',
+      stoppedAllSaved: '⏹ Stopped. All selected media already saved.',
+      retryProgress: '↻ Retrying {count} failed...',
+      retryDonePartial: '⚠️ Retry complete: {successful}/{total}',
+      retryDoneSuccess: '✅ Retry complete: {successful}/{total}',
+      stoppingDownloads: '⏹ Stopping current downloads...',
+      resumeDownload: '▶ Resuming download: {count} media...',
+      startDownload: '⏳ Downloading {count} media...',
+      retryLog: '↻ Retry {attempt}/{max}',
+      noDownloadsError: 'Chrome did not return a download ID.',
+      downloadInterrupted: 'download interrupted',
+      downloadTimeout: 'download timeout {time} s',
+      lostDownload: 'Chrome lost the download.'
+    }
+  };
+  const SUPPORTED_LANGS = Object.keys(LOCALES);
+  
+  function detectBrowserLanguage() {
+    const raw = (chrome.i18n?.getUILanguage?.() || navigator.language || 'en').replace('-', '_');
+    if (LOCALES[raw]) return raw;
+    const base = raw.split('_')[0];
+    if (base === 'pt') return 'pt_BR';
+    return LOCALES[base] ? base : 'en';
+  }
+  
+  let currentLanguage = 'ru';
+  function t(key, vars = {}) {
+    const dict = LOCALES[currentLanguage] || LOCALES.en;
+    let value = dict[key] ?? LOCALES.en[key] ?? key;
+    return String(value).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? `{${k}}`);
+  }
+  
+  const NAME_PRESET_LABELS = {
+    ru: { number:'Номер (0001)', title:'Название (кот_на_арбузе)', number_title:'Номер + название (00001_кот_на_арбузе)', id:'ID (123456789)', custom:'Свой вариант', sampleTitle:'кот_на_арбузе' },
+    en: { number:'Number (0001)', title:'Title (cat_on_watermelon)', number_title:'Number + title (00001_cat_on_watermelon)', id:'ID (123456789)', custom:'Custom', sampleTitle:'cat_on_watermelon' }
+  };
+  
+  function applyNamePresetLabels() {
+    const labels = NAME_PRESET_LABELS[currentLanguage] || NAME_PRESET_LABELS.en;
+    Object.entries({number:'nameNumber',title:'nameTitle',number_title:'nameNumberTitle',id:'nameId',custom:'nameCustom'}).forEach(([value,key]) => {
+      const option = filenamePatternSelect?.querySelector(`option[value="${value}"]`);
+      if (option) option.textContent = labels[value];
+    });
+  }
+  
+  function applyLocalization() {
+    document.documentElement.lang = currentLanguage;
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.innerHTML = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+    document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
+    applyNamePresetLabels();
+    updateFilenameBuilderPreview();
+  }
+  
+  async function loadLanguageSetting() {
+    return new Promise(resolve => chrome.storage.local.get({ language: 'auto' }, result => {
+      const chosen = result.language === 'auto' ? detectBrowserLanguage() : (LOCALES[result.language] ? result.language : 'en');
+      currentLanguage = chosen;
+      if (languageSelect) languageSelect.value = result.language === 'auto' ? 'auto' : (LOCALES[result.language] ? result.language : 'auto');
+      applyLocalization();
+      resolve();
+    }));
+  }
+
+  loadSettings().finally(() => {
+    applyPreviewColumns();
+    showWelcomeView();
+  });
+
+  chrome.tabs.onActivated.addListener(() => scheduleBoardRefresh());
+  chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+    if (changeInfo.url || changeInfo.status === 'complete') {
+      scheduleBoardRefresh();
+    }
+  });
+
+  let boardRefreshTimer = null;
+  function scheduleBoardRefresh() {
+    clearTimeout(boardRefreshTimer);
+    boardRefreshTimer = setTimeout(() => {
+      handleNavigationContextChange();
+    }, 250);
+  }
+
+  analyzeBtn?.addEventListener('click', () => refreshContextAndAnalyze(true));
+  document.getElementById('welcomeScanBtn')?.addEventListener('click', () => {
+    if (settingsView) settingsView.hidden = true;
+    refreshContextAndAnalyze(true);
+  });
+  
+  selectAllBtn?.addEventListener('click', () => setAllSelected(true));
+  unselectAllBtn?.addEventListener('click', () => setAllSelected(false));
+  selectNewBtn?.addEventListener('click', () => setOnlyNewSelected());
+  unselectVideosBtn?.addEventListener('click', () => setTypeSelected('video', false));
+  unselectImagesBtn?.addEventListener('click', () => setTypeSelected('image', false));
+  
+  imageFormatSelect?.addEventListener('change', async () => {
+    await saveSetting('imageFormat', imageFormatSelect.value);
+    updateGalleryDownloadedState();
+    updateBoardStats(analysisStats, allPins.length, allPins.length, downloadHistory.length > 0);
+  });
+  
+  filenamePatternSelect?.addEventListener('change', async () => {
+    await saveSetting('filenamePattern', filenamePatternSelect.value);
+    updateFilenamePatternUI();
+  });
+  customFilenamePatternInput?.addEventListener('input', () => {
+    saveSetting('customFilenamePattern', customFilenamePatternInput.value);
+    updateFilenameBuilderPreview();
+  });
+  document.querySelectorAll('.filename-token').forEach(btn => btn.addEventListener('click', () => appendFilenameToken(btn.dataset.token)));
+  filenameSeparator?.addEventListener('change', async () => { await saveSetting('filenameSeparator', filenameSeparator.value); updateFilenameBuilderPreview(); });
+  resetFilenameTemplateBtn?.addEventListener('click', resetFilenameTemplate);
+  
+  languageSelect?.addEventListener('change', async () => {
+    const selected = languageSelect.value;
+    await saveSetting('language', selected);
+    currentLanguage = selected === 'auto' ? detectBrowserLanguage() : (LOCALES[selected] ? selected : 'en');
+    applyLocalization();
+    updateFilenamePatternUI();
+    if (profileBoards.length) {
+      const selectedKeys = new Set(getSelectedProfileBoards().map(getProfileBoardKey));
+      renderProfileBoards(selectedKeys);
+      if (profileStage === 'boards' && profileStatus) {
+        profileStatus.textContent = t('profileFound', {count: profileBoards.length});
+      } else if (allPins.length && !analysisInProgress && profileStatus) {
+        profileStatus.textContent = t('profileReady', {count: selectedKeys.size, media: allPins.length});
+      }
+    }
+    if (currentPageMode === 'profile' && profileStage === 'media' && allPins.length) {
+      if (boardDisplay) boardDisplay.textContent = t('profileHeader', {name: currentProfile?.username || 'profile', count: getSelectedProfileBoards().length || 0});
+      if (statusDiv) statusDiv.textContent = t('analysisDone', {time: formatElapsed(getAnalysisElapsed()), selected: getSelectedPins().length, total: allPins.length});
+      updateBoardStats(analysisStats, allPins.length, allPins.length, downloadHistory.length > 0);
+      updateSelectionInfo();
+    } else if (currentPageMode === 'board' && allPins.length) {
+      updateBoardStats(analysisStats, allPins.length, allPins.length, downloadHistory.length > 0);
+      updateSelectionInfo();
+    }
+    refreshLocalizedDynamicUI();
+    if (stopBtn) {
+        if (analysisInProgress) stopBtn.textContent = t('stopButton');
+        else if (resumeAction === 'analysis' || resumeAction === 'download') stopBtn.textContent = t('continueButton');
+        else stopBtn.textContent = t('stopButton');
+    }
+  });
+
+  profileSelectAllBtn?.addEventListener('click', () => setAllProfileBoardsSelected(true));
+  profileUnselectAllBtn?.addEventListener('click', () => setAllProfileBoardsSelected(false));
+  profileBoardList?.addEventListener('change', (event) => {
+    if (!event.target.matches('input[data-board-index]')) return;
+    updateProfileSelectionInfo();
+    saveCurrentPageState();
+  });
+  profileAnalyzeBtn?.addEventListener('click', () => analyzeSelectedProfileBoards());
+
+  saveFolderBtn?.addEventListener('click', () => setSaveMode('folder'));
+  saveZipBtn?.addEventListener('click', () => setSaveMode('zip'));
+  previewColumnsSelect?.addEventListener('input', () => {
+    updatePreviewColumnsLabel();
+    applyPreviewColumns();
+  });
+  previewColumnsSelect?.addEventListener('change', async () => {
+    await saveSetting('previewColumns', previewColumnsSelect.value);
+    applyPreviewColumns();
+  });
+
+  settingsBtn?.addEventListener('click', () => {
+    saveCurrentPageState();
+    if (welcomeView) welcomeView.hidden = true;
+    if (mainView) mainView.hidden = true;
+    if (profileView) profileView.hidden = true;
+    if (settingsView) settingsView.hidden = false;
+  });
+
+  backFromSettingsBtn?.addEventListener('click', () => {
+    if (settingsView) settingsView.hidden = true;
+    showCurrentPageView();
+  });
+
+  clearCurrentHistoryBtn?.addEventListener('click', async () => {
+    if (currentPageMode !== 'board') {
+      showClearHistoryStatus('Очистка истории текущей доски доступна только на странице доски.');
+      return;
+    }
+    if (!allPins.length) {
+      showClearHistoryStatus('Нет данных текущей доски.');
+      return;
+    }
+    if (!confirm('Очистить историю скачивания медиа с текущей доски? Файлы на диске удалены не будут.')) return;
+
+    clearCurrentHistoryBtn.disabled = true;
+    try {
+      const pinIds = [...new Set(allPins.map((pin) => pin?.pinId).filter(Boolean).map(String))];
+      const result = await clearHistory({ pinIds });
+      downloadHistory = await getDownloadHistory();
+      renderGallery();
+      updateBoardStats(analysisStats, allPins.length, allPins.length, downloadHistory.length > 0);
+      setOnlyNewSelected(false);
+      showClearHistoryStatus(`🗑️ Очищено записей: ${result.deleted}`);
+    } catch (err) {
+      showClearHistoryStatus('❌ ' + (err.message || String(err)), true);
+    } finally {
+      clearCurrentHistoryBtn.disabled = false;
+    }
+  });
+
+  clearAllHistoryBtn?.addEventListener('click', async () => {
+    if (!confirm('Очистить историю скачивания ВСЕХ досок? Файлы на диске удалены не будут.')) return;
+
+    clearAllHistoryBtn.disabled = true;
+    try {
+      const result = await clearHistory({ all: true });
+      downloadHistory = [];
+      renderGallery();
+      updateBoardStats(analysisStats, allPins.length, allPins.length, false);
+      setOnlyNewSelected(false);
+      showClearHistoryStatus(`🗑️ Очищено записей: ${result.deleted}`);
+    } catch (err) {
+      showClearHistoryStatus('❌ ' + (err.message || String(err)), true);
+    } finally {
+      clearAllHistoryBtn.disabled = false;
+    }
+  });
+
+  gallery?.addEventListener('change', (event) => {
+    if (!event.target.matches('input[data-pin-index]')) return;
+    updateSelectionInfo();
+    saveCurrentPageState();
+  });
+
+  downloadBtn?.addEventListener('click', async () => {
+    if (currentJob || analysisInProgress) return;
+
+    const isResume = resumeDownloadPins.length > 0;
+    const selectedPins = isResume ? [...resumeDownloadPins] : getSelectedPins();
+    const saveModeForBatch = isResume ? lastSaveMode : currentSaveMode;
+    const folderNameForBatch = isResume ? lastFolderName : getSafeFolderName();
+    resumeDownloadPins = [];
+    resumeAction = null;
+    if (!selectedPins.length) {
+      if (statusDiv) {
+          statusDiv.className = 'status error';
+          statusDiv.textContent = t('selectMediaWarning') || '⚠️ Выберите хотя бы одно медиа.';
+      }
+      return;
+    }
+
+    downloadBtn.disabled = true;
+    if (analyzeBtn) analyzeBtn.disabled = true;
+    if (selectAllBtn) selectAllBtn.disabled = true;
+    if (unselectAllBtn) unselectAllBtn.disabled = true;
+    if (selectNewBtn) selectNewBtn.disabled = true;
+    if (unselectVideosBtn) unselectVideosBtn.disabled = true;
+    if (unselectImagesBtn) unselectImagesBtn.disabled = true;
+    if (stopBtn) stopBtn.disabled = false;
+    if (retryBtn) retryBtn.hidden = true;
+    lastFailedPins = [];
+    if (statusDiv) {
+        statusDiv.className = 'status';
+        statusDiv.textContent = isResume
+          ? t('resumeDownload', {count: selectedPins.length})
+          : t('startDownload', {count: selectedPins.length});
+    }
+    if (progressFill) progressFill.style.width = '0%';
+    if (logDiv) logDiv.innerHTML = '';
+    currentJob = createJob();
+
+    try {
+      downloadHistory = await getDownloadHistory();
+      const folderName = folderNameForBatch;
+      lastFolderName = folderName;
+      lastSaveMode = saveModeForBatch;
+
+      let successfulPins;
+      if (saveModeForBatch === 'zip') {
+        successfulPins = await downloadAsZip(selectedPins, folderName, currentJob);
+      } else {
+        successfulPins = await downloadToFolder(selectedPins, folderName, currentJob);
+      }
+
+      const successfulKeys = new Set(successfulPins.map(downloadHistoryKey));
+      const failed = selectedPins.filter((pin) => !successfulKeys.has(downloadHistoryKey(pin))).length;
+      lastFailedPins = selectedPins.filter((pin) => !successfulKeys.has(downloadHistoryKey(pin)));
+      downloadHistory = await getDownloadHistory();
+
+      if (statusDiv) {
+          statusDiv.className = failed === 0 ? 'status success' : 'status';
+          statusDiv.textContent =
+            t('downloadSuccess', {successful: successfulPins.length, total: selectedPins.length}) +
+            (failed ? t('downloadFailedSuffix', {failed}) : '');
+      }
+      if (retryBtn) retryBtn.hidden = failed === 0;
+      updateSelectionInfo();
+    } catch (err) {
+      console.error('[PBD]', err);
+      if (err && err.name === 'PBD_CANCELLED') {
+        downloadHistory = await getDownloadHistory();
+        const historyMap = new Map(downloadHistory.map((record) => [record.key, record]));
+        resumeDownloadPins = currentSaveMode === 'zip'
+          ? [...selectedPins]
+          : selectedPins.filter((pin) => !findSuccessfulHistoryForCurrentFormat(pin, historyMap));
+        resumeAction = resumeDownloadPins.length ? 'download' : null;
+        if (statusDiv) {
+            statusDiv.className = 'status';
+            statusDiv.textContent = resumeDownloadPins.length
+              ? t('stoppedRemaining', {remaining: resumeDownloadPins.length})
+              : t('stoppedAllSaved');
+        }
+        if (retryBtn) retryBtn.hidden = true;
+        updateSelectionInfo();
+      } else {
+        if (statusDiv) {
+            statusDiv.className = 'status error';
+            statusDiv.textContent = '❌ ' + (err && err.message ? err.message : String(err));
+        }
+      }
+    } finally {
+      currentJob = null;
+      downloadBtn.disabled = allPins.length === 0;
+      if (analyzeBtn) analyzeBtn.disabled = false;
+      if (selectAllBtn) selectAllBtn.disabled = false;
+      if (unselectAllBtn) unselectAllBtn.disabled = false;
+      if (selectNewBtn) selectNewBtn.disabled = false;
+      if (unselectVideosBtn) unselectVideosBtn.disabled = false;
+      if (unselectImagesBtn) unselectImagesBtn.disabled = false;
+      if (stopBtn) {
+          if (resumeAction === 'download' && resumeDownloadPins.length) {
+            stopBtn.disabled = false;
+            stopBtn.textContent = t('continueButton') || '▶ Продолжить';
+          } else {
+            stopBtn.disabled = true;
+            stopBtn.textContent = t('stopButton') || '⏹ Стоп';
+          }
+      }
+    }
+  });
+
+  stopBtn?.addEventListener('click', async () => {
+    if (currentJob) {
+      currentJob.cancelled = true;
+      stopBtn.disabled = true;
+      stopBtn.textContent = t('stopLoading') || '⏳ Остановка...';
+      if (statusDiv) {
+          statusDiv.className = 'status';
+          statusDiv.textContent = t('stoppingDownloads');
+      }
+      for (const id of currentJob.downloadIds) {
+        try { chrome.downloads.cancel(id); } catch {}
+      }
+      for (const controller of currentJob.controllers) {
+        try { controller.abort(); } catch {}
+      }
+      return;
+    }
+
+    if (resumeAction === 'download' && resumeDownloadPins.length && !analysisInProgress) {
+      stopBtn.disabled = true;
+      stopBtn.textContent = t('starting') || '⏳ Запуск...';
+      downloadBtn.click();
+      return;
+    }
+
+    if (resumeAction === 'analysis') {
+      resumeAction = null;
+      stopBtn.disabled = false;
+      stopBtn.textContent = t('stopButton') || '⏹ Стоп';
+      refreshContextAndAnalyze(true);
+      return;
+    }
+
+    if (analysisInProgress) {
+      analysisCancelRequested = true;
+      stopBtn.disabled = true;
+      if (statusDiv) {
+          statusDiv.className = 'status';
+          statusDiv.textContent = t('stoppingAnalysis') || '⏹ Останавливаем анализ...';
+      }
+      if (analyzedTabId) {
+        try {
+          await chrome.tabs.sendMessage(analyzedTabId, { action: 'cancelScan' });
+        } catch {}
+      }
+    }
+  });
+
+  retryBtn?.addEventListener('click', async () => {
+    if (!lastFailedPins.length || currentJob) return;
+
+    const retryPins = [...lastFailedPins];
+    lastFailedPins = [];
+    retryBtn.hidden = true;
+    downloadBtn.disabled = true;
+    if (analyzeBtn) analyzeBtn.disabled = true;
+    if (selectAllBtn) selectAllBtn.disabled = true;
+    if (unselectAllBtn) unselectAllBtn.disabled = true;
+    if (selectNewBtn) selectNewBtn.disabled = true;
+    if (unselectVideosBtn) unselectVideosBtn.disabled = true;
+    if (unselectImagesBtn) unselectImagesBtn.disabled = true;
+    if (stopBtn) {
+        stopBtn.disabled = false;
+        stopBtn.textContent = t('stopButton') || '⏹ Стоп';
+    }
+    if (logDiv) logDiv.innerHTML = '';
+    if (progressFill) progressFill.style.width = '0%';
+    currentJob = createJob();
+
+    try {
+      if (statusDiv) {
+          statusDiv.className = 'status';
+          statusDiv.textContent = t('retryProgress', {count: retryPins.length});
+      }
+      const successfulPins = lastSaveMode === 'zip'
+        ? await downloadAsZip(retryPins, lastFolderName, currentJob)
+        : await downloadToFolder(retryPins, lastFolderName, currentJob);
+
+      const successfulKeys = new Set(successfulPins.map(downloadHistoryKey));
+      const failedPins = retryPins.filter((pin) => !successfulKeys.has(downloadHistoryKey(pin)));
+      lastFailedPins = failedPins;
+      downloadHistory = await getDownloadHistory();
+
+      if (statusDiv) {
+          statusDiv.className = failedPins.length ? 'status' : 'status success';
+          statusDiv.textContent = failedPins.length
+            ? t('retryDonePartial', {successful: successfulPins.length, total: retryPins.length})
+            : t('retryDoneSuccess', {successful: successfulPins.length, total: retryPins.length});
+      }
+      retryBtn.hidden = failedPins.length === 0;
+    } catch (err) {
+      if (err && err.name === 'PBD_CANCELLED') {
+        downloadHistory = await getDownloadHistory();
+        const historyMap = new Map(downloadHistory.map((record) => [record.key, record]));
+        resumeDownloadPins = lastSaveMode === 'zip'
+          ? [...retryPins]
+          : retryPins.filter((pin) => !findSuccessfulHistoryForCurrentFormat(pin, historyMap));
+        resumeAction = resumeDownloadPins.length ? 'download' : null;
+        if (statusDiv) {
+            statusDiv.textContent = resumeDownloadPins.length
+              ? t('stoppedRemaining', {remaining: resumeDownloadPins.length})
+              : t('stoppedAllSaved');
+        }
+        updateSelectionInfo();
+      } else {
+        if (statusDiv) {
+            statusDiv.className = 'status error';
+            statusDiv.textContent = '❌ ' + (err.message || String(err));
+        }
+      }
+      retryBtn.hidden = lastFailedPins.length === 0;
+    } finally {
+      currentJob = null;
+      downloadBtn.disabled = allPins.length === 0;
+      if (analyzeBtn) analyzeBtn.disabled = false;
+      if (selectAllBtn) selectAllBtn.disabled = false;
+      if (unselectAllBtn) unselectAllBtn.disabled = false;
+      if (selectNewBtn) selectNewBtn.disabled = false;
+      if (unselectVideosBtn) unselectVideosBtn.disabled = false;
+      if (unselectImagesBtn) unselectImagesBtn.disabled = false;
+      if (stopBtn) {
+          if (resumeAction === 'download' && resumeDownloadPins.length) {
+            stopBtn.disabled = false;
+            stopBtn.textContent = t('continueButton') || '▶ Продолжить';
+          } else {
+            stopBtn.disabled = true;
+            stopBtn.textContent = t('stopButton') || '⏹ Стоп';
+          }
+      }
+    }
+  });
+
+  async function analyzeCurrentBoard(manual = false) {
+    if (analysisInProgress || currentJob) return;
+
+    analysisInProgress = true;
+    analysisCancelRequested = false;
+    analysisStartedAt = performance.now();
+    startAnalysisTimer();
+    showMainView();
+    refreshBoardInfoFromActiveTab();
+    if (analyzeBtn) analyzeBtn.disabled = true;
+    if (downloadBtn) downloadBtn.disabled = true;
+    if (selectAllBtn) selectAllBtn.disabled = true;
+    if (unselectAllBtn) unselectAllBtn.disabled = true;
+    if (selectNewBtn) selectNewBtn.disabled = true;
+    if (unselectVideosBtn) unselectVideosBtn.disabled = true;
+    if (unselectImagesBtn) unselectImagesBtn.disabled = true;
+    if (stopBtn) { stopBtn.disabled = false; stopBtn.textContent = t('stopButton') || '⏹ Стоп'; }
+    if (statusDiv) { statusDiv.className = 'status'; statusDiv.textContent = t('analyzingBoard') || '⏳ Анализируем...'; }
+    if (boardStats) boardStats.textContent = t('analysisElapsed', {time: '0.0 с'});
+    if (gallery) gallery.innerHTML = '';
+    if (selectionInfo) selectionInfo.textContent = t('selectedSummary', { selected: 0, total: allPins.length });
+
+    try {
+      const tab = await getActiveTab();
+      analyzedTabId = tab.id;
+      const response = await chrome.tabs.sendMessage(tab.id, { action: 'fetchBoardPins' });
+      if (analysisCancelRequested || response?.error === 'PBD_CANCELLED') {
+        const cancelError = new Error('Анализ остановлен пользователем.');
+        cancelError.name = 'PBD_CANCELLED';
+        throw cancelError;
+      }
+
+      if (!response || !response.success) {
+        throw new Error(response && response.error ? response.error : 'Не удалось получить список пинов.');
+      }
+
+      const pins = Array.isArray(response.data) ? response.data : [];
+      const validPins = pins.filter((pin) => pin && typeof pin.url === 'string' && /^https?:\/\//i.test(pin.url));
+      if (!validPins.length) throw new Error('На доске не найдено медиа.');
+
+      analysisStats = response.stats || pins.stats || null;
+      downloadHistory = await getDownloadHistory();
+      allPins = validPins.map((pin) => ({ ...pin }));
+      currentPageMode = 'board';
+      currentContextKey = getContextKey(tab.url);
+      currentPageUrl = tab.url || '';
+
+      renderGallery();
+      updateBoardStats(analysisStats, validPins.length, validPins.length, downloadHistory.length > 0);
+      setOnlyNewSelected(false);
+      saveCurrentPageState();
+
+      if (statusDiv) {
+          statusDiv.className = 'status success';
+          const elapsed = getAnalysisElapsed();
+          statusDiv.textContent = t('analysisDone', { time: formatElapsed(elapsed), selected: getSelectedPins().length, total: allPins.length });
+      }
+      if (downloadBtn) downloadBtn.disabled = false;
+      if (selectAllBtn) selectAllBtn.disabled = false;
+      if (unselectAllBtn) unselectAllBtn.disabled = false;
+      if (selectNewBtn) selectNewBtn.disabled = false;
+      if (unselectVideosBtn) unselectVideosBtn.disabled = false;
+      if (unselectImagesBtn) unselectImagesBtn.disabled = false;
+    } catch (err) {
+      console.error('[PBD] Analysis error:', err);
+      allPins = [];
+      if (err?.name === 'PBD_CANCELLED' || analysisCancelRequested) {
+        if (statusDiv) {
+            statusDiv.className = 'status';
+            statusDiv.textContent = t('analysisStopped');
+        }
+        resumeAction = 'analysis';
+      } else {
+        if (statusDiv) {
+            statusDiv.className = 'status error';
+            statusDiv.textContent = '❌ ' + (err && err.message ? err.message : String(err));
+        }
+      }
+    } finally {
+      analysisInProgress = false;
+      stopAnalysisTimer();
+      if (analyzeBtn) analyzeBtn.disabled = false;
+      if (stopBtn) {
+          if (resumeAction === 'analysis') {
+            stopBtn.disabled = false;
+            stopBtn.textContent = t('continueButton') || '▶ Продолжить';
+          } else {
+            stopBtn.disabled = true;
+            stopBtn.textContent = t('stopButton') || '⏹ Стоп';
+          }
+      }
+      if (!allPins.length) {
+        if (downloadBtn) downloadBtn.disabled = true;
+        if (selectAllBtn) selectAllBtn.disabled = true;
+        if (unselectAllBtn) unselectAllBtn.disabled = true;
+        if (selectNewBtn) selectNewBtn.disabled = true;
+        if (unselectVideosBtn) unselectVideosBtn.disabled = true;
+        if (unselectImagesBtn) unselectImagesBtn.disabled = true;
+      }
+    }
+  }
+
+  async function analyzeSelectedProfileBoards() {
+    if (analysisInProgress || currentJob) return;
+    const selected = getSelectedProfileBoards();
+    if (!selected.length) {
+      if (profileStatus) {
+          profileStatus.className = 'status error';
+          profileStatus.textContent = t('selectBoardWarning');
+      }
+      return;
+    }
+
+    analysisInProgress = true;
+    analysisCancelRequested = false;
+    analysisStartedAt = performance.now();
+    startAnalysisTimer();
+    if (profileAnalyzeBtn) profileAnalyzeBtn.disabled = true;
+    if (profileSelectAllBtn) profileSelectAllBtn.disabled = true;
+    if (profileUnselectAllBtn) profileUnselectAllBtn.disabled = true;
+    if (profileStatus) {
+        profileStatus.className = 'status';
+        profileStatus.textContent = t('profileAnalyzing', {done: 0, total: selected.length});
+    }
+    if (stopBtn) {
+        stopBtn.disabled = false;
+        stopBtn.textContent = t('stopButton');
+    }
+    showMainView();
+    profileStage = 'media';
+    if (boardDisplay) boardDisplay.textContent = t('profileHeader', {name: currentProfile?.username || 'profile', count: selected.length});
+    if (folderNameInput) folderNameInput.placeholder = currentProfile?.username || 'pinterest_profile';
+    if (boardStats) boardStats.textContent = t('analysisElapsed', {time: '0.0 с'});
+    if (gallery) gallery.innerHTML = '';
+    if (selectionInfo) selectionInfo.textContent = t('selectedSummary', { selected: 0, total: allPins.length });
+
+    try {
+      const tab = await getActiveTab();
+      analyzedTabId = tab.id;
+      const response = await chrome.tabs.sendMessage(tab.id, {
+        action: 'fetchSelectedBoards',
+        boards: selected
+      });
+      if (analysisCancelRequested || response?.error === 'PBD_CANCELLED') {
+        const cancelError = new Error('Анализ остановлен пользователем.');
+        cancelError.name = 'PBD_CANCELLED';
+        throw cancelError;
+      }
+      if (!response || !response.success) {
+        throw new Error(response?.error || 'Не удалось получить медиа выбранных досок.');
+      }
+
+      const media = Array.isArray(response.media) ? response.media : [];
+      const validPins = media.filter((pin) => pin && typeof pin.url === 'string' && /^https?:\/\//i.test(pin.url));
+      if (!validPins.length) throw new Error('В выбранных досках не найдено медиа.');
+
+      analysisStats = response.stats || media.stats || null;
+      downloadHistory = await getDownloadHistory();
+      allPins = validPins.map((pin) => ({ ...pin }));
+      currentPageMode = 'profile';
+      currentContextKey = getContextKey(tab.url);
+      currentPageUrl = tab.url || '';
+      renderGallery();
+      updateBoardStats(analysisStats, validPins.length, validPins.length, downloadHistory.length > 0);
+      setOnlyNewSelected(false);
+      saveCurrentPageState();
+
+      if (statusDiv) {
+          statusDiv.className = 'status success';
+          statusDiv.textContent = t('profileDone', {time: formatElapsed(getAnalysisElapsed()), selected: getSelectedPins().length, total: allPins.length});
+      }
+      if (profileStatus) {
+          profileStatus.className = 'status success';
+          profileStatus.textContent = t('profileReady', {count: selected.length, media: validPins.length});
+      }
+      if (downloadBtn) downloadBtn.disabled = false;
+      if (selectAllBtn) selectAllBtn.disabled = false;
+      if (unselectAllBtn) unselectAllBtn.disabled = false;
+      if (selectNewBtn) selectNewBtn.disabled = false;
+      if (unselectVideosBtn) unselectVideosBtn.disabled = false;
+      if (unselectImagesBtn) unselectImagesBtn.disabled = false;
+    } catch (err) {
+      console.error('[PBD] Profile analysis error:', err);
+      allPins = [];
+      profileStage = 'boards';
+      if (err?.name === 'PBD_CANCELLED' || analysisCancelRequested) {
+        resumeAction = 'analysis';
+        if (profileStatus) {
+            profileStatus.className = 'status';
+            profileStatus.textContent = t('analysisStopped');
+        }
+        if (statusDiv) {
+            statusDiv.className = 'status';
+            statusDiv.textContent = t('analysisStopped');
+        }
+      } else {
+        if (profileStatus) {
+            profileStatus.className = 'status error';
+            profileStatus.textContent = '❌ ' + (err?.message || String(err));
+        }
+        if (statusDiv) {
+            statusDiv.className = 'status error';
+            statusDiv.textContent = '❌ ' + (err?.message || String(err));
+        }
+      }
+    } finally {
+      analysisInProgress = false;
+      stopAnalysisTimer();
+      if (profileAnalyzeBtn) profileAnalyzeBtn.disabled = false;
+      if (profileSelectAllBtn) profileSelectAllBtn.disabled = false;
+      if (profileUnselectAllBtn) profileUnselectAllBtn.disabled = false;
+      if (stopBtn) {
+          if (resumeAction === 'analysis') {
+            stopBtn.disabled = false;
+            stopBtn.textContent = t('continueButton') || '▶ Продолжить';
+          } else {
+            stopBtn.disabled = true;
+            stopBtn.textContent = t('stopButton') || '⏹ Стоп';
+          }
+      }
+    }
+  }
+
+  // ============== FIX FOR THUMBNAILS =================
+  window.galleryBlobUrls = window.galleryBlobUrls || [];
+
+  function renderGallery() {
+    if (!gallery) return;
+    
+    // Revoke old blobs to prevent memory leak
+    window.galleryBlobUrls.forEach(url => URL.revokeObjectURL(url));
+    window.galleryBlobUrls = [];
+
+    gallery.innerHTML = '';
+    const historyMap = new Map(downloadHistory.map((record) => [record.key, record]));
+
+    allPins.forEach((pin, index) => {
+      const card = document.createElement('label');
+      card.className = 'pin-card';
+      card.title = pin.pinUrl || pin.url;
+
+      let preview;
+      const targetUrl = pin.previewUrl || pin.url;
+      const isPixivUrl = targetUrl && targetUrl.includes('pximg.net');
+
+      if (pin.type === 'video') {
+        preview = document.createElement('video');
+        preview.muted = true;
+        preview.playsInline = true;
+        preview.preload = 'metadata';
+        preview.src = pin.url;
+        
+        if (targetUrl) {
+          if (isPixivUrl) {
+             fetchMediaBlobWithRetry(targetUrl, 'image', 2, null).then(b => {
+                const objUrl = URL.createObjectURL(b);
+                window.galleryBlobUrls.push(objUrl);
+                preview.poster = objUrl;
+             }).catch(() => card.classList.add('image-error'));
+          } else {
+             preview.poster = targetUrl;
+          }
+        }
+        preview.addEventListener('error', () => card.classList.add('image-error'));
+      } else {
+        preview = document.createElement('img');
+        preview.loading = 'lazy';
+        preview.alt = pin.isCarousel
+          ? `Карусель ${pin.pinId || ''}, изображение ${pin.mediaIndex + 1}`
+          : `Пин ${index + 1}`;
+
+        if (isPixivUrl) {
+           fetchMediaBlobWithRetry(targetUrl, 'image', 2, null).then(b => {
+              const objUrl = URL.createObjectURL(b);
+              window.galleryBlobUrls.push(objUrl);
+              preview.src = objUrl;
+           }).catch(() => card.classList.add('image-error'));
+        } else {
+           preview.src = targetUrl;
+        }
+        preview.addEventListener('error', () => card.classList.add('image-error'));
+      }
+
+      const footer = document.createElement('div');
+      footer.className = 'pin-footer';
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.dataset.pinIndex = String(index);
+      const record = findSuccessfulHistoryForCurrentFormat(pin, historyMap);
+      const isDownloaded = Boolean(record);
+      checkbox.checked = !isDownloaded;
+
+      const number = document.createElement('span');
+      number.textContent = String(index + 1).padStart(3, '0');
+
+      if (isDownloaded) card.classList.add('old-pin');
+      if (pin.type === 'video') card.classList.add('video-pin');
+      if (pin.isCarousel) {
+        card.classList.add('carousel-pin');
+        card.title = `${pin.pinUrl || pin.url} · Карусель: ${pin.mediaIndex + 1}/${pin.mediaCount}`;
+      }
+
+      const failedRecord = historyMap.get(downloadHistoryKey(pin));
+      if (failedRecord?.status === 'failed') {
+        card.classList.add('failed-pin');
+        card.title += ` · Последняя ошибка: ${failedRecord.lastError || 'неизвестно'}`;
+      }
+
+      footer.appendChild(checkbox);
+      footer.appendChild(number);
+      if (pin.type === 'video') {
+        const badge = document.createElement('span');
+        badge.textContent = '🎬 VIDEO';
+        badge.className = 'video-badge';
+        footer.appendChild(badge);
+      }
+      if (pin.isCarousel) {
+        const badge = document.createElement('span');
+        badge.textContent = `↔ ${pin.mediaIndex + 1}/${pin.mediaCount}`;
+        badge.className = 'carousel-badge';
+        footer.appendChild(badge);
+      }
+      card.appendChild(preview);
+      card.appendChild(footer);
+      gallery.appendChild(card);
+    });
+
+    updateSelectionInfo();
+  }
+
+  function setAllSelected(selected) {
+    gallery?.querySelectorAll('input[data-pin-index]').forEach((input) => {
+      input.checked = selected;
+    });
+    updateSelectionInfo();
+  }
+
+  function getAnalysisElapsed() {
+    return analysisStartedAt ? Math.max(0, performance.now() - analysisStartedAt) : 0;
+  }
+
+  function formatElapsed(ms) {
+    const seconds = ms / 1000;
+    const dict = LOCALES[currentLanguage] || LOCALES.en;
+    const sec = dict.secondUnit || LOCALES.en.secondUnit || 's';
+    const min = dict.minuteUnit || LOCALES.en.minuteUnit || 'min';
+    if (seconds < 60) return `${seconds.toFixed(1)} ${sec}`;
+    const minutes = Math.floor(seconds / 60);
+    return `${minutes} ${min} ${Math.floor(seconds % 60)} ${sec}`;
+  }
+
+  function startAnalysisTimer() {
+    stopAnalysisTimer();
+    const tick = () => {
+      if (!analysisInProgress) return;
+      if (boardStats) boardStats.textContent = t('analysisElapsed', {time: formatElapsed(getAnalysisElapsed())});
+      analysisTimer = setTimeout(tick, 100);
+    };
+    tick();
+  }
+
+  function stopAnalysisTimer() {
+    if (analysisTimer) clearTimeout(analysisTimer);
+    analysisTimer = null;
+  }
+
+  function setOnlyNewSelected(showStatus = true) {
+    const historyMap = new Map(downloadHistory.map((record) => [record.key, record]));
+    gallery?.querySelectorAll('input[data-pin-index]').forEach((input) => {
+      const pin = allPins[Number(input.dataset.pinIndex)];
+      const record = pin ? findSuccessfulHistoryForCurrentFormat(pin, historyMap) : null;
+      input.checked = !(record && record.status === 'success');
+    });
+    updateSelectionInfo();
+    if (showStatus && statusDiv) statusDiv.textContent = `🆕 Выбраны новые: ${getSelectedPins().length}`;
+  }
+
+  function setTypeSelected(type, selected) {
+    gallery?.querySelectorAll('input[data-pin-index]').forEach((input) => {
+      const pin = allPins[Number(input.dataset.pinIndex)];
+      if (pin?.type === type) input.checked = selected;
+    });
+    updateSelectionInfo();
+  }
+
+  function updateGalleryDownloadedState() {
+    const historyMap = new Map(downloadHistory.map((record) => [record.key, record]));
+    gallery?.querySelectorAll('input[data-pin-index]').forEach((input) => {
+      const pin = allPins[Number(input.dataset.pinIndex)];
+      const card = input.closest('.pin-card');
+      const isDownloaded = pin ? Boolean(findSuccessfulHistoryForCurrentFormat(pin, historyMap)) : false;
+      input.disabled = false;
+      if (card) card.classList.toggle('old-pin', isDownloaded);
+    });
+  }
+
+  function getSelectedPins() {
+    const result = [];
+    gallery?.querySelectorAll('input[data-pin-index]:checked').forEach((input) => {
+      const pin = allPins[Number(input.dataset.pinIndex)];
+      if (pin) result.push(pin);
+    });
+    return result;
+  }
+
+  function updateSelectionInfo() {
+    if (!selectionInfo) return;
+    selectionInfo.textContent = t('selectedSummary', { selected: getSelectedPins().length, total: allPins.length });
+  }
+
+  function updateBoardStats(stats, validCount, downloadCount, hasHistory) {
+    if (!boardStats) return;
+
+    const accessiblePins = stats && Number.isFinite(stats.rawFeedPinCount)
+      ? stats.rawFeedPinCount
+      : (stats && Number.isFinite(stats.boardPinCount) ? stats.boardPinCount : validCount);
+    const imageCount = stats && Number.isFinite(stats.uniqueImages)
+      ? stats.uniqueImages
+      : allPins.filter((pin) => pin.type === 'image').length;
+    const videoCount = stats && Number.isFinite(stats.uniqueVideos)
+      ? stats.uniqueVideos
+      : allPins.filter((pin) => pin.type === 'video').length;
+    const totalMedia = imageCount + videoCount;
+    const downloadedImages = countDownloadedOnBoardByType('image');
+    const downloadedVideos = countDownloadedOnBoardByType('video');
+    const downloadedTotal = downloadedImages + downloadedVideos;
+
+    const pinterestCount = stats && Number.isFinite(stats.boardPinCount)
+      ? stats.boardPinCount
+      : null;
+    const hiddenOrDeleted = pinterestCount !== null
+      ? Math.max(0, pinterestCount - accessiblePins)
+      : 0;
+
+    const lines = [
+      `<strong>${t('foundMedia', {count: totalMedia})}</strong><br>🖼️ ${t('imagesCount', {count: imageCount})} · 🎬 ${t('videosCount', {count: videoCount})}`,
+      `<strong>${t('downloadedTotal', {count: downloadedTotal})}</strong><br>🖼️ ${t('imagesCount', {count: downloadedImages})} · 🎬 ${t('videosCount', {count: downloadedVideos})}`
+    ];
+
+    if (pinterestCount !== null && hiddenOrDeleted > 0) {
+      lines.push(`👻 Скрыто/удалено: ${hiddenOrDeleted}`);
+    }
+
+    boardStats.innerHTML = lines.join('<div class="stats-spacer"></div>');
+    boardStats.className = 'board-stats';
+  }
+
+  function countDownloadedOnBoardByType(type) {
+    const successful = new Set();
+    for (const record of downloadHistory) {
+      if (record.status !== 'success' || !record.url || (record.type || 'image') !== type) continue;
+      try {
+        const u = new URL(record.url);
+        u.hash = '';
+        u.search = '';
+        successful.add(`${type}|${u.href}`);
+      } catch {
+        successful.add(`${type}|${record.url}`);
+      }
+    }
+    return allPins.filter((pin) => pin.type === type && successful.has(canonicalSourceKey(pin))).length;
+  }
+
+  function countDownloadedOnBoard() {
+    const successful = new Set();
+    for (const record of downloadHistory) {
+      if (record.status !== 'success' || !record.url) continue;
+      try {
+        const u = new URL(record.url);
+        u.hash = '';
+        u.search = '';
+        successful.add(`${record.type || 'image'}|${u.href}`);
+      } catch {
+        successful.add(`${record.type || 'image'}|${record.url}`);
+      }
+    }
+
+    return allPins.filter((pin) => {
+      const key = canonicalSourceKey(pin);
+      return successful.has(key);
+    }).length;
+  }
+
+  function canonicalSourceKey(media) {
+    try {
+      const u = new URL(media.url);
+      u.hash = '';
+      u.search = '';
+      return `${media.type || 'image'}|${u.href}`;
+    } catch {
+      return `${media.type || 'image'}|${media.url}`;
+    }
+  }
+
+  function getContextKey(urlString) {
+	try {
+      const url = new URL(urlString);
+      if (/^(www\.)?pixiv\.net$/i.test(url.hostname)) {
+		return `pixiv:${url.pathname.toLowerCase()}`;
+	  }
+      if (/(donmai\.us|gelbooru\.com|rule34\.xxx|yande\.re|safebooru\.org|konachan\.(com|net)|xbooru\.com|realbooru\.com|tbib\.org|hypnohub\.net)$/i.test(url.hostname)) {
+        return `booru:${url.hostname}${url.pathname}${url.search}`;
+      }
+      if (/(joyreactor\.(cc|com)|reactor\.cc|safereactor\.cc)$/i.test(url.hostname)) {
+        return `joyreactor:${url.hostname}${url.pathname}${url.search}`;
+      }
+    } catch {}
+    const board = parseBoardUrl(urlString);
+    if (board) return `board:${board.username.toLowerCase()}/${board.slug.toLowerCase()}`;
+    const profile = parseProfileUrl(urlString);
+    if (profile) return `profile:${profile.username.toLowerCase()}`;
+    return `other:${urlString || ''}`;
+  }
+
+  function cloneStatePins(pins) {
+    return Array.isArray(pins) ? pins.map((pin) => ({ ...pin })) : [];
+  }
+
+  function getSelectedPinKeys() {
+    return [...(gallery?.querySelectorAll('input[data-pin-index]:checked') || [])]
+      .map((input) => allPins[Number(input.dataset.pinIndex)])
+      .filter(Boolean)
+      .map(canonicalSourceKey);
+  }
+
+  function saveCurrentPageState() {
+    if (!currentContextKey) return;
+
+    const state = {
+      mode: currentPageMode,
+      url: currentPageUrl,
+      allPins: cloneStatePins(allPins),
+      analysisStats: analysisStats ? { ...analysisStats } : null,
+      selectedPinKeys: getSelectedPinKeys(),
+      profile: currentProfile ? { ...currentProfile } : null,
+      profileBoards: Array.isArray(profileBoards) ? profileBoards.map((board) => ({ ...board })) : [],
+      profileStage,
+      selectedProfileBoardKeys: getSelectedProfileBoardKeysFromDom(),
+      lastFolderName,
+      savedAt: Date.now()
+    };
+
+    pageStateCache.set(currentContextKey, state);
+    if (pageStateCache.size > 30) {
+      const oldest = [...pageStateCache.entries()]
+        .sort((a, b) => (a[1].savedAt || 0) - (b[1].savedAt || 0))[0];
+      if (oldest) pageStateCache.delete(oldest[0]);
+    }
+  }
+
+  function getSelectedProfileBoardKeysFromDom() {
+    return [...(profileBoardList?.querySelectorAll('input[data-board-index]:checked') || [])]
+      .map((input) => profileBoards[Number(input.dataset.boardIndex)])
+      .filter(Boolean)
+      .map(getProfileBoardKey);
+  }
+
+  async function restoreCachedPageState(contextKey, tab) {
+    const state = pageStateCache.get(contextKey);
+    if (!state) return false;
+
+    currentContextKey = contextKey;
+    currentPageUrl = tab.url || state.url || '';
+    currentPageMode = state.mode || (parseProfileUrl(tab.url) ? 'profile' : 'board');
+    currentProfile = state.profile || currentProfile;
+    profileBoards = Array.isArray(state.profileBoards) ? state.profileBoards.map((board) => ({ ...board })) : [];
+    profileStage = state.profileStage || 'boards';
+    allPins = cloneStatePins(state.allPins);
+    analysisStats = state.analysisStats ? { ...state.analysisStats } : null;
+    lastFolderName = state.lastFolderName || '';
+    if (lastFolderName && folderNameInput) folderNameInput.value = lastFolderName;
+    downloadHistory = await getDownloadHistory();
+
+    if (currentPageMode === 'profile' && profileStage === 'media' && allPins.length) {
+      showMainView();
+      if (boardDisplay) boardDisplay.textContent = t('profileHeader', {name: currentProfile?.username || 'profile', count: getSelectedBoardCountFromState(state)});
+      if (folderNameInput) folderNameInput.placeholder = currentProfile?.username || 'pinterest_profile';
+      renderGallery();
+      applySelectedPinKeys(state.selectedPinKeys || []);
+      updateBoardStats(analysisStats, allPins.length, allPins.length, downloadHistory.length > 0);
+      if (statusDiv) {
+          statusDiv.className = 'status success';
+          statusDiv.textContent = t('restoredProfile', {selected: getSelectedPins().length, total: allPins.length});
+      }
+      enableMediaControls();
+      return true;
+    }
+
+    if (currentPageMode === 'board' && allPins.length) {
+      showMainView();
+      refreshBoardInfoFromActiveTab();
+      renderGallery();
+      applySelectedPinKeys(state.selectedPinKeys || []);
+      updateBoardStats(analysisStats, allPins.length, allPins.length, downloadHistory.length > 0);
+      if (statusDiv) {
+          statusDiv.className = 'status success';
+          statusDiv.textContent = t('restoredBoard', {selected: getSelectedPins().length, total: allPins.length});
+      }
+      enableMediaControls();
+      return true;
+    }
+
+    if (currentPageMode === 'profile' && profileBoards.length) {
+      showProfileView();
+      if (profileDisplay) profileDisplay.textContent = currentProfile?.username || parseProfileUrl(tab.url)?.username || '';
+      renderProfileBoards(new Set(state.selectedProfileBoardKeys || []));
+      if (profileStatus) {
+          profileStatus.className = 'status';
+          profileStatus.textContent = t('profileFound', { count: profileBoards.length });
+      }
+      return true;
+    }
+
+    return false;
+  }
+
+  function getSelectedBoardCountFromState(state) {
+    return Array.isArray(state.selectedProfileBoardKeys) ? state.selectedProfileBoardKeys.length : 0;
+  }
+
+  function applySelectedPinKeys(keys) {
+    const selected = new Set(keys || []);
+    gallery?.querySelectorAll('input[data-pin-index]').forEach((input) => {
+      const pin = allPins[Number(input.dataset.pinIndex)];
+      input.checked = Boolean(pin && selected.has(canonicalSourceKey(pin)));
+    });
+    updateSelectionInfo();
+  }
+
+  function enableMediaControls() {
+    const hasMedia = allPins.length > 0;
+    if (downloadBtn) downloadBtn.disabled = !hasMedia;
+    if (selectAllBtn) selectAllBtn.disabled = !hasMedia;
+    if (unselectAllBtn) unselectAllBtn.disabled = !hasMedia;
+    if (selectNewBtn) selectNewBtn.disabled = !hasMedia;
+    if (unselectVideosBtn) unselectVideosBtn.disabled = !hasMedia;
+    if (unselectImagesBtn) unselectImagesBtn.disabled = !hasMedia;
+    if (analyzeBtn) analyzeBtn.disabled = false;
+  }
+
+  function showWelcomeView() {
+    if (settingsView) settingsView.hidden = true;
+    if (mainView) mainView.hidden = true;
+    if (profileView) profileView.hidden = true;
+    if (welcomeView) welcomeView.hidden = false;
+    if (statusDiv) {
+        statusDiv.className = 'status';
+        statusDiv.textContent = '';
+    }
+  }
+
+  function resetTransientPageState() {
+    allPins = [];
+    analysisStats = null;
+    profileBoards = [];
+    currentProfile = null;
+    profileStage = 'boards';
+    lastFailedPins = [];
+    lastFolderName = '';
+  }
+
+  function handleNavigationContextChange() {
+    if (analysisInProgress || currentJob || (settingsView && !settingsView.hidden)) return;
+    getActiveTab().then(async (tab) => {
+      const nextKey = getContextKey(tab.url);
+      if (nextKey === currentContextKey) {
+        currentPageUrl = tab.url || currentPageUrl;
+        return;
+      }
+
+      saveCurrentPageState();
+      currentContextKey = nextKey;
+      currentPageUrl = tab.url || '';
+      resetTransientPageState();
+      const restored = await restoreCachedPageState(nextKey, tab);
+      if (!restored) showWelcomeView();
+    }).catch(() => {});
+  }
+
+  function refreshContextAndAnalyze(manual = false) {
+    getActiveTab().then(async (tab) => {
+      const board = parseBoardUrl(tab.url);
+      const profile = parseProfileUrl(tab.url);
+      const nextKey = getContextKey(tab.url);
+
+      if (!manual) {
+        const restored = await restoreCachedPageState(nextKey, tab);
+        if (!restored) showWelcomeView();
+        return;
+      }
+
+      currentContextKey = nextKey;
+      currentPageUrl = tab.url || '';
+      if (board) {
+        currentPageMode = 'board';
+        showMainView();
+        refreshBoardInfoFromActiveTab();
+        analyzeCurrentBoard(true);
+      } else if (profile) {
+        currentPageMode = 'profile';
+        profileStage = 'boards';
+        showProfileView();
+        loadProfileBoards(profile, true);
+      } else {
+        currentPageMode = 'other';
+        showWelcomeView();
+      }
+    }).catch(() => {});
+  }
+
+  function refreshLocalizedDynamicUI() {
+    if (currentPageMode === 'profile' && profileStage === 'media' && allPins.length) {
+      if (boardDisplay) boardDisplay.textContent = t('profileHeader', {name: currentProfile?.username || 'profile', count: getSelectedProfileBoards().length || getSelectedBoardCountFromState({selectedProfileBoardKeys: getSelectedProfileBoardKeysFromDom()}) || 0});
+      if (folderNameInput) folderNameInput.placeholder = currentProfile?.username || 'pinterest_profile';
+      updateBoardStats(analysisStats, allPins.length, allPins.length, downloadHistory.length > 0);
+      updateSelectionInfo();
+      if (!analysisInProgress && statusDiv) {
+        statusDiv.className = 'status success';
+        statusDiv.textContent = t('analysisDone', {time: formatElapsed(getAnalysisElapsed()), selected: getSelectedPins().length, total: allPins.length});
+      }
+      return;
+    }
+    if (currentPageMode === 'board' && allPins.length) {
+      const info = parseBoardUrl(currentPageUrl);
+      if (info) {
+        if (boardDisplay) {
+            boardDisplay.textContent = info.boardName;
+            boardDisplay.style.color = '#111';
+        }
+        if (folderNameInput) folderNameInput.placeholder = info.boardName;
+      }
+      updateBoardStats(analysisStats, allPins.length, allPins.length, downloadHistory.length > 0);
+      updateSelectionInfo();
+      if (!analysisInProgress && statusDiv) {
+        statusDiv.className = 'status success';
+        statusDiv.textContent = t('analysisDone', {time: formatElapsed(getAnalysisElapsed()), selected: getSelectedPins().length, total: allPins.length});
+      }
+      return;
+    }
+    if (currentPageMode === 'profile' && profileBoards.length) {
+      if (profileStatus) profileStatus.textContent = t('profileFound', {count: profileBoards.length});
+      renderProfileBoards(new Set(getSelectedProfileBoardKeysFromDom()));
+    }
+  }
+
+  function showCurrentPageView() {
+    if (settingsView) settingsView.hidden = true;
+    if (currentPageMode === 'profile' && profileStage === 'media' && allPins.length) {
+      showMainView();
+    } else if (currentPageMode === 'profile' && profileBoards.length) {
+      showProfileView();
+    } else if (currentPageMode === 'board' && allPins.length) {
+      showMainView();
+    } else {
+      showWelcomeView();
+    }
+    refreshLocalizedDynamicUI();
+  }
+
+  function showMainView() {
+    if (settingsView) settingsView.hidden = true;
+    if (welcomeView) welcomeView.hidden = true;
+    if (mainView) mainView.hidden = false;
+    if (profileView) profileView.hidden = true;
+  }
+
+  function showProfileView() {
+    if (settingsView) settingsView.hidden = true;
+    if (welcomeView) welcomeView.hidden = true;
+    if (mainView) mainView.hidden = true;
+    if (profileView) profileView.hidden = false;
+  }
+
+  function refreshBoardInfoFromActiveTab() {
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const tab = tabs && tabs[0];
+      if (boardDisplay) boardDisplay.style.color = '#111';
+      if (!tab || !tab.url) {
+        if (boardDisplay) boardDisplay.textContent = 'Не определена';
+        return;
+      }
+      const info = parseBoardUrl(tab.url);
+      if (!info) {
+        if (boardDisplay) {
+            boardDisplay.textContent = 'Не удалось определить';
+            boardDisplay.style.color = '#999';
+        }
+        return;
+      }
+      if (boardDisplay) boardDisplay.textContent = info.boardName;
+      if (folderNameInput) folderNameInput.placeholder = info.boardName;
+    });
+  }
+
+  async function loadProfileBoards(profile, manual = false) {
+    if (analysisInProgress || currentJob) return;
+
+    const previousSelectedKeys = new Set(getSelectedProfileBoards().map(getProfileBoardKey));
+    allPins = [];
+    analysisStats = null;
+    profileStage = 'boards';
+    currentProfile = profile;
+    if (profileDisplay) profileDisplay.textContent = profile.username;
+    if (profileStatus) {
+        profileStatus.className = 'status';
+        profileStatus.textContent = manual ? t('profileRefreshing') : t('profileLoading');
+    }
+    if (profileBoardList) profileBoardList.innerHTML = `<div class="hint">${t('profileListLoading')}</div>`;
+    if (profileAnalyzeBtn) profileAnalyzeBtn.disabled = true;
+    try {
+      const tab = await getActiveTab();
+      const response = await chrome.tabs.sendMessage(tab.id, { action: 'fetchProfileBoards' });
+      if (!response?.success) throw new Error(response?.error || t('profileLoadError'));
+      profileBoards = Array.isArray(response.boards) ? response.boards : [];
+      currentProfile = response.profile || profile;
+      renderProfileBoards(previousSelectedKeys);
+      if (profileStatus) profileStatus.textContent = t('profileFound', { count: profileBoards.length });
+
+      saveCurrentPageState();
+    } catch (err) {
+      profileBoards = [];
+      if (profileBoardList) profileBoardList.innerHTML = '';
+      if (profileStatus) {
+          profileStatus.className = 'status error';
+          profileStatus.textContent = '❌ ' + (err?.message || String(err));
+      }
+    }
+  }
+
+  function getProfileBoardKey(board) {
+    return String(board?.id || board?.boardId || board?.url || board?.canonicalUrl || board?.name || '');
+  }
+
+  function renderProfileBoards(selectedKeys = new Set()) {
+    if (!profileBoardList) return;
+    profileBoardList.innerHTML = '';
+    profileBoards.forEach((board, index) => {
+      const label = document.createElement('label');
+      label.className = 'board-option';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.dataset.boardIndex = String(index);
+      checkbox.checked = selectedKeys.has(getProfileBoardKey(board));
+      const img = document.createElement('img');
+      img.className = 'board-cover';
+      img.loading = 'lazy';
+      img.src = board.cover || '';
+      img.alt = '';
+      img.onerror = () => { img.style.visibility = 'hidden'; };
+      const info = document.createElement('div');
+      info.className = 'board-option-info';
+      const name = document.createElement('div');
+      name.className = 'board-option-name';
+      name.textContent = board.name;
+      const meta = document.createElement('div');
+      meta.className = 'board-option-meta';
+      meta.textContent = board.pinCount === null ? t('profileNoPinCount') : t('profilePinCount', {count: board.pinCount});
+      info.appendChild(name);
+      info.appendChild(meta);
+      label.appendChild(checkbox);
+      label.appendChild(img);
+      label.appendChild(info);
+      profileBoardList.appendChild(label);
+    });
+    updateProfileSelectionInfo();
+  }
+
+  function getSelectedProfileBoards() {
+    return [...(profileBoardList?.querySelectorAll('input[data-board-index]:checked') || [])]
+      .map((input) => profileBoards[Number(input.dataset.boardIndex)])
+      .filter(Boolean);
+  }
+
+  function setAllProfileBoardsSelected(selected) {
+    profileBoardList?.querySelectorAll('input[data-board-index]').forEach((input) => { input.checked = selected; });
+    updateProfileSelectionInfo();
+  }
+
+  function updateProfileSelectionInfo() {
+    const count = getSelectedProfileBoards().length;
+    if (profileSelectionInfo) profileSelectionInfo.textContent = t('selectedSummary', { selected: count, total: profileBoards.length });
+    if (profileAnalyzeBtn) profileAnalyzeBtn.disabled = count === 0 || analysisInProgress || currentJob;
+    if (!analysisInProgress && !currentJob) saveCurrentPageState();
+  }
+
+  function parseProfileUrl(urlString) {
+    try {
+      const url = new URL(urlString);
+      if (!/(^|\.)pinterest\.[^/]+$/i.test(url.hostname)) return null;
+      const parts = url.pathname.split('/').filter(Boolean);
+      if (!(parts.length === 1 || (parts.length >= 2 && ['_saved', '_created'].includes(parts[1].toLowerCase())))) return null;
+      const username = decodeURIComponent(parts[0]);
+      if (!username || ['pin', 'settings', 'search', 'ideas', 'categories'].includes(username.toLowerCase())) return null;
+      return { username };
+    } catch {
+      return null;
+    }
+  }
+
+  function parseBoardUrl(urlString) {
+    try {
+      const url = new URL(urlString);
+
+      if (/(donmai\.us|gelbooru\.com|rule34\.xxx|yande\.re|safebooru\.org|konachan\.(com|net)|xbooru\.com|realbooru\.com|tbib\.org|hypnohub\.net)$/i.test(url.hostname)) {
+        const params = new URLSearchParams(url.search);
+        const tags = params.get('tags') || 'all';
+        return {
+          username: 'booru',
+          slug: url.hostname,
+          boardName: `${url.hostname} (${tags})`
+        };
+      }
+
+      if (/(joyreactor\.(cc|com)|reactor\.cc|safereactor\.cc)$/i.test(url.hostname)) {
+        let boardName = url.hostname;
+        if (url.pathname.toLowerCase().startsWith('/tag/')) {
+          const tag = decodeURIComponent(url.pathname.split('/')[2] || '');
+          boardName = `JoyReactor: ${tag}`;
+        } else if (url.pathname.toLowerCase().startsWith('/search')) {
+          const params = new URLSearchParams(url.search);
+          const q = params.get('q') || '';
+          boardName = `JoyReactor Поиск: ${q}`;
+        } else {
+          return null;
+        }
+        return {
+          username: 'joyreactor',
+          slug: url.hostname,
+          boardName: boardName
+        };
+      }
+
+      if (/^(www\.)?pixiv\.net$/i.test(url.hostname)) {
+        const parts = url.pathname.split('/').filter(Boolean);
+        const artworkIndex = parts.findIndex((part) => part.toLowerCase() === 'artworks');
+        const userIndex = parts.findIndex((part) => part.toLowerCase() === 'users');
+        if (artworkIndex >= 0 && parts[artworkIndex + 1]) {
+          const id = parts[artworkIndex + 1];
+          return {
+            username: 'pixiv',
+            slug: `artwork-${id}`,
+            boardName: `Pixiv artwork ${id}`
+          };
+        }
+        if (userIndex >= 0 && parts[userIndex + 1]) {
+          const id = parts[userIndex + 1];
+          const bookmarks = parts.some((part) => part.toLowerCase() === 'bookmarks');
+          return {
+            username: id,
+            slug: bookmarks ? 'bookmarks' : 'works',
+            boardName: bookmarks ? `Pixiv ${id} bookmarks` : `Pixiv ${id}`
+          };
+        }
+        return null;
+      }
+
+      if (!/pinterest\.[^/]+$/i.test(url.hostname)) return null;
+      const parts = url.pathname.split('/').filter(Boolean);
+      if (parts.length < 2) return null;
+      if (parts[0].toLowerCase() === 'pin') return null;
+      if (parts[1].startsWith('_') || ['followers', 'following'].includes(parts[1].toLowerCase())) return null;
+      return {
+        username: decodeURIComponent(parts[0]),
+        slug: decodeURIComponent(parts[1]),
+        boardName: decodeURIComponent(parts[1]).replace(/-/g, ' ').trim()
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  function sanitizeFolderPart(value) {
+    return String(value || 'board').replace(/[^a-zA-Z0-9а-яА-ЯёЁ_\- ]/g, '_').replace(/\s+/g, '_').replace(/^_+|_+$/g, '') || 'board';
+  }
+
+  function getSafeFolderName() {
+    const value =
+      (folderNameInput && folderNameInput.value.trim()) ||
+      (folderNameInput && folderNameInput.placeholder) ||
+      'pinterest_board';
+
+    return value
+      .replace(/[^a-zA-Z0-9а-яА-ЯёЁ_\- ]/g, '_')
+      .replace(/\s+/g, '_')
+      .replace(/^_+|_+$/g, '') ||
+      'pinterest_board';
+  }
+
+  function getActiveTab() {
+    return new Promise((resolve, reject) => {
+      chrome.tabs.query(
+        { active: true, currentWindow: true },
+        (tabs) => {
+          if (tabs && tabs.length) {
+            resolve(tabs[0]);
+          } else {
+            reject(new Error('Нет активной вкладки.'));
+          }
+        }
+      );
+    });
+  }
+
+  async function loadSettings() {
+    const defaults = { imageFormat: 'original', saveMode: 'folder', previewColumns: '3', filenamePattern: 'number', customFilenamePattern: '{n}', filenameSeparator: '_', language: 'auto', booruLimit: '500' };
+    return new Promise((resolve) => {
+      chrome.storage.local.get(defaults, async (result) => {
+        currentLanguage = result.language === 'auto' ? detectBrowserLanguage() : (LOCALES[result.language] ? result.language : 'en');
+        
+        const booruLimitSelect = document.getElementById('booruLimit');
+        if (booruLimitSelect) {
+          booruLimitSelect.value = ['200', '500', '1000', '5000', 'unlimited'].includes(String(result.booruLimit)) ? String(result.booruLimit) : defaults.booruLimit;
+          booruLimitSelect.addEventListener('change', async () => {
+            await saveSetting('booruLimit', booruLimitSelect.value);
+          });
+        }
+
+        if (languageSelect) languageSelect.value = result.language === 'auto' ? 'auto' : (LOCALES[result.language] ? result.language : 'auto');
+        applyLocalization();
+        if (imageFormatSelect) imageFormatSelect.value = ['original', 'jpg', 'png', 'webp'].includes(result.imageFormat) ? result.imageFormat : defaults.imageFormat;
+        currentSaveMode = ['folder', 'zip'].includes(result.saveMode) ? result.saveMode : defaults.saveMode;
+        updateSaveModeButtons();
+        if (previewColumnsSelect) previewColumnsSelect.value = ['1', '2', '3', '4'].includes(String(result.previewColumns)) ? String(result.previewColumns) : defaults.previewColumns;
+        updatePreviewColumnsLabel();
+        if (filenamePatternSelect) filenamePatternSelect.value = ['number', 'title', 'number_title', 'id', 'custom'].includes(result.filenamePattern) ? result.filenamePattern : (result.filenamePattern === 'title_number' ? 'custom' : defaults.filenamePattern);
+        if (customFilenamePatternInput) customFilenamePatternInput.value = typeof result.customFilenamePattern === 'string' && result.customFilenamePattern.trim() ? result.customFilenamePattern : defaults.customFilenamePattern;
+        if (result.filenamePattern === 'title_number' && (!result.customFilenamePattern || !String(result.customFilenamePattern).trim())) {
+             if (customFilenamePatternInput) customFilenamePatternInput.value = '{title}_{n}';
+        }
+        if (filenameSeparator) filenameSeparator.value = ['_', ' - ', ' ', ''].includes(result.filenameSeparator) ? result.filenameSeparator : defaults.filenameSeparator;
+        updateFilenamePatternUI();
+        resolve();
+      });
+    });
+  }
+
+  function saveSetting(key, value) {
+    return new Promise((resolve) => chrome.storage.local.set({ [key]: value }, resolve));
+  }
+
+  async function setSaveMode(mode) {
+    if (!['folder', 'zip'].includes(mode)) return;
+    currentSaveMode = mode;
+    await saveSetting('saveMode', mode);
+    updateSaveModeButtons();
+  }
+
+  function updateSaveModeButtons() {
+    if (!saveFolderBtn || !saveZipBtn) return;
+    saveFolderBtn.classList.toggle('active', currentSaveMode === 'folder');
+    saveZipBtn.classList.toggle('active', currentSaveMode === 'zip');
+  }
+
+  function applyPreviewColumns() {
+    const columns = Math.min(4, Math.max(1, Number(previewColumnsSelect?.value || 3)));
+    if (gallery) gallery.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
+    updatePreviewColumnsLabel();
+  }
+
+  function updatePreviewColumnsLabel() {
+    if (previewColumnsValue) previewColumnsValue.textContent = String(previewColumnsSelect?.value || 3);
+  }
+
+  function clearHistory(payload) {
+    return new Promise((resolve, reject) => {
+      chrome.runtime.sendMessage({ action: 'clearHistory', ...payload }, (response) => {
+        if (chrome.runtime.lastError) return reject(new Error(chrome.runtime.lastError.message));
+        if (!response || response.success === false) return reject(new Error(response?.error || 'Не удалось очистить историю.'));
+        resolve(response);
+      });
+    });
+  }
+
+  function showClearHistoryStatus(text, error = false) {
+    if (clearHistoryStatus) {
+        clearHistoryStatus.textContent = text;
+        clearHistoryStatus.className = error ? 'settings-status error' : 'settings-status';
+    }
+  }
+
+  function getDownloadHistory() {
+    return new Promise((resolve) => {
+      chrome.runtime.sendMessage({ action: 'getHistory' }, (response) => {
+        if (chrome.runtime.lastError || !response || response.success === false) {
+          console.warn('[PBD] History read failed:', chrome.runtime.lastError?.message || response?.error);
+          resolve([]);
+          return;
+        }
+        resolve(Array.isArray(response.records) ? response.records : []);
+      });
+    });
+  }
+
+  function markHistoryAttempt(media) {
+    return new Promise((resolve, reject) => {
+      chrome.runtime.sendMessage({ action: 'markHistoryAttempt', media }, (response) => {
+        if (chrome.runtime.lastError) return reject(new Error(chrome.runtime.lastError.message));
+        if (!response || response.success === false) return reject(new Error(response?.error || 'Не удалось записать попытку.'));
+        resolve();
+      });
+    });
+  }
+
+  function markHistoryResult(media, success, extra = {}) {
+    return new Promise((resolve, reject) => {
+      chrome.runtime.sendMessage({
+        action: 'markHistoryResult', media, success, ...extra
+      }, (response) => {
+        if (chrome.runtime.lastError) return reject(new Error(chrome.runtime.lastError.message));
+        if (!response || response.success === false) return reject(new Error(response?.error || 'Не удалось обновить историю.'));
+        resolve();
+      });
+    });
+  }
+
+  function markHistoryCancelled(media) {
+    return new Promise((resolve, reject) => {
+      chrome.runtime.sendMessage({ action: 'markHistoryCancelled', media }, (response) => {
+        if (chrome.runtime.lastError) return reject(new Error(chrome.runtime.lastError.message));
+        if (!response || response.success === false) return reject(new Error(response?.error || 'Не удалось пометить загрузку отменённой.'));
+        resolve();
+      });
+    });
+  }
+
+  function historyKey(media) {
+    const type = media?.type || 'image';
+    const variant = media?.variant || 'original';
+    try {
+      const u = new URL(media.url);
+      u.hash = '';
+      u.search = '';
+      return `${type}|${variant}|${u.href}`;
+    } catch {
+      return `${type}|${variant}|${media.url}`;
+    }
+  }
+
+  function getImageFormat() {
+    return imageFormatSelect?.value || 'original';
+  }
+
+  function getDownloadMedia(pin) {
+    if (pin?.mediaKind === 'ugoira') {
+      return { ...pin, variant: 'webm' };
+    }
+    if (pin.type === 'video') {
+      return { ...pin, variant: 'mp4' };
+    }
+
+    const format = getImageFormat();
+    return { ...pin, variant: format };
+  }
+
+  function downloadHistoryKey(pin) {
+    return historyKey(getDownloadMedia(pin));
+  }
+
+  function findSuccessfulHistoryForCurrentFormat(pin, historyMap) {
+    const record = historyMap.get(downloadHistoryKey(pin));
+    return record?.status === 'success' ? record : null;
+  }
+
+  function getFilenameBuilderParts(pattern) {
+    const matches = String(pattern || '').match(/\{n\}|\{title\}|\{id\}|\{pin_id\}|\{ext\}/g);
+    return matches || [];
+  }
+
+  function renderFilenameExample(pattern) {
+    const sample = {
+      '{n}': '00001',
+      '{title}': (NAME_PRESET_LABELS[currentLanguage] || NAME_PRESET_LABELS.en).sampleTitle,
+      '{id}': '123456789',
+      '{pin_id}': '123456789',
+      '{ext}': '.jpg'
+    };
+    return String(pattern || '{n}')
+      .replace(/\{n\}|\{title\}|\{id\}|\{pin_id\}|\{ext\}/g, token => sample[token] ?? token);
+  }
+
+  function updateFilenameBuilderPreview() {
+    if (!filenameBuilderPreview) return;
+    const pattern = (customFilenamePatternInput?.value || '{n}').trim() || '{n}';
+    filenameBuilderPreview.textContent = pattern;
+    if (filenameBuilderExample) filenameBuilderExample.textContent = renderFilenameExample(pattern);
+  }
+
+  function appendFilenameToken(token) {
+    let current = (customFilenamePatternInput?.value || '').trim();
+    const sep = filenameSeparator?.value ?? ' - ';
+    const normalizedToken = token === '{pin_id}' ? '{id}' : token;
+
+    if (normalizedToken === '{ext}') {
+      current = current.replace(/(?:[._ -]+)?\{ext\}$/g, '');
+      if (customFilenamePatternInput) customFilenamePatternInput.value = `${current}{ext}`;
+    } else {
+      const hasMeaningfulToken = /\{n\}|\{title\}|\{id\}|\{pin_id\}/.test(current);
+      if (customFilenamePatternInput) customFilenamePatternInput.value = hasMeaningfulToken ? `${current}${sep}${normalizedToken}` : normalizedToken;
+    }
+    saveSetting('customFilenamePattern', customFilenamePatternInput?.value);
+    updateFilenameBuilderPreview();
+  }
+
+  function resetFilenameTemplate() {
+    if (customFilenamePatternInput) customFilenamePatternInput.value = '{n}';
+    if (filenameSeparator) filenameSeparator.value = '_';
+    saveSetting('customFilenamePattern', '{n}');
+    saveSetting('filenameSeparator', '_');
+    updateFilenameBuilderPreview();
+  }
+
+  function updateFilenamePatternUI() {
+    if (!filenamePatternSelect || !customFilenamePatternInput) return;
+    const custom = filenamePatternSelect.value === 'custom';
+    customFilenamePatternInput.hidden = !custom;
+    if (filenameBuilder) filenameBuilder.hidden = !custom;
+    updateFilenameBuilderPreview();
+  }
+
+  function getFilenamePattern() {
+    const mode = filenamePatternSelect?.value || 'number';
+    if (mode === 'number') return '{n}';
+    if (mode === 'number_title') return '{n}_{title}';
+    if (mode === 'title_number') return '{title}_{n}';
+    if (mode === 'title') return '{title}';
+    if (mode === 'id') return '{id}';
+    return (customFilenamePatternInput?.value || '{n}').trim() || '{n}';
+  }
+
+  function sanitizeFilenamePart(value, fallback = 'pin') {
+    const cleaned = String(value || '')
+      .replace(/[\/:*?"<>|]/g, '_')
+      .replace(/[ - ]/g, '_')
+      .replace(/\s+/g, '_')
+      .replace(/^\.+|\.+$/g, '')
+      .replace(/^_+|_+$/g, '');
+    return cleaned || fallback;
+  }
+
+  function getPinTitle(pin) {
+    return sanitizeFilenamePart(pin?.title || '', 'pin');
+  }
+
+  function buildFilenameStem(pin, number) {
+    const pattern = getFilenamePattern();
+    const title = getPinTitle(pin);
+    const pinId = sanitizeFilenamePart(pin?.pinId || pin?.id || '', 'pin');
+    const replacements = {
+      '{n}': String(number).padStart(5, '0'),
+      '{title}': title,
+      '{id}': pinId,
+      '{pin_id}': pinId,
+      '{ext}': ''
+    };
+    let stem = pattern.replace(/\{n\}|\{title\}|\{id\}|\{pin_id\}|\{ext\}/g, (token) => replacements[token] ?? token);
+    stem = stem.replace(/([._\-\s]*)$/, '').trim();
+    stem = stem.replace(/[\/:*?"<>|]/g, '_').replace(/[ - ]/g, '_').replace(/\s+/g, '_').replace(/^\.+|\.+$/g, '');
+    return stem || String(number).padStart(5, '0');
+  }
+
+  function getMediaFolderPath(rootName, pin) {
+    const parts = [rootName];
+    if (currentPageMode === 'profile') parts.push(sanitizeFolderPart(pin?.boardName || 'board'));
+    if (pin?.sectionName) parts.push(sanitizeFolderPart(pin.sectionName));
+    return parts.join('/');
+  }
+
+  function makeUniqueFilename(folderPath, stem, ext, usedNames) {
+    const normalizedExt = ext ? `.${ext}` : '';
+    let filename = `${folderPath}/${stem}${normalizedExt}`;
+    let counter = 2;
+    while (usedNames.has(filename)) {
+      filename = `${folderPath}/${stem} (${counter})${normalizedExt}`;
+      counter++;
+    }
+    usedNames.add(filename);
+    return filename;
+  }
+
+  function getExtensionForDownload(pin) {
+    if (pin?.mediaKind === 'ugoira') return 'webm';
+    if (pin.type === 'video') return 'mp4';
+    const format = getImageFormat();
+    if (format === 'jpg' || format === 'png' || format === 'webp') return format;
+    return getExtension(pin.url, pin.type);
+  }
+
+  async function getStartingNumber(folderName) {
+    let maxNumber = 0;
+    const prefix = folderName ? `${folderName}/` : '';
+    for (const record of downloadHistory) {
+      if (record.status !== 'success' || typeof record.filename !== 'string') continue;
+      if (prefix && !record.filename.startsWith(prefix)) continue;
+      const relative = prefix ? record.filename.slice(prefix.length) : record.filename;
+      if (relative.includes('/')) continue;
+      const match = relative.match(/^(\d+)(?:[_-]|\s|$)/);
+      if (!match) continue;
+      maxNumber = Math.max(maxNumber, Number(match[1]));
+    }
+    return maxNumber + 1;
+  }
+
+  async function prepareMediaBlob(pin, job) {
+    if (pin?.mediaKind === 'ugoira') {
+      return renderUgoiraToWebM(pin, job);
+    }
+    if (pin.type === 'video' || getImageFormat() === 'original') {
+      return fetchMediaBlobWithRetry(pin.url, pin.type, 3, job);
+    }
+    const source = await fetchMediaBlobWithRetry(pin.url, 'image', 3, job);
+    return convertImageBlob(source, getImageFormat());
+  }
+
+
+  // ===================== Pixiv Ugoira -> WebM =====================
+  // Pixiv supplies Ugoira as a ZIP of JPEG frames plus per-frame delays.
+  // The ZIP is unpacked locally with the browser's native DEFLATE support;
+  // no executable library is loaded from a CDN at runtime.
+  async function renderUgoiraToWebM(pin, job) {
+    if (!pin?.ugoiraZipUrl || !Array.isArray(pin.ugoiraFrames) || !pin.ugoiraFrames.length) {
+      throw new Error('У Ugoira отсутствуют ZIP или список кадров.');
+    }
+    if (!window.MediaRecorder) {
+      throw new Error('Этот браузер не поддерживает MediaRecorder.');
+    }
+    if (!window.DecompressionStream) {
+      throw new Error('Этот браузер не поддерживает DecompressionStream.');
+    }
+
+    const zipBlob = await fetchMediaBlobWithRetry(pin.ugoiraZipUrl, 'video', 3, job);
+    if (job?.cancelled) throw cancelledError();
+
+    const entries = await parseUgoiraZip(zipBlob, job);
+    const frames = [];
+    for (const meta of pin.ugoiraFrames) {
+      const entry = entries.get(meta.file);
+      if (!entry) throw new Error(`В Ugoira ZIP не найден кадр ${meta.file}.`);
+      frames.push({
+        blob: entry,
+        delay: Math.max(1, Number(meta.delay || 0))
+      });
+    }
+
+    if (!frames.length) throw new Error('Ugoira ZIP не содержит кадров.');
+
+    const firstBitmap = await createImageBitmap(frames[0].blob);
+    const width = firstBitmap.width;
+    const height = firstBitmap.height;
+    firstBitmap.close();
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) throw new Error('Не удалось создать canvas для Ugoira.');
+
+    const mime = pickWebmMimeType();
+    if (!mime) throw new Error('Браузер не поддерживает запись WebM.');
+
+    const stream = canvas.captureStream(60);
+    const recorder = new MediaRecorder(stream, {
+      mimeType: mime,
+      videoBitsPerSecond: Math.min(16_000_000, Math.max(6_000_000, width * height * 4))
+    });
+
+    const chunks = [];
+    const resultPromise = new Promise((resolve, reject) => {
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size) chunks.push(event.data);
+      };
+      recorder.onerror = () => reject(recorder.error || new Error('MediaRecorder завершился с ошибкой.'));
+      recorder.onstop = () => {
+        const type = recorder.mimeType || mime;
+        if (!chunks.length) reject(new Error('MediaRecorder не записал ни одного кадра.'));
+        else resolve(new Blob(chunks, { type }));
+      };
+    });
+
+    let stopped = false;
+    const stopRecorder = () => {
+      if (stopped) return;
+      stopped = true;
+      try { recorder.stop(); } catch {}
+    };
+
+    try {
+      recorder.start(250);
+
+      for (let i = 0; i < frames.length; i++) {
+        if (job?.cancelled) {
+          stopRecorder();
+          throw cancelledError();
+        }
+
+        const bitmap = await createImageBitmap(frames[i].blob);
+        try {
+          ctx.drawImage(bitmap, 0, 0, width, height);
+        } finally {
+          bitmap.close();
+        }
+
+        await waitUgoiraDelay(frames[i].delay, job);
+      }
+
+      stopRecorder();
+      const webm = await resultPromise;
+      if (!webm.size) throw new Error('Получился пустой WebM.');
+      return webm;
+    } catch (error) {
+      stopRecorder();
+      try { await resultPromise; } catch {}
+      if (error?.name === 'PBD_CANCELLED') throw error;
+      throw error;
+    } finally {
+      try { stream.getTracks().forEach(track => track.stop()); } catch {}
+      try { canvas.width = 1; canvas.height = 1; } catch {}
+    }
+  }
+
+  function pickWebmMimeType() {
+    const candidates = [
+      'video/webm;codecs=vp9',
+      'video/webm;codecs=vp8',
+      'video/webm'
+    ];
+    return candidates.find(type => MediaRecorder.isTypeSupported(type)) || '';
+  }
+
+  async function waitUgoiraDelay(ms, job) {
+    let left = Math.max(1, Number(ms || 0));
+    while (left > 0) {
+      if (job?.cancelled) throw cancelledError();
+      const step = Math.min(100, left);
+      await sleep(step);
+      left -= step;
+    }
+  }
+
+  async function parseUgoiraZip(blob, job) {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+    const minOffset = Math.max(0, bytes.length - 65_557);
+    let eocd = -1;
+    for (let i = bytes.length - 22; i >= minOffset; i--) {
+      if (view.getUint32(i, true) === 0x06054b50) {
+        eocd = i;
+        break;
+      }
+    }
+    if (eocd < 0) throw new Error('Ugoira ZIP: не найден конец архива.');
+
+    const entryCount = view.getUint16(eocd + 10, true);
+    const centralSize = view.getUint32(eocd + 12, true);
+    const centralOffset = view.getUint32(eocd + 16, true);
+    if (centralOffset + centralSize > bytes.length) {
+      throw new Error('Ugoira ZIP: повреждён каталог.');
+    }
+
+    const decoder = new TextDecoder('utf-8');
+    const entries = new Map();
+    let pos = centralOffset;
+
+    for (let i = 0; i < entryCount; i++) {
+      if (job?.cancelled) throw cancelledError();
+      if (view.getUint32(pos, true) !== 0x02014b50) {
+        throw new Error('Ugoira ZIP: некорректная запись каталога.');
+      }
+
+      const flags = view.getUint16(pos + 8, true);
+      const method = view.getUint16(pos + 10, true);
+      const compressedSize = view.getUint32(pos + 20, true);
+      const nameLength = view.getUint16(pos + 28, true);
+      const extraLength = view.getUint16(pos + 30, true);
+      const commentLength = view.getUint16(pos + 32, true);
+      const localOffset = view.getUint32(pos + 42, true);
+
+      if (flags & 0x1) throw new Error('Ugoira ZIP использует шифрование, это не поддерживается.');
+
+      const nameBytes = bytes.slice(pos + 46, pos + 46 + nameLength);
+      const name = decoder.decode(nameBytes);
+
+      const local = localOffset;
+      if (view.getUint32(local, true) !== 0x04034b50) {
+        throw new Error(`Ugoira ZIP: повреждён кадр ${name}.`);
+      }
+      const localNameLength = view.getUint16(local + 26, true);
+      const localExtraLength = view.getUint16(local + 28, true);
+      const dataStart = local + 30 + localNameLength + localExtraLength;
+      const dataEnd = dataStart + compressedSize;
+      if (dataEnd > bytes.length) throw new Error(`Ugoira ZIP: кадр ${name} обрезан.`);
+
+      const compressed = bytes.slice(dataStart, dataEnd);
+      let frameBlob;
+
+      if (method === 0) {
+        frameBlob = new Blob([compressed], { type: 'image/jpeg' });
+      } else if (method === 8) {
+        frameBlob = await inflateRawBlob(compressed, job);
+      } else {
+        throw new Error(`Ugoira ZIP: неизвестный метод сжатия ${method}.`);
+      }
+
+      entries.set(name, frameBlob);
+      pos += 46 + nameLength + extraLength + commentLength;
+    }
+
+    return entries;
+  }
+
+  async function inflateRawBlob(bytes, job) {
+    if (job?.cancelled) throw cancelledError();
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    const result = await new Response(stream).blob();
+    if (job?.cancelled) throw cancelledError();
+    return result;
+  }
+
+  async function convertImageBlob(blob, format) {
+    if (!['jpg', 'png', 'webp'].includes(format)) return blob;
+    const bitmap = await createImageBitmap(blob);
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Не удалось создать canvas для конвертации.');
+      if (format === 'jpg') {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      ctx.drawImage(bitmap, 0, 0);
+      const mime = format === 'jpg' ? 'image/jpeg' : `image/${format}`;
+      const quality = format === 'png' ? undefined : 0.92;
+      const result = await new Promise((resolve, reject) => {
+        canvas.toBlob((converted) => {
+          if (converted && converted.size) resolve(converted);
+          else reject(new Error(`Браузер не смог создать ${format.toUpperCase()}.`));
+        }, mime, quality);
+      });
+      return result;
+    } finally {
+      bitmap.close();
+    }
+  }
+
+  async function downloadToFolder(pins, folderName, job) {
+    const successful = [];
+    const total = pins.length;
+    let completed = 0;
+    const startingNumbers = new Map();
+    const folderIndices = new Map();
+    const usedNames = new Set();
+
+    pins.forEach((pin) => {
+      const folderPath = getMediaFolderPath(folderName, pin);
+      const next = folderIndices.get(folderPath) || 0;
+      pin.__downloadIndex = next;
+      folderIndices.set(folderPath, next + 1);
+    });
+
+    await runWithConcurrency(
+      pins,
+      4,
+      async (pin, index) => {
+        if (job.cancelled) throw cancelledError();
+
+        const outputMedia = getDownloadMedia(pin);
+        const ext = getExtensionForDownload(pin);
+        const folderPath = getMediaFolderPath(folderName, pin);
+        if (!startingNumbers.has(folderPath)) startingNumbers.set(folderPath, await getStartingNumber(folderPath));
+        const number = startingNumbers.get(folderPath) + (pin.__downloadIndex ?? index);
+        const stem = buildFilenameStem(pin, number);
+        const filename = makeUniqueFilename(folderPath, stem, ext, usedNames);
+
+        try {
+          await markHistoryAttempt(outputMedia);
+          
+          const isPixiv = pin.url && pin.url.includes('pximg.net');
+          if (!isPixiv && (pin.type === 'video' || getImageFormat() === 'original')) {
+            await downloadFileWithRetry(pin.url, filename, 3, job);
+          } else {
+            const blob = await prepareMediaBlob(pin, job);
+            const objectUrl = URL.createObjectURL(blob);
+            try {
+              await requestBrowserDownloadAndWait(objectUrl, filename, 60000, job);
+            } finally {
+              URL.revokeObjectURL(objectUrl);
+            }
+          }
+
+          await markHistoryResult(outputMedia, true, { filename });
+          successful.push(pin);
+          addLog(`✅ ${filename}`);
+        } catch (err) {
+          if (err && err.name === 'PBD_CANCELLED') {
+            try { await markHistoryCancelled(outputMedia); } catch (historyErr) { console.warn(historyErr); }
+            throw err;
+          }
+          try { await markHistoryResult(outputMedia, false, { error: err.message }); } catch (historyErr) {}
+          lastFailedPins.push(pin);
+          addLog(`❌ ${filename} — ${err.message}`);
+        } finally {
+          completed++;
+          updateProgress(completed, total, t('downloadingFolder', {completed, total}));
+        }
+      }
+    );
+
+    return successful;
+  }
+
+  
+  async function downloadAsZip(pins, zipName, job) {
+    if (!window.showSaveFilePicker) {
+      // Fallback for browsers without File System Access API
+      return await downloadAsZipLegacy(pins, zipName, job);
+    }
+
+    const successful = [];
+    let completed = 0;
+    const startingNumbers = new Map();
+    const folderIndices = new Map();
+    const usedNames = new Set();
+
+    pins.forEach((pin) => {
+      const folderPath = getMediaFolderPath('', pin).replace(/^\/+/, '').replace(/\/+/g, '/');
+      const key = folderPath || '__root__';
+      const next = folderIndices.get(key) || 0;
+      pin.__zipDownloadIndex = next;
+      folderIndices.set(key, next + 1);
+    });
+
+    updateProgress(0, pins.length, t('downloadingZip', {completed: 0, total: pins.length}));
+
+    let fileHandle;
+    try {
+      fileHandle = await window.showSaveFilePicker({
+        suggestedName: `${zipName}.zip`,
+        types: [{
+          description: 'ZIP Archive',
+          accept: { 'application/zip': ['.zip'] }
+        }]
+      });
+    } catch (err) {
+      if (err.name === 'AbortError') throw cancelledError();
+      throw new Error('Не удалось получить доступ к файловой системе для сохранения ZIP.');
+    }
+
+    const writable = await fileHandle.createWritable();
+    
+    // AsyncZipWriter implementation for streaming to disk
+    const zipWriter = {
+      writer: writable,
+      offset: 0,
+      centralParts: [],
+      encoder: new TextEncoder(),
+      async writeBytes(data) {
+        await this.writer.write(data);
+        this.offset += data.byteLength;
+      },
+      async addFile(name, blob) {
+        const nameBytes = this.encoder.encode(name);
+        const dataLength = blob.size;
+        const unicodePathExtra = buildUnicodePathExtra(nameBytes);
+        const crc = await calculateCrc32Async(blob);
+        
+        const now = new Date();
+        const dosTime = toDosTime(now);
+        const dosDate = toDosDate(now);
+
+        const localOffset = this.offset;
+        const needsZip64 = localOffset >= 0xFFFFFFFF;
+        const versionNeeded = needsZip64 ? 45 : 20;
+
+        const localHeader = new ArrayBuffer(30);
+        const localView = new DataView(localHeader);
+        localView.setUint32(0, 0x04034b50, true);
+        localView.setUint16(4, versionNeeded, true);
+        localView.setUint16(6, 0x0800, true);
+        localView.setUint16(8, 0, true);
+        localView.setUint16(10, dosTime, true);
+        localView.setUint16(12, dosDate, true);
+        localView.setUint32(14, crc, true);
+        localView.setUint32(18, dataLength, true);
+        localView.setUint32(22, dataLength, true);
+        localView.setUint16(26, nameBytes.length, true);
+        localView.setUint16(28, unicodePathExtra.length, true);
+
+        await this.writeBytes(new Uint8Array(localHeader));
+        await this.writeBytes(nameBytes);
+        await this.writeBytes(unicodePathExtra);
+
+        const stream = blob.stream();
+        const reader = stream.getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          await this.writeBytes(value);
+        }
+
+        let zip64Extra = new Uint8Array(0);
+        if (needsZip64) {
+          zip64Extra = new Uint8Array(12);
+          const z64View = new DataView(zip64Extra.buffer);
+          z64View.setUint16(0, 0x0001, true); 
+          z64View.setUint16(2, 8, true);      
+          z64View.setBigUint64(4, BigInt(localOffset), true);
+        }
+
+        const centralHeader = new ArrayBuffer(46);
+        const centralView = new DataView(centralHeader);
+        centralView.setUint32(0, 0x02014b50, true);
+        centralView.setUint16(4, 45, true); 
+        centralView.setUint16(6, versionNeeded, true); 
+        centralView.setUint16(8, 0x0800, true);
+        centralView.setUint16(10, 0, true);
+        centralView.setUint16(12, dosTime, true);
+        centralView.setUint16(14, dosDate, true);
+        centralView.setUint32(16, crc, true);
+        centralView.setUint32(20, dataLength, true);
+        centralView.setUint32(24, dataLength, true);
+        centralView.setUint16(28, nameBytes.length, true);
+        centralView.setUint16(30, unicodePathExtra.length + zip64Extra.length, true);
+        centralView.setUint16(32, 0, true);
+        centralView.setUint16(34, 0, true);
+        centralView.setUint16(36, 0, true);
+        centralView.setUint32(38, 0, true);
+        centralView.setUint32(42, needsZip64 ? 0xFFFFFFFF : localOffset, true);
+        
+        this.centralParts.push({ centralHeader: new Uint8Array(centralHeader), nameBytes, unicodePathExtra, zip64Extra });
+      },
+      async finalize() {
+        const centralOffset = this.offset;
+        let centralSize = 0;
+        for (const part of this.centralParts) {
+          await this.writeBytes(part.centralHeader);
+          await this.writeBytes(part.nameBytes);
+          await this.writeBytes(part.unicodePathExtra);
+          if (part.zip64Extra && part.zip64Extra.length > 0) {
+            await this.writeBytes(part.zip64Extra);
+          }
+          centralSize += part.centralHeader.length + part.nameBytes.length + part.unicodePathExtra.length + (part.zip64Extra ? part.zip64Extra.length : 0);
+        }
+
+        const zip64EocdOffset = this.offset;
+        const totalEntries = this.centralParts.length;
+        const needsZip64 = centralOffset >= 0xFFFFFFFF || centralSize >= 0xFFFFFFFF || totalEntries >= 0xFFFF;
+
+        if (needsZip64) {
+            const z64Eocd = new ArrayBuffer(56);
+            const zEocdView = new DataView(z64Eocd);
+            zEocdView.setUint32(0, 0x06064b50, true);
+            zEocdView.setBigUint64(4, BigInt(44), true);
+            zEocdView.setUint16(12, 45, true); 
+            zEocdView.setUint16(14, 45, true); 
+            zEocdView.setUint32(16, 0, true); 
+            zEocdView.setUint32(20, 0, true); 
+            zEocdView.setBigUint64(24, BigInt(totalEntries), true);
+            zEocdView.setBigUint64(32, BigInt(totalEntries), true);
+            zEocdView.setBigUint64(40, BigInt(centralSize), true);
+            zEocdView.setBigUint64(48, BigInt(centralOffset), true);
+            await this.writeBytes(new Uint8Array(z64Eocd));
+
+            const z64Loc = new ArrayBuffer(20);
+            const zLocView = new DataView(z64Loc);
+            zLocView.setUint32(0, 0x07064b50, true);
+            zLocView.setUint32(4, 0, true);
+            zLocView.setBigUint64(8, BigInt(zip64EocdOffset), true);
+            zLocView.setUint32(16, 1, true);
+            await this.writeBytes(new Uint8Array(z64Loc));
+        }
+
+        const end = new ArrayBuffer(22);
+        const endView = new DataView(end);
+        endView.setUint32(0, 0x06054b50, true);
+        endView.setUint16(4, 0, true);
+        endView.setUint16(6, 0, true);
+        endView.setUint16(8, totalEntries >= 0xFFFF ? 0xFFFF : totalEntries, true);
+        endView.setUint16(10, totalEntries >= 0xFFFF ? 0xFFFF : totalEntries, true);
+        endView.setUint32(12, centralSize >= 0xFFFFFFFF ? 0xFFFFFFFF : centralSize, true);
+        endView.setUint32(16, centralOffset >= 0xFFFFFFFF ? 0xFFFFFFFF : centralOffset, true);
+        endView.setUint16(20, 0, true);
+
+        await this.writeBytes(new Uint8Array(end));
+        await this.writer.close();
+      }
+    };
+
+    let writePromise = Promise.resolve();
+
+    try {
+      await runWithConcurrency(
+        pins,
+        3, // Lower concurrency to prevent memory spikes while streaming
+        async (pin, index) => {
+          const outputMedia = getDownloadMedia(pin);
+          let blob = null;
+          try {
+            if (job.cancelled) throw cancelledError();
+            await markHistoryAttempt(outputMedia);
+
+            // Rate limiting for Booru
+            if (pin.url && !pin.url.includes('pximg.net') && !pin.url.includes('pinimg.com')) {
+              await sleep(250); 
+            }
+
+            blob = await prepareMediaBlob(pin, job);
+            const relativeFolder = getMediaFolderPath('', pin).replace(/^\/+/, '').replace(/\/+/g, '/');
+            const folderKey = relativeFolder || '__root__';
+            if (!startingNumbers.has(folderKey)) {
+              startingNumbers.set(folderKey, await getStartingNumber(relativeFolder));
+            }
+            const number = startingNumbers.get(folderKey) + (pin.__zipDownloadIndex ?? index);
+            const stem = buildFilenameStem(pin, number);
+            const name = makeUniqueFilename(relativeFolder || '.', stem, getExtensionForDownload(pin), usedNames)
+              .replace(/^\.\//, '');
+
+            // Synchronize writes to the ZIP stream
+            await new Promise((resolveWrite, rejectWrite) => {
+              writePromise = writePromise
+                .then(() => {
+                   if (job.cancelled) throw cancelledError();
+                   return zipWriter.addFile(name, blob);
+                })
+                .then(resolveWrite)
+                .catch(rejectWrite);
+            });
+
+            successful.push(pin);
+            addLog(`📦 ${name}`);
+            await markHistoryResult(outputMedia, true, { filename: name });
+
+          } catch (err) {
+            if (err && err.name === 'PBD_CANCELLED') {
+              try { await markHistoryCancelled(outputMedia); } catch (hErr) {}
+              throw err;
+            }
+            try { await markHistoryResult(outputMedia, false, { error: err.message }); } catch (hErr) {}
+            lastFailedPins.push(pin);
+            const folder = getMediaFolderPath('', pin).replace(/^\/+/, '').replace(/\/+/g, '/');
+            addLog(`❌ ${folder ? folder + '/' : ''}${pin.pinId || 'media'} — ${err.message}`);
+          } finally {
+            blob = null; // Free memory immediately
+            completed++;
+            updateProgress(completed, pins.length, t('downloadedZip', {completed, total: pins.length}));
+          }
+        }
+      );
+      
+      if (statusDiv) statusDiv.textContent = '📦 Завершение записи ZIP...';
+      await writePromise; // wait for all pending writes
+      await zipWriter.finalize();
+
+    } catch (err) {
+      try { await writable.abort(); } catch {} // Cleanup if aborted
+      throw err;
+    }
+
+    if (!successful.length) {
+      throw new Error('Не удалось загрузить ни одного медиа.');
+    }
+
+    return successful;
+  }
+
+  async function calculateCrc32Async(blob) {
+    const stream = blob.stream();
+    const reader = stream.getReader();
+    let crc = 0xffffffff;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      for (let i = 0; i < value.length; i++) {
+        crc ^= value[i];
+        for (let j = 0; j < 8; j++) {
+          crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+        }
+      }
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  async function downloadAsZipLegacy(pins, zipName, job) {
+
+    const files = new Array(pins.length);
+    const successful = [];
+    let completed = 0;
+    const startingNumbers = new Map();
+    const folderIndices = new Map();
+    const usedNames = new Set();
+
+    pins.forEach((pin) => {
+      const folderPath = getMediaFolderPath('', pin).replace(/^\/+/, '').replace(/\/+/g, '/');
+      const key = folderPath || '__root__';
+      const next = folderIndices.get(key) || 0;
+      pin.__zipDownloadIndex = next;
+      folderIndices.set(key, next + 1);
+    });
+
+    updateProgress(0, pins.length, t('downloadingZip', {completed: 0, total: pins.length}));
+
+    await runWithConcurrency(
+      pins,
+      5,
+      async (pin, index) => {
+        const outputMedia = getDownloadMedia(pin);
+        try {
+          if (job.cancelled) throw cancelledError();
+          await markHistoryAttempt(outputMedia);
+
+          const blob = await prepareMediaBlob(pin, job);
+          const relativeFolder = getMediaFolderPath('', pin).replace(/^\/+/, '').replace(/\/+/g, '/');
+          const folderKey = relativeFolder || '__root__';
+          if (!startingNumbers.has(folderKey)) {
+            startingNumbers.set(folderKey, await getStartingNumber(relativeFolder));
+          }
+          const number = startingNumbers.get(folderKey) + (pin.__zipDownloadIndex ?? index);
+          const stem = buildFilenameStem(pin, number);
+          const name = makeUniqueFilename(relativeFolder || '.', stem, getExtensionForDownload(pin), usedNames)
+            .replace(/^\.\//, '');
+
+          files[index] = { name, blob, pin, outputMedia };
+          successful.push(pin);
+          addLog(`📦 ${name}`);
+        } catch (err) {
+          if (err && err.name === 'PBD_CANCELLED') {
+            try { await markHistoryCancelled(outputMedia); } catch (hErr) {}
+            throw err;
+          }
+          try { await markHistoryResult(outputMedia, false, { error: err.message }); } catch (hErr) {}
+          lastFailedPins.push(pin);
+          const folder = getMediaFolderPath('', pin).replace(/^\/+/, '').replace(/\/+/g, '/');
+          addLog(`❌ ${folder ? folder + '/' : ''}${pin.pinId || 'media'} — ${err.message}`);
+        } finally {
+          completed++;
+          updateProgress(completed, pins.length, t('downloadedZip', {completed, total: pins.length}));
+        }
+      }
+    );
+
+    if (!successful.length) {
+      throw new Error('Не удалось загрузить ни одного медиа.');
+    }
+
+    if (statusDiv) statusDiv.textContent = t('creatingZip', {count: successful.length});
+    if (job.cancelled) throw cancelledError();
+
+    try {
+      const zipBlob = await buildStoreZip(files.filter(Boolean));
+      const zipFilename = `${zipName}.zip`;
+      const zipObjectUrl = URL.createObjectURL(zipBlob);
+      try {
+        await requestBrowserDownloadAndWait(zipObjectUrl, zipFilename, 120000, job);
+      } finally {
+        URL.revokeObjectURL(zipObjectUrl);
+      }
+    } catch (err) {
+      for (const pin of successful) {
+        const outputMedia = getDownloadMedia(pin);
+        try { await markHistoryResult(outputMedia, false, { error: err.message || 'ZIP не был сохранён' }); } catch (hErr) {}
+      }
+      throw err;
+    }
+
+    for (const pin of successful) {
+      try {
+        const file = files.find((item) => item?.pin === pin);
+        const outputMedia = file?.outputMedia || getDownloadMedia(pin);
+        await markHistoryResult(outputMedia, true, { filename: file?.name || null });
+      } catch (hErr) {}
+    }
+
+    return successful;
+  }
+
+  async function fetchMediaBlobWithRetry(url, type, attempts, job) {
+    let lastError = null;
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      try {
+        if (job && job.cancelled) throw cancelledError();
+        return await fetchMediaBlob(url, type, job);
+      } catch (err) {
+        lastError = err;
+        if (attempt === attempts) break;
+        
+        // Экспоненциальная задержка + Jitter (Случайный разброс от 0.8x до 1.3x)
+        const jitter = Math.random() * 0.5 + 0.8;
+        const delay = Math.floor(700 * Math.pow(2, attempt - 1) * jitter);
+        
+        addLog(`${t('retryLog', {attempt, max: attempts - 1})}: Ожидание ${delay}мс...`);
+        await sleep(delay);
+      }
+    }
+    throw lastError || new Error('Не удалось получить медиа.');
+  }
+
+
+  async function fetchMediaBlob(url, type, job) {
+    if (job && job.cancelled) throw cancelledError();
+    const controller = new AbortController();
+    if (job) job.controllers.add(controller);
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
+    try {
+      let response = await fetch(url, { credentials: 'omit', cache: 'no-store', signal: controller.signal });
+      
+      if (!response.ok && (response.status === 403 || response.status === 404) && url.includes('pximg.net/img-original/')) {
+        const ext = url.endsWith('.jpg') ? '.png' : (url.endsWith('.png') ? '.jpg' : null);
+        if (ext) {
+          const altUrl = url.replace(/\.[a-z]+$/i, ext);
+          response = await fetch(altUrl, { credentials: 'omit', cache: 'no-store', signal: controller.signal });
+        }
+      }
+      
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const blob = await response.blob();
+      if (!blob.size) throw new Error('пустой файл');
+      return blob;
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw new Error('таймаут 30 с');
+      throw err;
+    } finally {
+      clearTimeout(timeoutId);
+      if (job) job.controllers.delete(controller);
+    }
+  }
+
+  async function downloadFileWithRetry(url, filename, attempts, job) {
+    let lastError = null;
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      try {
+        if (job && job.cancelled) throw cancelledError();
+        const result = await requestBrowserDownloadAndWait(url, filename, 60000, job);
+        return result;
+      } catch (err) {
+        lastError = err;
+        if (attempt === attempts) break;
+        const delay = 700 * Math.pow(2, attempt - 1);
+        addLog(`${t('retryLog', {attempt, max: attempts - 1})}: ${err.message}`);
+        await sleep(delay);
+      }
+    }
+    throw lastError || new Error('Не удалось скачать файл.');
+  }
+
+  async function buildStoreZip(files) {
+    const encoder = new TextEncoder();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+    const now = new Date();
+    const dosTime = toDosTime(now);
+    const dosDate = toDosDate(now);
+
+    for (const file of files) {
+      const nameBytes = encoder.encode(file.name);
+      const data = new Uint8Array(await file.blob.arrayBuffer());
+      const crc = crc32(data);
+      const unicodePathExtra = buildUnicodePathExtra(nameBytes);
+      const generalPurposeFlags = 0x0800; 
+
+      const localHeader = new ArrayBuffer(30);
+      const localView = new DataView(localHeader);
+      localView.setUint32(0, 0x04034b50, true);
+      localView.setUint16(4, 20, true);
+      localView.setUint16(6, generalPurposeFlags, true);
+      localView.setUint16(8, 0, true);
+      localView.setUint16(10, dosTime, true);
+      localView.setUint16(12, dosDate, true);
+      localView.setUint32(14, crc, true);
+      localView.setUint32(18, data.length, true);
+      localView.setUint32(22, data.length, true);
+      localView.setUint16(26, nameBytes.length, true);
+      localView.setUint16(28, unicodePathExtra.length, true);
+      localParts.push(new Uint8Array(localHeader), nameBytes, unicodePathExtra, data);
+
+      const centralHeader = new ArrayBuffer(46);
+      const centralView = new DataView(centralHeader);
+      centralView.setUint32(0, 0x02014b50, true);
+      centralView.setUint16(4, 20, true);
+      centralView.setUint16(6, 20, true);
+      centralView.setUint16(8, generalPurposeFlags, true);
+      centralView.setUint16(10, 0, true);
+      centralView.setUint16(12, dosTime, true);
+      centralView.setUint16(14, dosDate, true);
+      centralView.setUint32(16, crc, true);
+      centralView.setUint32(20, data.length, true);
+      centralView.setUint32(24, data.length, true);
+      centralView.setUint16(28, nameBytes.length, true);
+      centralView.setUint16(30, unicodePathExtra.length, true);
+      centralView.setUint16(32, 0, true);
+      centralView.setUint16(34, 0, true);
+      centralView.setUint16(36, 0, true);
+      centralView.setUint32(38, 0, true);
+      centralView.setUint32(42, offset, true);
+      centralParts.push(new Uint8Array(centralHeader), nameBytes, unicodePathExtra);
+
+      offset += 30 + nameBytes.length + unicodePathExtra.length + data.length;
+    }
+
+    const centralOffset = offset;
+    let centralSize = 0;
+    for (const part of centralParts) centralSize += part.length;
+
+    const end = new ArrayBuffer(22);
+    const endView = new DataView(end);
+    endView.setUint32(0, 0x06054b50, true);
+    endView.setUint16(4, 0, true);
+    endView.setUint16(6, 0, true);
+    endView.setUint16(8, files.length, true);
+    endView.setUint16(10, files.length, true);
+    endView.setUint32(12, centralSize, true);
+    endView.setUint32(16, centralOffset, true);
+    endView.setUint16(20, 0, true);
+
+    return new Blob([...localParts, ...centralParts, new Uint8Array(end)], { type: 'application/zip' });
+  }
+
+  function buildUnicodePathExtra(nameBytes) {
+    const extra = new Uint8Array(9 + nameBytes.length);
+    const view = new DataView(extra.buffer);
+    view.setUint16(0, 0x7075, true);
+    view.setUint16(2, 5 + nameBytes.length, true);
+    extra[4] = 1;
+    view.setUint32(5, crc32(nameBytes), true);
+    extra.set(nameBytes, 9);
+    return extra;
+  }
+
+  function crc32(bytes) {
+    let crc = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) {
+      crc ^= bytes[i];
+      for (let j = 0; j < 8; j++) {
+        crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+      }
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  function toDosTime(date) { return (date.getHours() << 11) | (date.getMinutes() << 5) | Math.floor(date.getSeconds() / 2); }
+  function toDosDate(date) { return ((date.getFullYear() - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate(); }
+
+  function requestBrowserDownload(url, filename) {
+    return new Promise((resolve, reject) => {
+      if (typeof chrome.downloads !== 'undefined' && chrome.downloads.download) {
+        chrome.downloads.download(
+          {
+            url: url,
+            filename: filename,
+            saveAs: false,
+            conflictAction: 'uniquify'
+          },
+          (downloadId) => {
+            if (chrome.runtime.lastError) {
+              reject(new Error(chrome.runtime.lastError.message));
+            } else if (!downloadId) {
+              reject(new Error(t('noDownloadsError')));
+            } else {
+              resolve({ success: true, downloadId });
+            }
+          }
+        );
+      } else {
+        chrome.runtime.sendMessage(
+          { action: 'download', url, filename },
+          (response) => {
+            if (chrome.runtime.lastError) return reject(new Error(chrome.runtime.lastError.message));
+            if (!response || response.success === false) return reject(new Error(response?.error || 'Chrome не принял загрузку.'));
+            resolve(response);
+          }
+        );
+      }
+    });
+  }
+
+  async function requestBrowserDownloadAndWait(url, filename, timeoutMs, job) {
+    const response = await requestBrowserDownload(url, filename);
+    const downloadId = response.downloadId;
+    if (job) job.downloadIds.add(downloadId);
+    if (!Number.isInteger(downloadId)) throw new Error(t('noDownloadsError'));
+
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < timeoutMs) {
+      if (job && job.cancelled) {
+        try { await chrome.downloads.cancel(downloadId); } catch {}
+        throw cancelledError();
+      }
+      const item = await getDownloadItem(downloadId);
+      if (!item) throw new Error(t('lostDownload'));
+      if (item.state === 'complete') {
+        if (job) job.downloadIds.delete(downloadId);
+        return item;
+      }
+      if (item.state === 'interrupted') {
+        if (job) job.downloadIds.delete(downloadId);
+        throw new Error(`${t('downloadInterrupted')}${item.error ? `: ${item.error}` : ''}`);
+      }
+      await sleep(350);
+    }
+    try { await chrome.downloads.cancel(downloadId); } catch {}
+    throw new Error(t('downloadTimeout', {time: Math.round(timeoutMs / 1000)}));
+  }
+
+  function getDownloadItem(downloadId) {
+    return new Promise((resolve) => {
+      chrome.downloads.search({ id: downloadId }, (items) => {
+          if (chrome.runtime.lastError) return resolve(null);
+          resolve(items && items[0] ? items[0] : null);
+      });
+    });
+  }
+
+  async function runWithConcurrency(items, maxLimit, worker) {
+    let nextIndex = 0;
+    let activeWorkers = 0;
+    let currentLimit = maxLimit;
+
+    return new Promise((resolve, reject) => {
+      let hasError = false;
+
+      function pump() {
+        if (hasError || (currentJob && currentJob.cancelled)) return resolve();
+        
+        while (activeWorkers < currentLimit && nextIndex < items.length) {
+          const index = nextIndex++;
+          activeWorkers++;
+          
+          worker(items[index], index).then(() => {
+            activeWorkers--;
+            // Плавное восстановление скорости после блокировок
+            if (currentLimit < maxLimit && Math.random() > 0.6) currentLimit++; 
+            pump();
+          }).catch(err => {
+            activeWorkers--;
+            if (err && err.message && (err.message.includes('429') || err.message.includes('403') || err.message.includes('Too Many'))) {
+              currentLimit = 1; // Урезаем потоки до 1 при Rate Limit
+              addLog(`⚠️ Сервер перегружен. Снижаем потоки до 1...`);
+            }
+            pump();
+          });
+        }
+
+        if (nextIndex >= items.length && activeWorkers === 0) {
+          resolve();
+        }
+      }
+      pump();
+    });
+  }
+
+  function createJob() { return { cancelled: false, downloadIds: new Set(), controllers: new Set() }; }
+  function cancelledError() { const err = new Error('Операция остановлена.'); err.name = 'PBD_CANCELLED'; return err; }
+  
+  function updateProgress(completed, total, text) {
+    const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
+    if (progressFill) progressFill.style.width = `${percent}%`;
+    if (statusDiv) statusDiv.textContent = text;
+  }
+  
+  function addLog(text) {
+    if (!logDiv) return;
+    const row = document.createElement('div');
+    row.textContent = text;
+    logDiv.appendChild(row);
+    logDiv.scrollTop = logDiv.scrollHeight;
+  }
+
+  function getExtension(url, type = 'image') {
+    try {
+      const pathname = new URL(url).pathname;
+      const match = pathname.match(/\.([a-z0-9]{2,5})$/i);
+      if (match) {
+        const ext = match[1].toLowerCase();
+        if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].includes(ext)) return ext === 'jpeg' ? 'jpg' : ext;
+        if (type === 'video' && ['mp4', 'webm', 'mov', 'm4v'].includes(ext)) return ext === 'm4v' ? 'mp4' : ext;
+      }
+    } catch {}
+    return type === 'video' ? 'mp4' : 'jpg';
+  }
+});
+function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }

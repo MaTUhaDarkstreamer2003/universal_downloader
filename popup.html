@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 12px; font-family: 'Segoe UI', Arial, sans-serif; color: #222; min-width: 300px; background: #fff; }
+    .header { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+    h2 { margin: 0; color: #e60023; font-size: 19px; }
+    #settingsBtn { width:34px; height:34px; padding:0; border-radius:50%; font-size:18px; background:#eee; color:#333; flex:0 0 auto; }
+    #settingsBtn:hover { background:#ddd; }
+    .settings-header { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+    .settings-header h2 { flex:1; }
+    .settings-section { margin: 0 0 16px; padding: 11px; background:#f7f7f7; border-radius:9px; }
+    .settings-section h3 { margin:0 0 9px; font-size:13px; }
+    .settings-section label { display:block; margin:7px 0 4px; font-size:12px; font-weight:600; }
+    .settings-status { min-height:18px; margin-top:7px; font-size:11px; color:#2e7d32; }
+    .settings-status.error { color:#d32f2f; }
+    .settings-choice { display:flex; gap:6px; }
+    .settings-choice button { flex:1; background:#fff; color:#333; border:1px solid #ccc; border-radius:7px; padding:8px 6px; }
+    .settings-choice button:hover { background:#eee; }
+    .filename-token { flex:1 1 42%; }
+    code { background:#eee; padding:2px 4px; border-radius:4px; }
+    .settings-input { width:100%; padding:8px 9px; border:1px solid #ccc; border-radius:7px; font:inherit; background:#fff; }
+    .settings-help { font-size:10px; color:#777; line-height:1.4; margin-top:6px; }
+    .filename-example { margin-top:8px; padding:12px 10px; background:#fff; border:1px solid #ccc; border-radius:8px; font-size:15px; line-height:1.25; font-weight:700; color:#222; word-break:break-all; }
+    .filename-example-label { font-size:10px; color:#777; font-weight:600; margin-bottom:4px; }
+    .range-wrap { padding: 4px 2px 0; }
+    .preview-range { width:100%; margin: 4px 0 0; accent-color:#e60023; cursor:pointer; }
+    .range-labels { display:flex; justify-content:space-between; margin-top:1px; padding:0 2px; font-size:10px; color:#888; }
+    .welcome-view { text-align:center; padding:42px 16px 36px; }
+    .welcome-icon { font-size:42px; margin-bottom:8px; }
+    .welcome-title { font-size:16px; font-weight:700; margin-bottom:6px; }
+    .welcome-text { font-size:12px; color:#777; line-height:1.45; margin-bottom:18px; }
+    .welcome-scan { width:100%; font-size:13px; padding:10px 12px; }
+    .board-info { font-size: 13px; color: #444; background: #f5f5f5; padding: 7px 9px; border-radius: 8px; word-break: break-all; }
+    .board-name { font-weight: 700; color: #111; }
+    .board-stats { font-size: 12px; color: #555; line-height: 1.45; background: #fafafa; padding: 7px 9px; border-radius: 7px; margin: 8px 0; }
+    .board-stats.has-duplicates { background: #fff8e1; }
+    .board-stats strong { color: #222; }
+    .stats-spacer { height: 4px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    button { border: 0; border-radius: 18px; padding: 8px 10px; font-size: 12px; font-weight: 700; cursor: pointer; background: #e60023; color: #fff; }
+    button:hover { background: #c9001f; }
+    button.secondary { background: #666; }
+    button.light { background: #eee; color: #333; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .selection-row { display: flex; justify-content: space-between; align-items: center; margin: 7px 0; font-size: 12px; font-weight: 600; }
+    .selection-info { color: #555; }
+    .gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-height: 48vh; overflow-y: auto; padding: 2px; background: #f7f7f7; border-radius: 8px; }
+    .pin-card { position: relative; display: block; overflow: hidden; border-radius: 7px; background: #eee; cursor: pointer; border: 2px solid transparent; }
+    .pin-card:hover { border-color: #aaa; }
+    .pin-card img { display: block; width: 100%; height: 125px; object-fit: cover; background: #eee; }
+    .pin-card.old-pin { opacity: .72; }
+    .pin-card.failed-pin { border-color: #e0a000; }
+    .carousel-badge { margin-left: auto; opacity: .9; }
+    .pin-card.image-error img { opacity: .35; }
+    .pin-footer { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 5px; padding: 4px 5px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.75)); font-size: 11px; }
+    .pin-footer input { margin: 0; width: 16px; height: 16px; }
+    .profile-view { margin-top: 6px; }
+    .profile-header { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:8px 0; }
+    .profile-header strong { font-size:14px; }
+    .profile-selection { font-size:11px; color:#666; }
+    .board-list { display:flex; flex-direction:column; gap:6px; max-height:55vh; overflow-y:auto; padding:2px; background:#f7f7f7; border-radius:8px; }
+    .board-option { display:flex; align-items:center; gap:8px; padding:7px; border:1px solid #ddd; border-radius:8px; background:#fff; cursor:pointer; }
+    .board-option:hover { border-color:#aaa; }
+    .board-option input { flex:0 0 auto; width:16px; height:16px; }
+    .board-cover { width:54px; height:54px; object-fit:cover; border-radius:6px; background:#eee; flex:0 0 auto; }
+    .board-option-info { min-width:0; flex:1; }
+    .board-option-name { font-weight:700; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .board-option-meta { margin-top:3px; font-size:10px; color:#777; }
+    .profile-actions { display:flex; gap:6px; margin:7px 0; }
+    .profile-actions button { flex:1; }
+    .save-mode-main { margin: 9px 0 7px; }
+    .save-mode-label { font-size:12px; font-weight:600; margin-bottom:5px; }
+    .save-mode-buttons { display:flex; gap:7px; }
+    .save-mode-btn { flex:1; border:1px solid #ccc; background:#eee; color:#333; border-radius:8px; padding:9px 8px; }
+    .save-mode-btn.active { background:#e60023; color:#fff; border-color:#e60023; }
+    .save-mode-btn:hover { background:#ddd; }
+    .save-mode-btn.active:hover { background:#c9001f; }
+    .option-group { margin: 8px 0; }
+    .option-group label { display: block; margin: 4px 0; font-size: 12px; }
+    select, input[type=text] { width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 5px; background: #fff; }
+    .button-row { display: flex; gap: 7px; margin-top: 8px; }
+    .button-row button { flex: 1; }
+    .status { font-size: 13px; margin: 7px 0 3px; min-height: 19px; }
+    .status.error { color: #d32f2f; }
+    .status.success { color: #2e7d32; }
+    .progress-bar { width: 100%; height: 6px; background: #eee; border-radius: 4px; overflow: hidden; margin: 5px 0 8px; }
+    .progress-fill { height: 100%; width: 0; background: #e60023; transition: width .2s; }
+    #log { max-height: 110px; overflow-y: auto; font-size: 11px; color: #666; border-top: 1px solid #ddd; padding-top: 5px; }
+    #log div { padding: 2px 0; border-bottom: 1px solid #f0f0f0; }
+    .hint { font-size: 10px; color: #888; line-height: 1.35; margin-top: 7px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h2 data-i18n="appTitle">📌 Pinterest Downloader</h2>
+    <button id="settingsBtn" data-i18n-title="settings" title="Настройки">⚙️</button>
+  </div>
+
+  <div id="welcomeView" class="welcome-view">
+    <div class="welcome-icon">📌</div>
+    <div class="welcome-title" data-i18n="readyTitle">Готово к работе</div>
+    <div class="welcome-text" data-i18n-html="welcomeText">Откройте доску или профиль и нажмите «Сканировать».<br>Переходы по Pinterest не запускают анализ автоматически.</div>
+    <button id="welcomeScanBtn" class="welcome-scan" data-i18n="scan">🔍 Сканировать</button>
+  </div>
+
+  <div id="mainView">
+  <div class="board-info">
+    <span data-i18n="boardLabel">Доска: </span><span id="boardDisplay" class="board-name" data-i18n="detecting">Определяем...</span>
+  </div>
+  <div id="boardStats" class="board-stats" data-i18n="analyzingBoard">⏳ Анализируем доску...</div>
+
+  <div class="toolbar">
+    <button id="selectAllBtn" class="light" disabled data-i18n="selectAll">Выбрать все</button>
+    <button id="unselectAllBtn" class="light" disabled data-i18n="clearSelection">Снять выбор</button>
+    <button id="selectNewBtn" class="light" disabled data-i18n="onlyNew">Только новые</button>
+    <button id="unselectVideosBtn" class="light" disabled data-i18n="removeVideos">Снять видео</button>
+    <button id="unselectImagesBtn" class="light" disabled data-i18n="removeImages">Снять картинки</button>
+    <button id="analyzeBtn" class="light" data-i18n="refresh">↻ Обновить</button>
+  </div>
+
+  <div class="selection-row">
+    <span data-i18n="media">Медиа</span>
+    <span id="selectionInfo" class="selection-info" data-i18n="selectedZero">Выбрано: 0 / 0</span>
+  </div>
+
+  <div id="gallery" class="gallery"></div>
+
+  <div class="save-mode-main">
+    <div class="save-mode-label" data-i18n="saveAs">Сохранить как:</div>
+    <div class="save-mode-buttons">
+      <button id="saveFolderBtn" class="save-mode-btn light" type="button" data-i18n="folder">📁 Папка</button>
+      <button id="saveZipBtn" class="save-mode-btn light" type="button" data-i18n="zip">📦 ZIP</button>
+    </div>
+  </div>
+
+  <div class="option-group">
+    <label data-i18n="folderArchiveName">Имя папки / архива:</label>
+    <input type="text" id="folderName" placeholder="авто (имя доски)" data-i18n-placeholder="autoBoardName">
+  </div>
+
+  <div class="button-row">
+    <button id="fetchBtn" disabled data-i18n="downloadSelected">⬇ Скачать выбранное</button>
+    <button id="stopBtn" class="secondary" disabled data-i18n="stop">⏹ Стоп</button>
+  </div>
+  <button id="retryBtn" class="secondary" hidden style="width:100%;margin-top:6px" data-i18n="retryFailed">↻ Повторить неудачные</button>
+
+  <div id="status" class="status"></div>
+  <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+  <div id="log"></div>
+  </div>
+
+  <div id="profileView" hidden>
+    <div class="board-info">
+      <span data-i18n="profileLabel">Профиль: </span><span id="profileDisplay" class="board-name" data-i18n="detecting">Определяем...</span>
+    </div>
+    <div class="profile-header">
+      <strong data-i18n="profileBoards">Доски профиля</strong>
+      <span id="profileSelectionInfo" class="profile-selection" data-i18n="selectedZero">Выбрано: 0 / 0</span>
+    </div>
+    <div class="profile-actions">
+      <button id="profileSelectAllBtn" class="light" type="button" data-i18n="selectAll">Выбрать все</button>
+      <button id="profileUnselectAllBtn" class="light" type="button" data-i18n="clearSelection">Снять выбор</button>
+    </div>
+    <div id="profileBoardList" class="board-list"></div>
+    <div class="button-row">
+      <button id="profileAnalyzeBtn" type="button" disabled data-i18n="analyzeSelectedBoards">📥 Загрузить выбранные доски</button>
+    </div>
+    <div id="profileStatus" class="status"></div>
+    <div class="hint" data-i18n="profileHint">Выберите одну или несколько досок. После анализа медиа из них появятся в общей галерее, где можно снять отдельные элементы перед скачиванием.</div>
+  </div>
+
+  <div id="settingsView" hidden>
+    <div class="settings-header">
+      <button id="backFromSettingsBtn" class="light" data-i18n="back">← Назад</button>
+      <h2 data-i18n="settings">⚙️ Настройки</h2>
+    </div>
+
+    <div class="settings-section">
+      <h3 data-i18n="language">🌐 Язык</h3>
+      <label for="languageSelect" data-i18n="languageLabel">Язык интерфейса</label>
+      <select id="languageSelect">
+        <option value="auto" data-i18n="languageAuto">Автоматически</option>
+        <option value="ru">Русский</option>
+        <option value="en">English</option>
+      </select>
+      <div class="settings-help" data-i18n="languageHelp">«Автоматически» использует язык браузера. Если перевод недоступен, используется English.</div>
+    </div>
+
+    <div class="settings-section">
+      <h3 data-i18n="downloadHistory">История скачиваний</h3>
+      <button id="clearCurrentHistoryBtn" class="secondary" style="width:100%" data-i18n="clearBoardHistory">🗑️ Очистить историю этой доски</button>
+      <button id="clearAllHistoryBtn" class="secondary" style="width:100%;margin-top:7px" data-i18n="clearAllHistory">💣 Очистить историю всех досок</button>
+      <div id="clearHistoryStatus" class="settings-status"></div>
+      <div class="hint"><span data-i18n="historyFormatHelp">Скачивание одного и того же медиа в разных форматах считается отдельными загрузками в истории.</span></div>
+      <div class="hint"><span data-i18n="historyHelp">Очистка истории не удаляет уже скачанные файлы с диска.</span></div>
+    </div>
+
+    <div class="settings-section">
+      <h3 data-i18n="booruDepth">🔍 Глубина поиска Booru</h3>
+      <label for="booruLimit" data-i18n="booruLimitLabel">Максимум файлов для загрузки</label>
+      <select id="booruLimit">
+        <option value="200" data-i18n="booruLimit200">200 медиа</option>
+        <option value="500" data-i18n="booruLimit500">500 медиа (Оптимально)</option>
+        <option value="1000" data-i18n="booruLimit1000">1000 медиа</option>
+        <option value="5000" data-i18n="booruLimit5000">5000 медиа (Глубокий поиск)</option>
+        <option value="unlimited" data-i18n="booruLimitUnlimited">Без лимита (⚠️ ест много RAM!)</option>
+      </select>
+      <div class="settings-help" data-i18n="booruHelp">Применяется к Danbooru, Gelbooru, Rule34 и подобным сайтам при сканировании по тегам.</div>
+    </div>
+
+    <div class="settings-section">
+      <h3 data-i18n="imageDownload">Скачивание изображений</h3>
+      <label for="imageFormat" data-i18n="imageFormatLabel">Формат изображений (видео всегда MP4)</label>
+      <select id="imageFormat">
+        <option value="original" data-i18n="original">Оригинал</option>
+        <option value="jpg" data-i18n="jpg">JPG</option>
+        <option value="png" data-i18n="png">PNG</option>
+        <option value="webp" data-i18n="webp">WebP</option>
+      </select>
+    </div>
+
+    <div class="settings-section">
+      <h3 data-i18n="gallery">Галерея</h3>
+      <label for="previewColumns"><span data-i18n="previewColumns">Превью в ряд: </span><span id="previewColumnsValue">3</span></label>
+      <div class="range-wrap">
+        <input id="previewColumns" class="preview-range" type="range" min="1" max="4" step="1" value="3">
+        <div class="range-labels"><span>1</span><span>2</span><span>3</span><span>4</span></div>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <h3 data-i18n="namesStructure">📁 Имена и структура</h3>
+      <label for="filenamePattern" data-i18n="filenameLabel">Имя файла</label>
+      <select id="filenamePattern">
+        <option value="number" data-i18n="nameNumber">Номер (0001)</option>
+        <option value="title" data-i18n="nameTitle">Название (кот_на_арбузе)</option>
+        <option value="number_title" data-i18n="nameNumberTitle">Номер + название (00001_кот_на_арбузе)</option>
+        <option value="id" data-i18n="nameId">ID (123456789)</option>
+        <option value="custom" data-i18n="nameCustom">Свой вариант</option>
+      </select>
+      <div id="filenameBuilder" hidden>
+        <div class="settings-help" data-i18n="builderHelp">Соберите имя из готовых элементов:</div>
+        <div class="settings-choice" style="margin-top:6px;flex-wrap:wrap">
+          <button type="button" class="light filename-token" data-token="{n}" data-i18n="tokenNumber">Номер</button>
+          <button type="button" class="light filename-token" data-token="{title}" data-i18n="tokenTitle">Название</button>
+          <button type="button" class="light filename-token" data-token="{id}" data-i18n="tokenPinId">ID пина</button>
+        </div>
+        <label for="filenameSeparator" data-i18n="separatorLabel">Разделитель</label>
+        <select id="filenameSeparator">
+          <option value="_">_</option>
+          <option value=" - "> — </option>
+          <option value=" " data-i18n="separatorSpace">Пробел</option>
+          <option value="" data-i18n="separatorNone">Без разделителя</option>
+        </select>
+        <label for="customFilenamePattern" style="margin-top:8px" data-i18n="templateLabel">Шаблон</label>
+        <input id="customFilenamePattern" class="settings-input" type="text" value="{n}" placeholder="{n} — {title}">
+        <div class="settings-help" style="margin-top:6px"><span data-i18n="templateCodeLabel">Шаблон:</span> <code id="filenameBuilderPreview">{n}</code></div>
+        <div class="filename-example-label" data-i18n="exampleLabel">Пример:</div>
+        <div class="filename-example" id="filenameBuilderExample">00001.jpg</div>
+        <button type="button" id="resetFilenameTemplateBtn" class="light" style="margin-top:8px" data-i18n="resetTemplate">↺ Сбросить шаблон</button>
+      </div>
+      <div class="settings-help">
+        <span data-i18n="customHelp">В поле «Шаблон» можно писать любой свой текст. Например, добавить слово <b>помидор</b> — оно будет в имени каждого файла. Можно использовать: <b>{n}</b> — номер, <b>{title}</b> — название, <b>{id}</b> — ID пина, <b>{ext}</b> — расширение.</span>
+      </div>
+    </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
