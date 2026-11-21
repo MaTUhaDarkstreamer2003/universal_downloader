@@ -54,6 +54,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const profileSelectAllBtn = document.getElementById('profileSelectAllBtn');
   const profileUnselectAllBtn = document.getElementById('profileUnselectAllBtn');
   const profileAnalyzeBtn = document.getElementById('profileAnalyzeBtn');
+  const profileRefreshBtn = document.getElementById('profileRefreshBtn');
   const profileStatus = document.getElementById('profileStatus');
 
   let currentJob = null;
@@ -313,6 +314,9 @@ document.addEventListener('DOMContentLoaded', () => {
     saveCurrentPageState();
   });
   profileAnalyzeBtn?.addEventListener('click', () => analyzeSelectedProfileBoards());
+  profileRefreshBtn?.addEventListener('click', () => {
+    if (currentProfile) loadProfileBoards(currentProfile, true);
+  });
 
   saveFolderBtn?.addEventListener('click', () => setSaveMode('folder'));
   saveZipBtn?.addEventListener('click', () => setSaveMode('zip'));
@@ -1438,6 +1442,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (profileBoardList) profileBoardList.innerHTML = `<div class="hint">${t('profileListLoading')}</div>`;
     if (profileAnalyzeBtn) profileAnalyzeBtn.disabled = true;
+    if (profileRefreshBtn) profileRefreshBtn.disabled = true;
     try {
       const tab = await getActiveTab();
       const response = await chrome.tabs.sendMessage(tab.id, { action: 'fetchProfileBoards' });
@@ -1456,6 +1461,7 @@ document.addEventListener('DOMContentLoaded', () => {
           profileStatus.textContent = '❌ ' + (err?.message || String(err));
       }
     }
+    if (profileRefreshBtn) profileRefreshBtn.disabled = false;
   }
 
   function getProfileBoardKey(board) {
