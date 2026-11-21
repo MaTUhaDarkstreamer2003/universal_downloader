@@ -50,7 +50,7 @@
     .gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-height: 48vh; overflow-y: auto; padding: 2px; background: #f7f7f7; border-radius: 8px; }
     .pin-card { position: relative; display: block; overflow: hidden; border-radius: 7px; background: #eee; cursor: pointer; border: 2px solid transparent; }
     .pin-card:hover { border-color: #aaa; }
-    .pin-card img { display: block; width: 100%; height: 125px; object-fit: cover; background: #eee; }
+    .pin-card img, .pin-card video { display: block; width: 100%; height: 125px; object-fit: contain; background: #111; }
     .pin-card.old-pin { opacity: .72; }
     .pin-card.failed-pin { border-color: #e0a000; }
     .carousel-badge { margin-left: auto; opacity: .9; }
@@ -220,14 +220,16 @@
       <div class="settings-help" data-i18n="booruHelp">Применяется к Danbooru, Gelbooru, Rule34 и подобным сайтам при сканировании по тегам.</div>
     </div>
 
-    <div class="settings-section">
-      <h3 data-i18n="rule34ApiTitle">🔑 Rule34 API</h3>
-      <label for="rule34ApiKey" data-i18n="rule34ApiKeyLabel">API Key</label>
-      <input id="rule34ApiKey" class="settings-input" type="password" autocomplete="off" spellcheck="false">
-      <label for="rule34UserId" data-i18n="rule34UserIdLabel">User ID</label>
-      <input id="rule34UserId" class="settings-input" type="text" inputmode="numeric" autocomplete="off" spellcheck="false">
-      <div class="settings-help" data-i18n="rule34ApiHelp">Optional. Enter the key and ID from your Rule34 account settings. They are stored locally in the extension.</div>
-    </div>
+    <!-- Temporarily hidden: Rule34 API credentials panel.
+        <div class="settings-section">
+          <h3 data-i18n="rule34ApiTitle">🔑 Rule34 API</h3>
+          <label for="rule34ApiKey" data-i18n="rule34ApiKeyLabel">API Key</label>
+          <input id="rule34ApiKey" class="settings-input" type="password" autocomplete="off" spellcheck="false">
+          <label for="rule34UserId" data-i18n="rule34UserIdLabel">User ID</label>
+          <input id="rule34UserId" class="settings-input" type="text" inputmode="numeric" autocomplete="off" spellcheck="false">
+          <div class="settings-help" data-i18n="rule34ApiHelp">Optional. Enter the key and ID from your Rule34 account settings. They are stored locally in the extension.</div>
+        </div>
+    -->
 
     <div class="settings-section">
       <h3 data-i18n="imageDownload">Скачивание изображений</h3>
