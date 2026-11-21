@@ -1,4 +1,6 @@
-console.log('[Universal] Background service worker loaded v0.30.0 PRO');
+importScripts('shared/media.js');
+
+console.log('[Universal] Background service worker loaded v0.30.1 PRO');
 
 // --- 1. KEEP-ALIVE MECHANISM ---
 // Предотвращает убийство Service Worker'а браузером каждые 5 минут во время долгих загрузок
@@ -98,6 +100,7 @@ async function putHistoryRecords(records) {
 }
 
 async function markHistoryAttempt(media) {
+  media = globalThis.UDMedia.normalizeItem(media) || media;
   const key = canonicalHistoryKey(media?.url, media?.type, media?.variant);
   if (!key) throw new Error('Некорректный URL медиа.');
   const db = await openHistoryDb();
@@ -118,6 +121,7 @@ async function markHistoryAttempt(media) {
 }
 
 async function markHistoryResult(media, success, extra = {}) {
+  media = globalThis.UDMedia.normalizeItem(media) || media;
   const key = canonicalHistoryKey(media?.url, media?.type, media?.variant);
   if (!key) return;
   const db = await openHistoryDb();
