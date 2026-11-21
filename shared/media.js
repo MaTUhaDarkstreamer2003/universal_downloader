@@ -59,9 +59,11 @@
 
     const pinId = input.pinId ?? input.postId ?? input.workId ?? input.id ?? null;
     const mediaIndex = Number.isFinite(Number(input.mediaIndex)) ? Number(input.mediaIndex) : 0;
-    const mediaCount = Number.isFinite(Number(input.mediaCount)) && Number(input.mediaCount) > 0
+    const mediaCount = input.mediaCount !== null && input.mediaCount !== undefined && Number.isFinite(Number(input.mediaCount)) && Number(input.mediaCount) > 0
       ? Number(input.mediaCount)
       : 1;
+    const width = input.width === null || input.width === undefined || input.width === '' ? null : Number(input.width);
+    const height = input.height === null || input.height === undefined || input.height === '' ? null : Number(input.height);
     const variant = cleanString(input.variant) ||
       (mediaKind === 'ugoira' ? 'webm' : (type === 'video' ? (getExtension(url) || 'mp4') : 'original'));
 
@@ -78,11 +80,12 @@
       title: cleanString(input.title || input.name || defaults.title),
       pinUrl: cleanString(input.pinUrl || input.sourceUrl || input.postUrl || defaults.pinUrl) || null,
       boardName: cleanString(input.boardName || input.collectionName || defaults.boardName),
+      sourceSite: cleanString(input.sourceSite || input.site || defaults.sourceSite) || null,
       mediaIndex,
       mediaCount,
       isCarousel: Boolean(input.isCarousel || mediaCount > 1),
-      width: Number.isFinite(Number(input.width)) ? Number(input.width) : null,
-      height: Number.isFinite(Number(input.height)) ? Number(input.height) : null
+      width: Number.isFinite(width) ? width : null,
+      height: Number.isFinite(height) ? height : null
     };
   }
 
