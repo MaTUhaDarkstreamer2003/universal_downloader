@@ -4,25 +4,18 @@ let scanCancelled = false;
 let activeController = null;
 const rule34Controllers = new Set();
 
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.action === 'cancelScan') {
+globalThis.UDAdapter.register({
+  id: 'booru',
+  actions: {
+    fetchBoardPins: () => scanBooru()
+  },
+  cancel: () => {
     scanCancelled = true;
     try { activeController?.abort(); } catch {}
-    for (const controller of rule34Controllers) { try { controller.abort(); } catch {} }
-    sendResponse({ success: true });
-    return;
+    for (const controller of rule34Controllers) {
+      try { controller.abort(); } catch {}
+    }
   }
-  if (message.action !== 'fetchBoardPins') return;
-
-  scanCancelled = false;
-  scanBooru()
-    .then(result => {
-      const normalized = globalThis.UDMedia.normalizeResult(result);
-      sendResponse({ success: true, data: normalized.media, stats: normalized.stats });
-    })
-    .catch(err => sendResponse({ success: false, error: err?.message || String(err) }));
-
-  return true;
 });
 
 async function scanBooru() {
