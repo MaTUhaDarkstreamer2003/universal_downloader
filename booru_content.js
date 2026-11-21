@@ -54,7 +54,7 @@ async function scanBooru() {
   // Rule34 now requires authentication for its DAPI endpoint. Use the public
   // search/post HTML pages instead; leave the API-based adapters unchanged.
   if (engine === 'rule34') {
-    return scanRule34Html(tags, maxPosts);
+    return scanRule34(tags, maxPosts);
   }
 
   const allMedia = [];
@@ -193,6 +193,146 @@ function cancelledError() {
   const err = new Error(lang === 'ru' ? 'Операция остановлена.' : 'Scan cancelled.');
   err.name = 'PBD_CANCELLED';
   return err;
+}
+
+
+// Prefer Rule34's authenticated JSON API when the user has configured their
+// own credentials. One API response can contain up to 1000 posts, avoiding
+// the old HTML fallback's one-request-per-post discovery loop.
+async function scanRule34(tags, maxPosts) {
+  const settings = await chrome.storage.local.get({
+    rule34ApiKey: '',
+    rule34UserId: ''
+  });
+  const apiKey = String(settings.rule34ApiKey || '').trim();
+  const userId = String(settings.rule34UserId || '').trim();
+
+  if (!apiKey && !userId) return scanRule34Html(tags, maxPosts);
+  if (!apiKey || !userId) {
+    throw new Error(navigator.language.startsWith('ru')
+      ? 'Для Rule34 нужно заполнить и API Key, и User ID в настройках.'
+      : 'Rule34 requires both API Key and User ID in Settings.');
+  }
+
+  const allMedia = [];
+  const seenIds = new Set();
+  const lang = navigator.language.startsWith('ru') ? 'ru' : 'en';
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  let page = 0;
+
+  while (allMedia.length < maxPosts) {
+    if (scanCancelled) throw cancelledError();
+    // Rule34 documents a 60-requests-per-minute API limit.
+    if (page > 0) await sleep(1100);
+    if (scanCancelled) throw cancelledError();
+
+    const remaining = maxPosts === Infinity ? 1000 : Math.min(1000, maxPosts - allMedia.length);
+    const params = new URLSearchParams({
+      page: 'dapi',
+      s: 'post',
+      q: 'index',
+      json: '1',
+      tags: tags,
+      limit: String(remaining),
+      pid: String(page),
+      api_key: apiKey,
+      user_id: userId
+    });
+    const controller = new AbortController();
+    activeController = controller;
+    let response;
+    try {
+      response = await fetch('https://api.rule34.xxx/index.php?' + params.toString(), {
+        signal: controller.signal,
+        credentials: 'omit'
+      });
+    } catch (error) {
+      if (scanCancelled || error?.name === 'AbortError') throw cancelledError();
+      throw new Error(lang === 'ru'
+        ? 'Не удалось обратиться к API Rule34: ' + (error?.message || error)
+        : 'Could not reach the Rule34 API: ' + (error?.message || error));
+    } finally {
+      if (activeController === controller) activeController = null;
+    }
+
+    if (!response.ok) {
+      throw new Error(lang === 'ru'
+        ? 'API Rule34 вернул HTTP ' + response.status + '. Проверьте доступ и API-ключ.'
+        : 'Rule34 API returned HTTP ' + response.status + '. Check access and API credentials.');
+    }
+
+    const body = await response.text();
+    let data;
+    try {
+      data = JSON.parse(body);
+    } catch {
+      throw new Error(lang === 'ru'
+        ? 'API Rule34 вернул некорректный ответ. Проверьте API-ключ и User ID.'
+        : 'Rule34 API returned an invalid response. Check the API key and User ID.');
+    }
+    if (data && data.post) data = data.post;
+    if (data && Array.isArray(data.posts)) data = data.posts;
+    if (!Array.isArray(data)) {
+      const apiMessage = String(data?.message || data?.error || body).slice(0, 180);
+      throw new Error(lang === 'ru' ? 'Ошибка API Rule34: ' + apiMessage : 'Rule34 API error: ' + apiMessage);
+    }
+    if (data.length === 0) break;
+
+    for (const post of data) {
+      if (allMedia.length >= maxPosts) break;
+      const id = String(post.id || '');
+      if (!id || seenIds.has(id)) continue;
+
+      let fileUrl = post.file_url || post.large_file_url || post.sample_url || '';
+      if (!fileUrl) continue;
+      if (fileUrl.startsWith('//')) fileUrl = 'https:' + fileUrl;
+      else if (fileUrl.startsWith('/')) fileUrl = 'https://rule34.xxx' + fileUrl;
+
+      let previewUrl = post.preview_url || post.preview_file_url || post.sample_url || fileUrl;
+      if (previewUrl.startsWith('//')) previewUrl = 'https:' + previewUrl;
+      else if (previewUrl.startsWith('/')) previewUrl = 'https://rule34.xxx' + previewUrl;
+
+      seenIds.add(id);
+      let ext = '';
+      try { ext = new URL(fileUrl).pathname.split('.').pop().toLowerCase(); } catch {}
+      const type = ['mp4', 'webm', 'mov', 'm4v'].includes(ext) ? 'video' : 'image';
+      const tagText = String(post.tags || post.tag_string || tags || 'Rule34');
+      const titleTags = tagText.substring(0, 100).replace(/[^a-zA-Z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || 'Rule34';
+
+      allMedia.push({
+        url: fileUrl,
+        previewUrl: previewUrl,
+        type: type,
+        pinId: id,
+        id: 'rule34_' + id,
+        title: titleTags,
+        pinUrl: 'https://rule34.xxx/index.php?page=post&s=view&id=' + encodeURIComponent(id),
+        boardName: tags || 'Rule34 Search',
+        mediaIndex: 0,
+        mediaCount: 1,
+        isCarousel: false
+      });
+    }
+
+    if (data.length < remaining || allMedia.length >= maxPosts) break;
+    page++;
+  }
+
+  if (allMedia.length === 0) {
+    throw new Error(lang === 'ru'
+      ? 'API Rule34 не вернул медиа. Проверьте теги, API-ключ и User ID.'
+      : 'Rule34 API returned no media. Check the tags, API key and User ID.');
+  }
+
+  return {
+    media: allMedia,
+    stats: {
+      uniqueMedia: allMedia.length,
+      uniqueImages: allMedia.filter(item => item.type === 'image').length,
+      uniqueVideos: allMedia.filter(item => item.type === 'video').length,
+      boardPinCount: allMedia.length
+    }
+  };
 }
 
 
