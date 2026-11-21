@@ -67,7 +67,7 @@
           return;
         }
 
-        const normalized = globalThis.UDMedia.normalizeResult(result);
+        const normalized = globalThis.UDMedia.normalizeResult(result, { sourceSite: entry.id });
         if (action === 'fetchSelectedBoards') {
           sendResponse({
             success: true,
