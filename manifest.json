@@ -49,6 +49,7 @@
         "https://*.pinterest.com/*"
       ],
       "js": [
+        "shared/media.js",
         "content.js"
       ],
       "run_at": "document_idle"
@@ -59,6 +60,7 @@
         "https://pixiv.net/*"
       ],
       "js": [
+        "shared/media.js",
         "pixiv_content.js"
       ],
       "run_at": "document_idle"
@@ -82,6 +84,7 @@
         "https://*.e926.net/*"
       ],
       "js": [
+        "shared/media.js",
         "booru_content.js"
       ],
       "run_at": "document_idle"
@@ -94,6 +97,7 @@
         "https://*.joyreactor.com/*"
       ],
       "js": [
+        "shared/media.js",
         "joyreactor_content.js"
       ],
       "run_at": "document_idle"
