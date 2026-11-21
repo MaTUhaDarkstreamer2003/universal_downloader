@@ -6,11 +6,11 @@ let activeRequestController = null;
 globalThis.UDAdapter.register({
   id: 'pinterest',
   actions: {
-    fetchBoardPins: () => getBoardPins(),
-    fetchProfileBoards: () => getProfileBoards(),
-    fetchSelectedBoards: message => getSelectedBoardsMedia(
+    fetchBoardPins: () => { scanCancelled = false; return getBoardPins(); },
+    fetchProfileBoards: () => { scanCancelled = false; return getProfileBoards(); },
+    fetchSelectedBoards: message => { scanCancelled = false; return getSelectedBoardsMedia(
       Array.isArray(message.boards) ? message.boards : []
-    )
+    ); }
   },
   cancel: () => {
     scanCancelled = true;
