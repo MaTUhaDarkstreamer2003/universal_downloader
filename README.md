@@ -27,7 +27,7 @@ Universal Downloader предназначен для поиска и пакет�
 |---|---|
 | Pinterest (`content.js`) | Доски, разделы, профили, изображения, видео и медиа в каруселях |
 | Pixiv (`pixiv_content.js`) | Страницы работ, иллюстрации пользователя, манга, закладки, многостраничные работы и Ugoira |
-| Booru (`booru_content.js`) | Danbooru-, Gelbooru- и Moebooru-подобные сайты, Rule34 HTML-режим, e621/e926 |
+| Booru (`booru_content.js`) | Danbooru-, Gelbooru- и Moebooru-подобные сайты, Rule34 API/HTML fallback, e621/e926 |
 | JoyReactor (`joyreactor_content.js`) | Сбор публикаций и нескольких медиа с поддерживаемых страниц |
 
 ### Важные известные особенности
