@@ -50,6 +50,7 @@
       ],
       "js": [
         "shared/media.js",
+        "shared/adapter-runtime.js",
         "content.js"
       ],
       "run_at": "document_idle"
@@ -61,6 +62,7 @@
       ],
       "js": [
         "shared/media.js",
+        "shared/adapter-runtime.js",
         "pixiv_content.js"
       ],
       "run_at": "document_idle"
@@ -85,6 +87,7 @@
       ],
       "js": [
         "shared/media.js",
+        "shared/adapter-runtime.js",
         "booru_content.js"
       ],
       "run_at": "document_idle"
@@ -98,6 +101,7 @@
       ],
       "js": [
         "shared/media.js",
+        "shared/adapter-runtime.js",
         "joyreactor_content.js"
       ],
       "run_at": "document_idle"
