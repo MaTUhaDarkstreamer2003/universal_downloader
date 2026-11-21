@@ -6,7 +6,7 @@ let pixivController = null;
 globalThis.UDAdapter.register({
   id: 'pixiv',
   actions: {
-    fetchBoardPins: () => scanPixiv()
+    fetchBoardPins: () => { pixivCancelled = false; return scanPixiv(); }
   },
   cancel: () => {
     pixivCancelled = true;
