@@ -7,7 +7,7 @@ const rule34Controllers = new Set();
 globalThis.UDAdapter.register({
   id: 'booru',
   actions: {
-    fetchBoardPins: () => scanBooru()
+    fetchBoardPins: () => { scanCancelled = false; return scanBooru(); }
   },
   cancel: () => {
     scanCancelled = true;
