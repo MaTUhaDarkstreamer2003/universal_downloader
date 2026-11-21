@@ -1593,6 +1593,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (!/pinterest\.[^/]+$/i.test(url.hostname)) return null;
       const parts = url.pathname.split('/').filter(Boolean);
+      const tabBoardId = url.searchParams.get('tabId');
+      if (tabBoardId && /^\d+$/.test(tabBoardId) && parts.length === 0) {
+        return {
+          username: 'pinterest',
+          slug: `board-${tabBoardId}`,
+          boardName: `Pinterest board ${tabBoardId}`
+        };
+      }
       if (parts.length < 2) return null;
       if (parts[0].toLowerCase() === 'pin') return null;
       if (parts[1].startsWith('_') || ['followers', 'following'].includes(parts[1].toLowerCase())) return null;
