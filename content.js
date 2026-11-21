@@ -26,9 +26,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   task
     .then((result) => {
-      if (message.action === 'fetchBoardPins') {
-        console.log(`[PBD] Collected ${result.length} board pins`);
-        sendResponse({ success: true, data: result, stats: result.stats || null });
+      if (message.action === 'fetchBoardPins' || message.action === 'fetchSelectedBoards') {
+        const normalized = globalThis.UDMedia.normalizeResult(result);
+        if (message.action === 'fetchBoardPins') {
+          console.log(`[PBD] Collected ${normalized.media.length} board media items`);
+          sendResponse({ success: true, data: normalized.media, stats: normalized.stats });
+        } else {
+          sendResponse({ success: true, ...result, media: normalized.media, stats: normalized.stats });
+        }
       } else {
         sendResponse({ success: true, ...result });
       }
