@@ -1,6 +1,6 @@
 importScripts('shared/media.js');
 
-console.log('[Universal] Background service worker loaded v0.30.1 PRO');
+console.log('[Universal] Background service worker loaded v0.31.0 PRO');
 
 // --- 1. KEEP-ALIVE MECHANISM ---
 // Предотвращает убийство Service Worker'а браузером каждые 5 минут во время долгих загрузок
