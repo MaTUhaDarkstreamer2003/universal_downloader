@@ -65,7 +65,7 @@ async function scanBooru() {
     if (engine === 'e621') {
       // e621/e926 support the posts JSON endpoint. The _client query parameter
       // identifies browser clients because extensions cannot set User-Agent.
-      apiUrl = `${location.origin}/posts.json?tags=${encodeURIComponent(tags)}&page=${page}&limit=${limitPerPage}&_client=${encodeURIComponent('UniversalDownloader/0.30.0')}`;
+      apiUrl = `${location.origin}/posts.json?tags=${encodeURIComponent(tags)}&page=${page}&limit=${limitPerPage}&_client=${encodeURIComponent('UniversalDownloader/0.31.0')}`;
     } else if (engine === 'danbooru' || engine === 'moebooru') {
       const endpoint = engine === 'danbooru' ? '/posts.json' : '/post.json';
       apiUrl = `${location.origin}${endpoint}?tags=${encodeURIComponent(tags)}&page=${page}&limit=${limitPerPage}`;
