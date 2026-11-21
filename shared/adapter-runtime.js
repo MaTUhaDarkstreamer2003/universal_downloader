@@ -9,6 +9,7 @@
   const adapters = new Map();
   let activeAdapter = null;
   let activeAction = null;
+  let activeController = null;
 
   function register(adapter) {
     if (!adapter || typeof adapter.id !== 'string' || !adapter.id.trim()) {
@@ -38,9 +39,11 @@
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message?.action === 'cancelScan') {
+      const wasActive = Boolean(activeAction);
+      try { activeController?.abort(); } catch {}
       try { activeAdapter?.cancel?.(); }
       catch (error) { console.warn('[Universal] Adapter cancellation failed:', error); }
-      sendResponse({ success: true });
+      sendResponse({ success: true, cancelled: wasActive, action: activeAction });
       return;
     }
 
@@ -56,14 +59,40 @@
     }
 
     const action = message.action;
+    const controller = new AbortController();
     activeAdapter = entry;
     activeAction = action;
+    activeController = controller;
+
+    const context = Object.freeze({
+      signal: controller.signal,
+      get isCancelled() { return controller.signal.aborted; },
+      throwIfCancelled() {
+        if (controller.signal.aborted) {
+          const error = new Error('Operation cancelled.');
+          error.name = 'PBD_CANCELLED';
+          error.code = 'CANCELLED';
+          throw error;
+        }
+      },
+      reportProgress(progress) {
+        if (!progress || typeof progress !== 'object') return;
+        try {
+          chrome.runtime.sendMessage({
+            action: 'adapterProgress',
+            adapterId: entry.id,
+            task: action,
+            progress
+          }, () => void chrome.runtime.lastError);
+        } catch {}
+      }
+    });
 
     Promise.resolve()
-      .then(() => entry.actions[action](message, sender))
+      .then(() => entry.actions[action](message, sender, context))
       .then(result => {
         if (action === 'fetchProfileBoards') {
-          sendResponse({ success: true, ...(result || {}) });
+          sendResponse({ success: true, adapterId: entry.id, action, ...(result || {}) });
           return;
         }
 
@@ -71,6 +100,8 @@
         if (action === 'fetchSelectedBoards') {
           sendResponse({
             success: true,
+            adapterId: entry.id,
+            action,
             ...(result && typeof result === 'object' && !Array.isArray(result) ? result : {}),
             media: normalized.media,
             stats: normalized.stats
@@ -80,19 +111,35 @@
 
         sendResponse({
           success: true,
+          adapterId: entry.id,
+          action,
           data: normalized.media,
           stats: normalized.stats
         });
       })
       .catch(error => {
+        const cancelled = controller.signal.aborted ||
+          error?.name === 'AbortError' || error?.name === 'PBD_CANCELLED' ||
+          error?.code === 'CANCELLED';
+        const messageText = error?.message || String(error);
         sendResponse({
           success: false,
-          error: error?.message || String(error)
+          adapterId: entry.id,
+          action,
+          error: messageText,
+          errorInfo: {
+            code: error?.code || (cancelled ? 'CANCELLED' : 'ADAPTER_ERROR'),
+            message: messageText,
+            cancelled
+          }
         });
       })
       .finally(() => {
-        activeAdapter = null;
-        activeAction = null;
+        if (activeController === controller) {
+          activeAdapter = null;
+          activeAction = null;
+          activeController = null;
+        }
       });
 
     return true;
