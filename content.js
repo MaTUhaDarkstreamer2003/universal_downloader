@@ -293,6 +293,17 @@ async function getCreatedProfileMedia(profileBoard) {
   return { media: unique, stats: unique.stats };
 }
 
+async function getPinterestMediaLimit() {
+  try {
+    const settings = await chrome.storage.local.get({ booruLimit: '500' });
+    if (String(settings.booruLimit) === 'unlimited') return Infinity;
+    const value = Number(settings.booruLimit);
+    return Number.isFinite(value) && value > 0 ? Math.floor(value) : 500;
+  } catch {
+    return 500;
+  }
+}
+
 async function getSelectedBoardsMedia(boards) {
   if (!boards.length) throw new Error('Не выбрано ни одной доски.');
 
@@ -305,8 +316,9 @@ async function getSelectedBoardsMedia(boards) {
 
   const allMedia = [];
   const boardStats = [];
+  const mediaLimit = await getPinterestMediaLimit();
 
-  for (let i = 0; i < boards.length; i++) {
+  for (let i = 0; i < boards.length && allMedia.length < mediaLimit; i++) {
     const board = boards[i];
     const boardInfo = {
       username: String(board.username || '').trim(),
@@ -319,7 +331,7 @@ async function getSelectedBoardsMedia(boards) {
       throw new Error(`Некорректные данные доски №${i + 1}.`);
     }
 
-    const media = await getBoardPins(boardInfo);
+    const media = await getBoardPins(boardInfo, { maxMedia: mediaLimit - allMedia.length });
     const tagged = media.map((item) => ({
       ...item,
       boardId: String(board.id || item.boardId || ''),
@@ -378,7 +390,7 @@ function parseProfileUrl(urlString = location.href) {
   }
 }
 
-async function getBoardPins(board = parseBoardUrl()) {
+async function getBoardPins(board = parseBoardUrl(), options = {}) {
   if (!board) {
     throw new Error(
       'Текущая страница не похожа на Pinterest-доску. Откройте страницу вида /username/board-name/.'
@@ -457,6 +469,18 @@ async function getBoardPins(board = parseBoardUrl()) {
   console.log('[PBD] Board ID:', boardId);
 
   const allMedia = [];
+  const mediaLimit = Number.isFinite(options.maxMedia) ? Math.max(0, Math.floor(options.maxMedia)) : await getPinterestMediaLimit();
+  const seenMediaKeys = new Set();
+  const appendMedia = (items) => {
+    for (const item of items || []) {
+      if (!item?.url) continue;
+      const key = `${item.type || 'image'}|${item.url}`;
+      if (seenMediaKeys.has(key)) continue;
+      if (allMedia.length >= mediaLimit) break;
+      seenMediaKeys.add(key);
+      allMedia.push(item);
+    }
+  };
   let rawFeedPinCount = 0;
   let detectedSections = [];
 
@@ -482,6 +506,7 @@ async function getBoardPins(board = parseBoardUrl()) {
   const feeds = [...detectedSections, { sectionId: null, sectionName: null }];
 
   for (const feed of feeds) {
+    if (allMedia.length >= mediaLimit) break;
     try {
       const result = await collectBoardFeed({
         boardId,
@@ -489,7 +514,8 @@ async function getBoardPins(board = parseBoardUrl()) {
         sectionId: feed.sectionId,
         sectionName: feed.sectionName,
         sectionUrl: feed.sectionUrl,
-        onMedia: (media) => allMedia.push(...media),
+        onMedia: appendMedia,
+        shouldStop: () => allMedia.length >= mediaLimit,
         onPinCount: (count) => { rawFeedPinCount += count; },
         onCarousel: (pins, images) => { carouselPins += pins; carouselImages += images; },
         onVideos: (count) => { detectedVideos += count; },
@@ -511,7 +537,7 @@ async function getBoardPins(board = parseBoardUrl()) {
 
   // Resolve only pins for which BoardFeedResource returned no usable media.
   // A carousel can also be returned here; extractImageMedia() handles both.
-  if (pinsWithoutMedia.length) {
+  if (pinsWithoutMedia.length && allMedia.length < mediaLimit) {
     const uniqueMissing = [];
     const seenMissingIds = new Set();
 
@@ -526,7 +552,7 @@ async function getBoardPins(board = parseBoardUrl()) {
       `[PBD] ${uniqueMissing.length} pins had no media in BoardFeedResource; resolving via PinResource`
     );
 
-    for (let i = 0; i < uniqueMissing.length; i++) {
+    for (let i = 0; i < uniqueMissing.length && allMedia.length < mediaLimit; i++) {
       const candidate = uniqueMissing[i];
       let resolved = [];
 
@@ -554,7 +580,7 @@ async function getBoardPins(board = parseBoardUrl()) {
       }
 
       if (resolved.length) {
-        allMedia.push(...resolved);
+        appendMedia(resolved);
         if (resolved.some((item) => item.isCarousel)) {
           carouselPins++;
           carouselImages += resolved.length;
@@ -691,7 +717,7 @@ async function getBoardSections(boardId, sourceUrl) {
   return sections;
 }
 
-async function collectBoardFeed({ boardId, sourceUrl, sectionId, sectionName, sectionUrl, onMedia, onPinCount, onCarousel, onVideos, onMissing }) {
+async function collectBoardFeed({ boardId, sourceUrl, sectionId, sectionName, sectionUrl, onMedia, onPinCount, onCarousel, onVideos, onMissing, shouldStop = () => false }) {
   async function collectPages(resourceName, feedSourceUrl, baseOptions) {
     let bookmark = null;
     const seenBookmarks = new Set();
@@ -718,6 +744,7 @@ async function collectBoardFeed({ boardId, sourceUrl, sectionId, sectionName, se
       onPinCount(items.length);
 
       for (const pin of items) {
+        if (shouldStop()) break;
         const media = extractMedia(pin);
         if (hasCarousel(pin)) onCarousel(1, media.length);
         onVideos(countVideos(pin));
@@ -735,8 +762,10 @@ async function collectBoardFeed({ boardId, sourceUrl, sectionId, sectionName, se
         onMedia(media.map((item) => sectionName
           ? ({ ...item, sectionName })
           : item));
+        if (shouldStop()) break;
       }
 
+      if (shouldStop()) break;
       const nextBookmark = extractNextBookmark(response, resource);
       if (
         !nextBookmark ||
