@@ -3,50 +3,19 @@ console.log('[PBD] Content script loaded v0.22.2');
 let scanCancelled = false;
 let activeRequestController = null;
 
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.action === 'cancelScan') {
+globalThis.UDAdapter.register({
+  id: 'pinterest',
+  actions: {
+    fetchBoardPins: () => getBoardPins(),
+    fetchProfileBoards: () => getProfileBoards(),
+    fetchSelectedBoards: message => getSelectedBoardsMedia(
+      Array.isArray(message.boards) ? message.boards : []
+    )
+  },
+  cancel: () => {
     scanCancelled = true;
-    if (activeRequestController) {
-      try { activeRequestController.abort(); } catch {}
-    }
-    sendResponse({ success: true });
-    return;
+    try { activeRequestController?.abort(); } catch {}
   }
-
-  if (!['fetchBoardPins', 'fetchProfileBoards', 'fetchSelectedBoards'].includes(message.action)) {
-    return;
-  }
-
-  scanCancelled = false;
-  const task = message.action === 'fetchBoardPins'
-    ? getBoardPins()
-    : message.action === 'fetchProfileBoards'
-      ? getProfileBoards()
-      : getSelectedBoardsMedia(Array.isArray(message.boards) ? message.boards : []);
-
-  task
-    .then((result) => {
-      if (message.action === 'fetchBoardPins' || message.action === 'fetchSelectedBoards') {
-        const normalized = globalThis.UDMedia.normalizeResult(result);
-        if (message.action === 'fetchBoardPins') {
-          console.log(`[PBD] Collected ${normalized.media.length} board media items`);
-          sendResponse({ success: true, data: normalized.media, stats: normalized.stats });
-        } else {
-          sendResponse({ success: true, ...result, media: normalized.media, stats: normalized.stats });
-        }
-      } else {
-        sendResponse({ success: true, ...result });
-      }
-    })
-    .catch((err) => {
-      console.error('[PBD] Board API error:', err);
-      sendResponse({
-        success: false,
-        error: err && err.message ? err.message : String(err)
-      });
-    });
-
-  return true;
 });
 
 async function getProfileBoards() {
