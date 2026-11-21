@@ -57,7 +57,10 @@
       ? rawPreview
       : (mediaKind === 'ugoira' ? '' : url);
 
+    // mediaId identifies one actual file/variant; pinId continues to identify its parent post.
+    // This matters for carousels where several media entries share the same legacy id.
     const pinId = input.pinId ?? input.postId ?? input.workId ?? input.id ?? null;
+    const mediaId = cleanString(input.mediaId) || `media:${type}:${url}`;
     const mediaIndex = Number.isFinite(Number(input.mediaIndex)) ? Number(input.mediaIndex) : 0;
     const mediaCount = input.mediaCount !== null && input.mediaCount !== undefined && Number.isFinite(Number(input.mediaCount)) && Number(input.mediaCount) > 0
       ? Number(input.mediaCount)
@@ -70,7 +73,8 @@
     return {
       ...defaults,
       ...input,
-      id: cleanString(input.id) || (pinId !== null ? String(pinId) : `media:${url}`),
+      id: cleanString(input.id) || (pinId !== null ? String(pinId) : mediaId),
+      mediaId,
       url,
       previewUrl,
       type,
