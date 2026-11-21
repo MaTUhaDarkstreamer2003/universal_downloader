@@ -2,15 +2,22 @@
 
 This document records the shared foundation introduced for the 0.31 architecture milestone.
 
+## 0.31 split into substeps
+
+1. **0.31.1 — Canonical media contract hardening.** Normalize all adapter results at the shared boundary, preserve legacy fields, and give each actual media file a stable unique `mediaId` separate from its parent `pinId`. This is the first implementation slice.
+2. **0.31.2 — Adapter API consistency.** Align action names, cancellation, error reporting and optional progress reporting across all adapters without changing site-specific parsers.
+3. **0.31.3 — Shared queue adoption.** Move remaining download workers onto the shared queue and verify stop/retry behavior; do not add persistent queue storage or cross-tab execution here.
+4. **0.31.4 — Compatibility and regression pass.** Verify old settings, naming templates, history keys, Pixiv Ugoira, Pinterest carousels/sections, video handling and all existing adapters.
+
 ## Shared media model
 
 `shared/media.js` exposes `globalThis.UDMedia`:
-- `normalizeItem(item, defaults)` converts a legacy adapter item into the canonical media shape.
+- `normalizeItem(item, defaults)` converts a legacy adapter item into the canonical media shape and assigns a stable per-file `mediaId`.
 - `normalizeList(items, defaults)` normalizes a media array and filters invalid URLs.
 - `normalizeResult(result, defaults)` accepts either the legacy Pinterest array-with-stats shape or the `{ media, stats }` shape used by other adapters.
 - `makeStats(media, supplied)` fills common media/image/video counters while preserving adapter-specific statistics.
 
-Canonical fields include `id`, `url`, `previewUrl`, `type`, `variant`, `pinId`, `pinUrl`, `title`, `boardName`, `sourceSite`, `mediaIndex`, `mediaCount` and carousel/dimension metadata. Adapter-specific fields such as Pixiv Ugoira frame data are retained.
+Canonical fields include `id` (legacy-compatible), `mediaId` (unique per actual media file), `url`, `previewUrl`, `type`, `variant`, `pinId` (parent post), `pinUrl`, `title`, `boardName`, `sourceSite`, `mediaIndex`, `mediaCount` and carousel/dimension metadata. Adapter-specific fields such as Pixiv Ugoira frame data are retained.
 
 ## Site adapter API
 
@@ -37,6 +44,10 @@ The existing folder and ZIP download flows use this shared queue engine. The que
 - `shared/media.js` is loaded by the service worker and all content scripts.
 - The popup and side panel load the shared media model and queue before `popup.js`.
 - The `main` branch is not modified; all work is on `develop`.
+
+### 0.31.1 implementation note
+
+The shared normalizer now keeps the legacy `id`/parent-post behavior intact while exposing `mediaId` derived from media type and URL (or an adapter-supplied `mediaId`). This prevents carousel entries that share a pin ID from being mistaken for the same media item by future queue/manager code. Profile pages also expose the same localized Refresh action as board pages in both popup and side panel.
 
 ## Validation performed
 
