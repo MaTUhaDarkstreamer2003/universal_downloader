@@ -100,7 +100,7 @@
       uniqueImages: media.filter(item => item.type === 'image').length,
       uniqueVideos: media.filter(item => item.type === 'video').length
     };
-    return { ...computed, ...(supplied && typeof supplied === 'object' ? supplied : {}) };
+    return { ...(supplied && typeof supplied === 'object' ? supplied : {}), ...computed };
   }
 
   function normalizeResult(result, defaults = {}) {
