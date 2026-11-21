@@ -654,7 +654,7 @@ document.addEventListener('DOMContentLoaded', () => {
         throw new Error(response && response.error ? response.error : 'Не удалось получить список пинов.');
       }
 
-      const pins = Array.isArray(response.data) ? response.data : [];
+      const pins = globalThis.UDMedia.normalizeList(Array.isArray(response.data) ? response.data : []);
       const validPins = pins.filter((pin) => pin && typeof pin.url === 'string' && /^https?:\/\//i.test(pin.url));
       if (!validPins.length) throw new Error('На доске не найдено медиа.');
 
