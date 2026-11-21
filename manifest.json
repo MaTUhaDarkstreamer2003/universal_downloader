@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Universal Downloader",
-  "version": "0.30.0",
+  "version": "0.30.1",
   "description": "Universal media downloader with Pinterest, Pixiv, Booru, e621/e926 and JoyReactor support.",
   "permissions": [
     "sidePanel",
@@ -117,7 +117,7 @@
   "side_panel": {
     "default_path": "sidepanel.html"
   },
-  "version_name": "Universal Downloader v0.30.0 PRO",
+  "version_name": "Universal Downloader v0.30.1 PRO",
   "declarative_net_request": {
     "rule_resources": [
       {
