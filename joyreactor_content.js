@@ -5,7 +5,7 @@ let scanCancelled = false;
 globalThis.UDAdapter.register({
   id: 'joyreactor',
   actions: {
-    fetchBoardPins: () => scanJoyReactorApi()
+    fetchBoardPins: () => { scanCancelled = false; return scanJoyReactorApi(); }
   },
   cancel: () => {
     scanCancelled = true;
