@@ -2252,6 +2252,7 @@ document.addEventListener('DOMContentLoaded', () => {
           try { await markHistoryResult(outputMedia, false, { error: err.message }); } catch (historyErr) {}
           lastFailedPins.push(pin);
           addLog(`❌ ${filename} — ${err.message}`);
+          if (isRateLimitError(err)) throw err;
         } finally {
           completed++;
           updateProgress(completed, total, t('downloadingFolder', {completed, total}));
@@ -2492,6 +2493,8 @@ document.addEventListener('DOMContentLoaded', () => {
             lastFailedPins.push(pin);
             const folder = getMediaFolderPath('', pin).replace(/^\/+/, '').replace(/\/+/g, '/');
             addLog(`❌ ${folder ? folder + '/' : ''}${pin.pinId || 'media'} — ${err.message}`);
+          if (isRateLimitError(err)) throw err;
+            if (isRateLimitError(err)) throw err;
           } finally {
             blob = null; // Free memory immediately
             completed++;
@@ -2863,10 +2866,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function isRateLimitError(error) {
+    return /(?:429|403|too many|rate.?limit)/i.test(String(error?.message || error || ''));
+  }
+
   async function runWithConcurrency(items, maxLimit, worker) {
     return globalThis.UDQueue.run(items, maxLimit, worker, {
       shouldStop: () => Boolean(currentJob && currentJob.cancelled),
-      onThrottle: () => addLog('⚠️ Сервер перегружен. Снижаем потоки до 1...')
+      onThrottle: () => addLog('⚠️ Сервер ограничивает запросы. Временно оставляем 1 поток.')
     });
   }
 
