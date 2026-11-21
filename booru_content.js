@@ -16,7 +16,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   scanCancelled = false;
   scanBooru()
-    .then(result => sendResponse({ success: true, data: result.media, stats: result.stats }))
+    .then(result => {
+      const normalized = globalThis.UDMedia.normalizeResult(result);
+      sendResponse({ success: true, data: normalized.media, stats: normalized.stats });
+    })
     .catch(err => sendResponse({ success: false, error: err?.message || String(err) }));
 
   return true;
