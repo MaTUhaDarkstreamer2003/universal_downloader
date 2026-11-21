@@ -49,6 +49,12 @@ The existing folder and ZIP download flows use this shared queue engine. The que
 
 The shared normalizer now keeps the legacy `id`/parent-post behavior intact while exposing `mediaId` derived from media type and URL (or an adapter-supplied `mediaId`). This prevents carousel entries that share a pin ID from being mistaken for the same media item by future queue/manager code. Profile pages also expose the same localized Refresh action as board pages in both popup and side panel.
 
+### 0.31.2 implementation note
+
+The adapter runtime now supplies every action handler with a shared third-argument context containing an abort signal, cancellation check, and optional progress reporter. Existing adapters remain compatible because their current handlers may ignore this argument; their existing cancellation callbacks are still invoked. Cancellation now aborts the shared signal and calls the adapter callback, while failures retain the legacy `error` string and also expose structured `errorInfo` with a stable code and cancellation flag. Successful responses include the adapter ID and action name without changing the existing action-specific payload fields.
+
+The Rule34 credential settings panel is temporarily commented out in both popup and side panel HTML; the settings logic and stored credentials are retained. Gallery image and video previews now share a fixed-height, `object-fit: contain` rule so video elements cannot expand their grid cells to their intrinsic dimensions.
+
 ## Validation performed
 
 - JavaScript syntax parsing for the shared modules, popup, background and all four site adapters.
