@@ -24,6 +24,39 @@ async function getProfileBoards() {
     throw new Error('Откройте страницу профиля Pinterest вида /username/.');
   }
 
+  // The Created tab is a pin feed, not a collection of boards.
+  if (profile.mode === 'created') {
+    const userResponse = await requestPinterestResource(
+      'UserResource',
+      `/${profile.username}/_created`,
+      { username: profile.username, field_set_key: 'unauth_profile' }
+    );
+    const user = userResponse?.resource_response?.data || {};
+    const userId = firstString(user.id, user.user_id);
+    if (!userId) {
+      throw new Error('Pinterest не вернул ID пользователя для вкладки созданных пинов.');
+    }
+
+    const createdCount = Number.isFinite(Number(user.pin_count))
+      ? Number(user.pin_count)
+      : null;
+    const createdName = 'Созданные пины';
+    return {
+      profile: { ...profile, userId, mode: 'created' },
+      boards: [{
+        id: `created:${profile.username}`,
+        type: 'created',
+        userId,
+        name: createdName,
+        slug: '_created',
+        username: profile.username,
+        url: `/${encodeURIComponent(profile.username)}/_created/`,
+        pinCount: createdCount,
+        cover: firstString(user.image_xlarge_url, user.image_medium_url, user.image_small_url)
+      }]
+    };
+  }
+
   const response = await requestPinterestResource(
     'BoardsFeedResource',
     `/${profile.username}/_saved`,
@@ -167,8 +200,108 @@ function slugifyBoardName(name) {
     .replace(/^-+|-+$/g, '') || 'board';
 }
 
+async function getCreatedProfileMedia(profileBoard) {
+  const username = String(profileBoard.username || '').trim();
+  const userId = firstString(profileBoard.userId);
+  if (!username || !userId) {
+    throw new Error('Не удалось определить пользователя для загрузки созданных пинов.');
+  }
+
+  const sourceUrl = `/${encodeURIComponent(username)}/_created`;
+  const allMedia = [];
+  const seenPinIds = new Set();
+  const seenBookmarks = new Set();
+  let bookmark = null;
+  let rawPinCount = 0;
+
+  // Pinterest exposes Created pins through UserActivityPinsResource.
+  // Follow its cursor instead of relying on the number shown on the profile.
+  for (let page = 0; page < 100; page++) {
+    const options = {
+      exclude_add_pin_rep: true,
+      field_set_key: 'grid_item',
+      is_own_profile_pins: false,
+      user_id: userId,
+      username,
+      page_size: 25
+    };
+    if (bookmark) options.bookmarks = [bookmark];
+
+    const response = await requestPinterestResource(
+      'UserActivityPinsResource',
+      sourceUrl,
+      options
+    );
+    const resource = response?.resource_response || {};
+    const items = Array.isArray(resource.data) ? resource.data : [];
+    rawPinCount += items.length;
+
+    for (const pin of items) {
+      const pinId = firstString(pin?.id, pin?.pin_id, pin?.node_id);
+      if (pinId && seenPinIds.has(pinId)) continue;
+      if (pinId) seenPinIds.add(pinId);
+      allMedia.push(...extractMedia(pin).map(item => ({
+        ...item,
+        boardId: String(profileBoard.id || ''),
+        boardName: profileBoard.name || 'Created pins',
+        boardUrl: sourceUrl,
+        sourceType: 'created'
+      })));
+    }
+
+    const next = extractNextBookmark(response, resource);
+    if (!items.length || !next || next === '-end-' || next === bookmark || seenBookmarks.has(next)) {
+      break;
+    }
+    seenBookmarks.add(next);
+    bookmark = next;
+    await sleep(200);
+  }
+
+  const unique = [];
+  const seenUrls = new Set();
+  for (const media of allMedia) {
+    if (!media?.url) continue;
+    const key = `${media.type || 'image'}|${media.url}`;
+    if (seenUrls.has(key)) continue;
+    seenUrls.add(key);
+    unique.push(media);
+  }
+
+  if (!unique.length) {
+    throw new Error('В созданных публикациях этого профиля не найдено доступного медиа.');
+  }
+
+  Object.defineProperty(unique, 'stats', {
+    value: {
+      uniqueMedia: unique.length,
+      uniqueImages: unique.filter(item => item.type === 'image').length,
+      uniqueVideos: unique.filter(item => item.type === 'video').length,
+      profileBoards: 1,
+      boardStats: [{
+        id: String(profileBoard.id || ''),
+        name: profileBoard.name || 'Created pins',
+        pinCount: profileBoard.pinCount ?? rawPinCount,
+        mediaCount: unique.length
+      }],
+      rawFeedPinCount: rawPinCount,
+      duplicateImages: Math.max(0, allMedia.length - unique.length)
+    },
+    enumerable: false
+  });
+
+  return { media: unique, stats: unique.stats };
+}
+
 async function getSelectedBoardsMedia(boards) {
   if (!boards.length) throw new Error('Не выбрано ни одной доски.');
+
+  if (boards.some(board => board?.type === 'created')) {
+    if (boards.length !== 1 || boards[0]?.type !== 'created') {
+      throw new Error('Созданные пины обрабатываются отдельно от сохранённых досок.');
+    }
+    return getCreatedProfileMedia(boards[0]);
+  }
 
   const allMedia = [];
   const boardStats = [];
@@ -235,7 +368,11 @@ function parseProfileUrl(urlString = location.href) {
     if (!(parts.length === 1 || (parts.length >= 2 && ['_saved', '_created'].includes(parts[1].toLowerCase())))) return null;
     const username = decodeURIComponent(parts[0]);
     if (!username || ['pin', 'settings', 'search', 'ideas', 'categories'].includes(username.toLowerCase())) return null;
-    return { username };
+    const section = (parts[1] || '').toLowerCase();
+    return {
+      username,
+      mode: section === '_created' ? 'created' : 'saved'
+    };
   } catch {
     return null;
   }
