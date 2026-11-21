@@ -35,7 +35,7 @@ Pinterest, Pixiv, Booru and JoyReactor now use the same dispatch and response la
 
 `shared/queue.js` exposes `globalThis.UDQueue.run(items, concurrency, worker, options)`. It owns bounded worker scheduling, stop checks and adaptive reduction to one worker after rate-limit errors.
 
-The existing folder and ZIP download flows use this shared queue engine. The queue is still orchestrated by the open UI; durable background execution, cross-tab batching and a persistent queue are intentionally reserved for the Download Manager milestone.
+The folder, streaming ZIP and legacy ZIP download flows use this shared queue engine. The queue is still orchestrated by the open UI; durable background execution, cross-tab batching and a persistent queue are intentionally reserved for the Download Manager milestone.
 
 ## Compatibility and loading
 
@@ -62,3 +62,7 @@ The Rule34 credential settings panel is temporarily commented out in both popup 
 - Isolated smoke checks for media normalization, adapter dispatch and queue execution.
 
 A real Edge reload and scan/download pass is still required before calling the milestone runtime-tested.
+
+### 0.31.3 implementation note
+
+All three download paths continue to use the shared queue. The queue now stops dispatching immediately when the job is cancelled but does not resolve until every already-started worker has settled. It returns an execution summary (total, started, completed, failed, cancelled and stopped). Rate-limit errors are surfaced from download workers so the queue can reduce concurrency to one; concurrency is restored gradually after five successful tasks rather than randomly. Ordinary per-file failures remain recorded by the existing download/history logic.
