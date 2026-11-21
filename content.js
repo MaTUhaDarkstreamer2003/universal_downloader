@@ -422,6 +422,28 @@ async function getBoardPins(board = parseBoardUrl()) {
   }
 
   boardId = firstString(boardObject?.id, boardId);
+
+  // When the board was opened via ?tabId=..., resolve its canonical URL and
+  // owner from BoardResource so feed requests use the same context as a
+  // regular /username/board-name/ page.
+  if (boardObject) {
+    const rawBoardUrl = firstString(boardObject.url, boardObject.url_with_slug);
+    if (rawBoardUrl) {
+      try {
+        const canonicalUrl = new URL(rawBoardUrl, location.origin);
+        const canonicalParts = canonicalUrl.pathname.split('/').filter(Boolean);
+        if (canonicalParts.length >= 2) {
+          board.username = decodeURIComponent(canonicalParts[0]);
+          board.slug = decodeURIComponent(canonicalParts[1]);
+          board.sourceUrl = `/${encodeURIComponent(board.username)}/${encodeURIComponent(board.slug)}/`;
+        }
+      } catch {}
+    }
+    if (!board.username && boardObject.owner?.username) {
+      board.username = String(boardObject.owner.username);
+    }
+  }
+
   const boardPinCount = Number.isFinite(Number(boardObject?.pin_count))
     ? Number(boardObject.pin_count)
     : (Number.isFinite(Number(board.pinCount)) ? Number(board.pinCount) : null);
@@ -1038,6 +1060,19 @@ function parseBoardUrl() {
   const parts = url.pathname
     .split('/')
     .filter(Boolean);
+
+  // Pinterest sometimes opens a board from the home feed as /?tabId=<board_id>.
+  // In this route the board ID is the reliable identifier; BoardResource will
+  // provide the canonical owner/name URL after resolving it.
+  const tabBoardId = url.searchParams.get('tabId');
+  if (tabBoardId && /^\d+$/.test(tabBoardId) && parts.length === 0) {
+    return {
+      id: tabBoardId,
+      username: '',
+      slug: `board-${tabBoardId}`,
+      sourceUrl: '/'
+    };
+  }
 
   if (parts.length < 2) {
     return null;
