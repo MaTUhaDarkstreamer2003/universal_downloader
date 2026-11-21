@@ -971,7 +971,9 @@ async function requestPinterestResource(resourceName, sourceUrl, options) {
       headers: {
         'Accept': 'application/json, text/javascript, */*; q=0.01',
         'X-Requested-With': 'XMLHttpRequest',
-        'X-Pinterest-PWS-Handler': 'www/index.js'
+        'X-Pinterest-PWS-Handler': (
+          resourceName === 'UserResource' || resourceName === 'UserActivityPinsResource'
+        ) ? 'www/[username]/_created.js' : 'www/index.js'
       },
       cache: 'no-store',
       signal: controller.signal
