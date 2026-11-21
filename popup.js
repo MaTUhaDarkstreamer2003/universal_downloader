@@ -2848,40 +2848,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function runWithConcurrency(items, maxLimit, worker) {
-    let nextIndex = 0;
-    let activeWorkers = 0;
-    let currentLimit = maxLimit;
-
-    return new Promise((resolve, reject) => {
-      let hasError = false;
-
-      function pump() {
-        if (hasError || (currentJob && currentJob.cancelled)) return resolve();
-        
-        while (activeWorkers < currentLimit && nextIndex < items.length) {
-          const index = nextIndex++;
-          activeWorkers++;
-          
-          worker(items[index], index).then(() => {
-            activeWorkers--;
-            // Плавное восстановление скорости после блокировок
-            if (currentLimit < maxLimit && Math.random() > 0.6) currentLimit++; 
-            pump();
-          }).catch(err => {
-            activeWorkers--;
-            if (err && err.message && (err.message.includes('429') || err.message.includes('403') || err.message.includes('Too Many'))) {
-              currentLimit = 1; // Урезаем потоки до 1 при Rate Limit
-              addLog(`⚠️ Сервер перегружен. Снижаем потоки до 1...`);
-            }
-            pump();
-          });
-        }
-
-        if (nextIndex >= items.length && activeWorkers === 0) {
-          resolve();
-        }
-      }
-      pump();
+    return globalThis.UDQueue.run(items, maxLimit, worker, {
+      shouldStop: () => Boolean(currentJob && currentJob.cancelled),
+      onThrottle: () => addLog('⚠️ Сервер перегружен. Снижаем потоки до 1...')
     });
   }
 
