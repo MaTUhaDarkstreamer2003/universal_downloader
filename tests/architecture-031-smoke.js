@@ -94,6 +94,8 @@ async function testAdapterRuntime() {
   assert.equal(success.success, true);
   assert.equal(success.data.length, 1);
   assert.equal(success.data[0].sourceSite, 'smoke');
+  // Let the runtime's finally handler release its active-action lock.
+  await delay(0);
 
   const cancelled = new Promise(resolve => {
     messageListener({ action: 'fetchSelectedBoards', boards: [] }, {}, resolve);
