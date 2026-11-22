@@ -7,7 +7,7 @@ This document records the shared foundation introduced for the 0.31 architecture
 1. **0.31.1 — Canonical media contract hardening.** Normalize all adapter results at the shared boundary, preserve legacy fields, and give each actual media file a stable unique `mediaId` separate from its parent `pinId`. This is the first implementation slice.
 2. **0.31.2 — Adapter API consistency.** Align action names, cancellation, error reporting and optional progress reporting across all adapters without changing site-specific parsers.
 3. **0.31.3 — Shared queue adoption.** Move remaining download workers onto the shared queue and verify stop/retry behavior; do not add persistent queue storage or cross-tab execution here.
-4. **0.31.4 — Compatibility and regression pass.** Verify old settings, naming templates, history keys, Pixiv Ugoira, Pinterest carousels/sections, video handling and all existing adapters.
+4. **0.31.4 — Compatibility and regression pass (source-level complete).** Static compatibility checks and isolated smoke checks cover legacy settings/history contracts, Pixiv Ugoira metadata, Pinterest carousel/section paths, video media metadata, all adapter scripts, queue throttling and cancellation hand-off. Live site/API behavior and actual Edge downloads remain pending browser validation.
 
 ## Shared media model
 
