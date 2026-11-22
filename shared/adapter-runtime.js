@@ -89,7 +89,18 @@
     });
 
     Promise.resolve()
-      .then(() => entry.actions[action](message, sender, context))
+      .then(() => {
+        // A cancel message can arrive before this microtask starts the handler.
+        // Do not let adapter wrappers reset their local cancellation flags and
+        // accidentally begin work after the user has already stopped it.
+        if (controller.signal.aborted) {
+          const error = new Error('Operation cancelled before start.');
+          error.name = 'PBD_CANCELLED';
+          error.code = 'CANCELLED';
+          throw error;
+        }
+        return entry.actions[action](message, sender, context);
+      })
       .then(result => {
         if (action === 'fetchProfileBoards') {
           sendResponse({ success: true, adapterId: entry.id, action, ...(result || {}) });
