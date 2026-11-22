@@ -73,19 +73,18 @@ async function testAdapterRuntime() {
   };
   load('shared/adapter-runtime.js');
 
+  let cancelledHandlerStarted = false;
+  let cancelCallbackCount = 0;
   context.UDAdapter.register({
     id: 'smoke',
     actions: {
       fetchBoardPins: async () => [{ id: 'p-1', url: 'https://cdn.example/p.jpg' }],
-      fetchSelectedBoards: (_message, _sender, actionContext) => new Promise((_resolve, reject) => {
-        actionContext.signal.addEventListener('abort', () => {
-          const error = new Error('cancelled by test');
-          error.name = 'AbortError';
-          reject(error);
-        }, { once: true });
-      })
+      fetchSelectedBoards: () => {
+        cancelledHandlerStarted = true;
+        return Promise.resolve({ media: [] });
+      }
     },
-    cancel: () => {}
+    cancel: () => { cancelCallbackCount++; }
   });
 
   const success = await new Promise(resolve => {
@@ -106,6 +105,8 @@ async function testAdapterRuntime() {
   const response = await cancelled;
   assert.equal(response.success, false);
   assert.equal(response.errorInfo.cancelled, true);
+  assert.equal(cancelledHandlerStarted, false);
+  assert.equal(cancelCallbackCount, 1);
 }
 
 async function testQueue() {
