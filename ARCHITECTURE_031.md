@@ -66,3 +66,14 @@ A real Edge reload and scan/download pass is still required before calling the m
 ### 0.31.3 implementation note
 
 All three download paths continue to use the shared queue. The queue now stops dispatching immediately when the job is cancelled but does not resolve until every already-started worker has settled. It returns an execution summary (total, started, completed, failed, cancelled and stopped). Rate-limit errors are surfaced from download workers so the queue can reduce concurrency to one; concurrency is restored gradually after five successful tasks rather than randomly. Ordinary per-file failures remain recorded by the existing download/history logic.
+
+
+### 0.31.4 implementation note
+
+The regression pass found and fixed a cancellation hand-off bug: the shared queue correctly settled active workers, but the popup did not interpret the returned cancellation summary as a resumable stop. The queue now reports a stop even when all items had already been dispatched, and the UI converts stopped/cancelled summaries into its existing cancellation path. Folder and ZIP flows therefore retain the established resume/history behavior instead of treating cancelled queue items as ordinary failures. The resume decision also uses the save mode captured when the batch started.
+
+The side panel's scan-limit wording is now synchronized with the popup: the existing `booruLimit` storage key remains unchanged for backward compatibility, but the setting is described as a global scan-media limit applying to Pinterest and Booru adapters.
+
+A Node smoke-test script was added at `tests/architecture-031-smoke.js`. It exercises legacy/canonical media normalization, carousel file identity, Ugoira metadata preservation, adapter response compatibility, adapter cancellation, queue concurrency, stop handling and rate-limit throttling.
+
+The regression pass is source- and smoke-test-based. Live Pinterest/Pixiv/Booru/JoyReactor network behavior and real Edge downloads still require a browser check.
