@@ -31,7 +31,7 @@
         if (settled || activeWorkers !== 0) return;
         const stopped = Boolean(shouldStop());
         if (stopped || nextIndex >= list.length) {
-          summary.stopped = stopped && nextIndex < list.length;
+          summary.stopped = stopped;
           settled = true;
           resolve({ ...summary });
         }
