@@ -191,7 +191,25 @@ async function testStaticCompatibility() {
   const sidepanelHtml = fs.readFileSync(path.join(root, 'sidepanel.html'), 'utf8');
   assert.match(popupHtml, /Ограничение медиа при сканировании/);
   assert.match(sidepanelHtml, /Ограничение медиа при сканировании/);
-  assert.match(sidepanelHtml, /Pinterest и Booru-сайты/);
+  assert.match(sidepanelHtml, /Pinterest и Booru-сайтам/);
+
+  const pinterest = fs.readFileSync(path.join(root, 'content.js'), 'utf8');
+  const pixiv = fs.readFileSync(path.join(root, 'pixiv_content.js'), 'utf8');
+  const booru = fs.readFileSync(path.join(root, 'booru_content.js'), 'utf8');
+  const joyreactor = fs.readFileSync(path.join(root, 'joyreactor_content.js'), 'utf8');
+  const background = fs.readFileSync(path.join(root, 'background.js'), 'utf8');
+
+  assert.match(pinterest, /sectionName/);
+  assert.match(pinterest, /mediaCount/);
+  assert.match(pinterest, /getPinterestMediaLimit/);
+  assert.match(pinterest, /tabId/);
+  assert.match(pixiv, /fetchUgoiraMeta/);
+  assert.match(pixiv, /ugoiraFrames/);
+  assert.match(booru, /booruLimit/);
+  assert.match(joyreactor, /booruLimit/);
+  assert.match(background, /HISTORY_DB_NAME = 'pbdHistory'/);
+  assert.match(background, /HISTORY_DB_VERSION = 1/);
+  assert.match(background, /HISTORY_STORE = 'media'/);
 }
 
 (async () => {
