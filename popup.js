@@ -461,7 +461,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (err && err.name === 'PBD_CANCELLED') {
         downloadHistory = await getDownloadHistory();
         const historyMap = new Map(downloadHistory.map((record) => [record.key, record]));
-        resumeDownloadPins = currentSaveMode === 'zip'
+        resumeDownloadPins = saveModeForBatch === 'zip'
           ? [...selectedPins]
           : selectedPins.filter((pin) => !findSuccessfulHistoryForCurrentFormat(pin, historyMap));
         resumeAction = resumeDownloadPins.length ? 'download' : null;
@@ -2879,10 +2879,17 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function runWithConcurrency(items, maxLimit, worker) {
-    return globalThis.UDQueue.run(items, maxLimit, worker, {
+    const summary = await globalThis.UDQueue.run(items, maxLimit, worker, {
       shouldStop: () => Boolean(currentJob && currentJob.cancelled),
       onThrottle: () => addLog('⚠️ Сервер ограничивает запросы. Временно оставляем 1 поток.')
     });
+
+    // The queue settles active workers instead of rejecting on cancellation.
+    // Convert its summary back into the UI's legacy resumable-cancel signal.
+    if (summary.stopped || summary.cancelled > 0 || (currentJob && currentJob.cancelled)) {
+      throw cancelledError();
+    }
+    return summary;
   }
 
   function createJob() { return { cancelled: false, downloadIds: new Set(), controllers: new Set() }; }
