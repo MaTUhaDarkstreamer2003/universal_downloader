@@ -128,6 +128,7 @@ async function testQueue() {
   assert.ok(maxActive <= 3 && maxActive > 1);
 
   let stop = false;
+  setTimeout(() => { stop = true; }, 1);
   const stopped = await context.UDQueue.run(
     Array.from({ length: 10 }, (_, i) => i),
     2,
