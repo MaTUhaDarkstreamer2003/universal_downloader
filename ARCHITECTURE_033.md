@@ -26,7 +26,7 @@
 - Added manager.html / manager.js as a standalone page with queue counters, task list, refresh and completed-item cleanup.
 - Added an entry point to open the manager from both the popup and side panel.
 - The manager page and background registry are in place. Existing folder downloads, ZIP archive hand-off and direct browser downloads now register records and update their status when the browser download completes, fails or is cancelled.
-- Queue entries are currently created at the browser-download hand-off, after any source fetch/conversion. The manager does not yet own scheduling, per-item retry/cancel, startup reconciliation or recovery of a pre-download fetch. Those remain later 0.33 slices.
+- The manager still does not own scheduling, per-item retry/cancel, startup reconciliation or recovery of a pre-download fetch. Those remain later 0.33 slices.
 
 ## Validation
 
