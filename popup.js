@@ -2539,6 +2539,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (!successful.length) {
+      await updateManagerTask(managerTask, { status: job.cancelled ? 'cancelled' : 'failed', error: 'Не удалось загрузить ни одного медиа.' });
       throw new Error('Не удалось загрузить ни одного медиа.');
     }
 
@@ -2562,8 +2563,31 @@ document.addEventListener('DOMContentLoaded', () => {
     return (crc ^ 0xffffffff) >>> 0;
   }
 
+  async function registerManagerTask(metadata) {
+    try {
+      const response = await chrome.runtime.sendMessage({
+        action: 'addDownloadQueueItems',
+        items: [{ url: metadata.url || null, filename: metadata.filename || 'download',
+          title: metadata.title || '', type: metadata.type || 'other', sourceSite: metadata.sourceSite || '' }]
+      });
+      return response?.success ? (response.items?.[0] || null) : null;
+    } catch (error) {
+      console.warn('[Universal] Could not register task in Download Manager:', error);
+      return null;
+    }
+  }
+
+  async function updateManagerTask(item, patch) {
+    if (!item?.id) return;
+    try { await chrome.runtime.sendMessage({ action: 'updateDownloadQueueItem', id: item.id, patch }); }
+    catch (error) { console.warn('[Universal] Could not update Download Manager task:', error); }
+  }
+
   async function downloadAsZipLegacy(pins, zipName, job) {
 
+    const zipFilename = `${zipName}.zip`;
+    const managerTask = await registerManagerTask({ filename: zipFilename, title: zipFilename, type: 'other', sourceSite: 'archive' });
+    await updateManagerTask(managerTask, { status: 'processing', progress: 0 });
     const files = new Array(pins.length);
     const successful = [];
     let completed = 0;
@@ -2629,14 +2653,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       const zipBlob = await buildStoreZip(files.filter(Boolean));
-      const zipFilename = `${zipName}.zip`;
       const zipObjectUrl = URL.createObjectURL(zipBlob);
       try {
-        await requestBrowserDownloadAndWait(zipObjectUrl, zipFilename, 120000, job, { filename: zipFilename, title: zipFilename, type: 'other', sourceSite: 'archive' });
+        await requestBrowserDownloadAndWait(zipObjectUrl, zipFilename, 120000, job, { filename: zipFilename, title: zipFilename, type: 'other', sourceSite: 'archive', queueItem: managerTask });
       } finally {
         URL.revokeObjectURL(zipObjectUrl);
       }
     } catch (err) {
+      await updateManagerTask(managerTask, { status: job.cancelled ? 'cancelled' : 'failed', error: String(err?.message || err) });
       for (const pin of successful) {
         const outputMedia = getDownloadMedia(pin);
         try { await markHistoryResult(outputMedia, false, { error: err.message || 'ZIP не был сохранён' }); } catch (hErr) {}
@@ -2856,33 +2880,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function requestBrowserDownloadAndWait(url, filename, timeoutMs, job, queueMetadata = null) {
-    let queueItem = null;
-    if (queueMetadata && (queueMetadata.url || queueMetadata.filename)) {
-      try {
-        const queued = await chrome.runtime.sendMessage({
-          action: 'addDownloadQueueItems',
-          items: [{
-            url: queueMetadata.url || null,
-            filename: filename || queueMetadata.filename,
-            title: queueMetadata.title || queueMetadata.titleText || '',
-            type: queueMetadata.type || 'other',
-            sourceSite: queueMetadata.sourceSite || ''
-          }]
-        });
-        queueItem = queued?.items?.[0] || null;
-      } catch (error) {
-        console.warn('[Universal] Could not register download in manager:', error);
-      }
+    let queueItem = queueMetadata?.queueItem || null;
+    if (!queueItem && queueMetadata && (queueMetadata.url || queueMetadata.filename)) {
+      queueItem = await registerManagerTask({
+        url: queueMetadata.url, filename: filename || queueMetadata.filename,
+        title: queueMetadata.title || queueMetadata.titleText || '',
+        type: queueMetadata.type || 'other', sourceSite: queueMetadata.sourceSite || ''
+      });
     }
-
-    const updateQueue = async patch => {
-      if (!queueItem?.id) return;
-      try {
-        await chrome.runtime.sendMessage({ action: 'updateDownloadQueueItem', id: queueItem.id, patch });
-      } catch (error) {
-        console.warn('[Universal] Could not update manager task:', error);
-      }
-    };
+    const updateQueue = patch => updateManagerTask(queueItem, patch);
 
     let downloadId = null;
     try {
