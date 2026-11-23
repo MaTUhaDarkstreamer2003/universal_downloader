@@ -334,10 +334,11 @@ document.addEventListener('DOMContentLoaded', () => {
   managerBtn?.addEventListener('click', async () => {
     const managerUrl = chrome.runtime.getURL('manager.html');
     try {
-      const existingTabs = await chrome.tabs.query({ url: managerUrl });
-      const existingTab = existingTabs.find(tab => Number.isInteger(tab.id));
+      const contexts = await chrome.runtime.getContexts({ contextTypes: ['TAB'], documentUrls: [managerUrl] });
+      const existingTab = contexts.find(context => Number.isInteger(context.tabId));
       if (existingTab) {
-        await chrome.tabs.update(existingTab.id, { active: true });
+        await chrome.tabs.update(existingTab.tabId, { active: true });
+        if (Number.isInteger(existingTab.windowId)) await chrome.windows.update(existingTab.windowId, { focused: true });
       } else {
         await chrome.tabs.create({ url: managerUrl });
       }
