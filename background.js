@@ -177,6 +177,77 @@ async function clearHistoryRecords(message) {
   });
 }
 
+
+const DOWNLOAD_QUEUE_KEY = 'udDownloadQueueV1';
+let downloadQueueWrite = Promise.resolve();
+
+async function readDownloadQueue() {
+  const result = await chrome.storage.local.get({ [DOWNLOAD_QUEUE_KEY]: [] });
+  return Array.isArray(result[DOWNLOAD_QUEUE_KEY]) ? result[DOWNLOAD_QUEUE_KEY] : [];
+}
+
+function writeDownloadQueue(items) {
+  downloadQueueWrite = downloadQueueWrite.then(() => chrome.storage.local.set({ [DOWNLOAD_QUEUE_KEY]: items }));
+  return downloadQueueWrite;
+}
+
+function makeQueueId() {
+  return globalThis.crypto?.randomUUID?.() || `ud-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+async function addDownloadQueueItems(items) {
+  const current = await readDownloadQueue();
+  const added = [];
+  for (const input of (Array.isArray(items) ? items : []).slice(0, 5000)) {
+    if (!input || typeof input.url !== 'string' || !/^https?:\\/\\//i.test(input.url)) continue;
+    const now = Date.now();
+    const item = {
+      id: makeQueueId(),
+      url: input.url,
+      filename: String(input.filename || 'download').slice(0, 500),
+      title: String(input.title || '').slice(0, 500),
+      type: ['image', 'video', 'gif', 'other'].includes(input.type) ? input.type : 'other',
+      sourceSite: String(input.sourceSite || '').slice(0, 80),
+      status: 'queued',
+      progress: 0,
+      downloadId: null,
+      attempts: 0,
+      error: null,
+      createdAt: now,
+      updatedAt: now
+    };
+    current.push(item);
+    added.push(item);
+  }
+  await writeDownloadQueue(current);
+  return added;
+}
+
+async function updateDownloadQueueItem(id, patch) {
+  const current = await readDownloadQueue();
+  const index = current.findIndex(item => item.id === id);
+  if (index < 0) return null;
+  const allowed = ['status', 'progress', 'downloadId', 'attempts', 'error', 'filename'];
+  for (const key of allowed) if (Object.prototype.hasOwnProperty.call(patch || {}, key)) current[index][key] = patch[key];
+  current[index].updatedAt = Date.now();
+  await writeDownloadQueue(current);
+  return current[index];
+}
+
+async function removeDownloadQueueItem(id) {
+  const current = await readDownloadQueue();
+  const next = current.filter(item => item.id !== id);
+  await writeDownloadQueue(next);
+  return current.length - next.length;
+}
+
+async function clearFinishedDownloadQueue() {
+  const current = await readDownloadQueue();
+  const next = current.filter(item => !['completed', 'failed', 'cancelled'].includes(item.status));
+  await writeDownloadQueue(next);
+  return current.length - next.length;
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'download') {
     chrome.downloads.download({ url: message.url, filename: message.filename, saveAs: false, conflictAction: 'uniquify' }, (id) => {
@@ -201,4 +272,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     markHistoryResult(message.media, Boolean(message.success), message).then(() => sendResponse({ success: true })).catch(error => sendResponse({ success: false, error: String(error) }));
     return true;
   }
+
+  if (message.action === 'getDownloadQueue') {
+    readDownloadQueue().then(items => sendResponse({ success: true, items })).catch(error => sendResponse({ success: false, error: String(error), items: [] }));
+    return true;
+  }
+  if (message.action === 'addDownloadQueueItems') {
+    addDownloadQueueItems(message.items).then(items => sendResponse({ success: true, items })).catch(error => sendResponse({ success: false, error: String(error), items: [] }));
+    return true;
+  }
+  if (message.action === 'updateDownloadQueueItem') {
+    updateDownloadQueueItem(message.id, message.patch).then(item => sendResponse({ success: Boolean(item), item })).catch(error => sendResponse({ success: false, error: String(error) }));
+    return true;
+  }
+  if (message.action === 'removeDownloadQueueItem') {
+    removeDownloadQueueItem(message.id).then(deleted => sendResponse({ success: true, deleted })).catch(error => sendResponse({ success: false, error: String(error) }));
+    return true;
+  }
+  if (message.action === 'clearFinishedDownloadQueue') {
+    clearFinishedDownloadQueue().then(deleted => sendResponse({ success: true, deleted })).catch(error => sendResponse({ success: false, error: String(error) }));
+    return true;
+  }
+
 });
