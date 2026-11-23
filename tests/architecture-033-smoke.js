@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
@@ -13,6 +14,7 @@ assert.ok(fs.existsSync(path.join(root, 'manager.html')));
 assert.ok(fs.existsSync(path.join(root, 'manager.js')));
 
 const background = fs.readFileSync(path.join(root, 'background.js'), 'utf8');
+new vm.Script(background, { filename: 'background.js' });
 for (const action of ['getDownloadQueue', 'addDownloadQueueItems', 'updateDownloadQueueItem', 'removeDownloadQueueItem', 'clearFinishedDownloadQueue']) {
   assert.ok(background.includes("'" + action + "'"), 'Missing background queue action: ' + action);
 }
@@ -23,6 +25,7 @@ assert.ok(background.includes('downloadQueueChanged'));
 
 const managerHtml = fs.readFileSync(path.join(root, 'manager.html'), 'utf8');
 const managerJs = fs.readFileSync(path.join(root, 'manager.js'), 'utf8');
+new vm.Script(managerJs, { filename: 'manager.js' });
 assert.ok(managerHtml.includes('<script src="manager.js"></script>'));
 assert.ok(managerJs.includes("action:'getDownloadQueue'"));
 assert.ok(managerJs.includes("action:'clearFinishedDownloadQueue'"));
@@ -33,6 +36,7 @@ for (const file of ['popup.html', 'sidepanel.html']) {
   assert.ok(html.includes('id="managerBtn"'), file + ' must expose the manager entry point');
 }
 const popupJs = fs.readFileSync(path.join(root, 'popup.js'), 'utf8');
+new vm.Script(popupJs, { filename: 'popup.js' });
 assert.ok(popupJs.includes("getElementById('managerBtn')"));
 assert.ok(popupJs.includes("chrome.runtime.getURL('manager.html')"));
 
