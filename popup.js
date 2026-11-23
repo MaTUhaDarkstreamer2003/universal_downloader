@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const unselectImagesBtn = document.getElementById('unselectImagesBtn');
   const imageFormatSelect = document.getElementById('imageFormat');
   const settingsBtn = document.getElementById('settingsBtn');
+  const managerBtn = document.getElementById('managerBtn');
   const backFromSettingsBtn = document.getElementById('backFromSettingsBtn');
   const mainView = document.getElementById('mainView');
   const welcomeView = document.getElementById('welcomeView');
@@ -327,6 +328,10 @@ document.addEventListener('DOMContentLoaded', () => {
   previewColumnsSelect?.addEventListener('change', async () => {
     await saveSetting('previewColumns', previewColumnsSelect.value);
     applyPreviewColumns();
+  });
+
+  managerBtn?.addEventListener('click', () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL('manager.html') });
   });
 
   settingsBtn?.addEventListener('click', () => {
