@@ -18,6 +18,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const unselectVideosBtn = document.getElementById('unselectVideosBtn');
   const unselectImagesBtn = document.getElementById('unselectImagesBtn');
   const imageFormatSelect = document.getElementById('imageFormat');
+  const imageQualityInput = document.getElementById('imageQuality');
+  const imageQualityLabel = document.getElementById('imageQualityLabel');
+  const maxImageWidthInput = document.getElementById('maxImageWidth');
+  const maxImageHeightInput = document.getElementById('maxImageHeight');
   const settingsBtn = document.getElementById('settingsBtn');
   const managerBtn = document.getElementById('managerBtn');
   const backFromSettingsBtn = document.getElementById('backFromSettingsBtn');
@@ -168,6 +172,20 @@ document.addEventListener('DOMContentLoaded', () => {
   Object.assign(LOCALES.pl, {"customHelp":"W polu „Szablon” możesz wpisać dowolny tekst. Na przykład dodaj <b>pomidor</b>, aby pojawiał się w każdej nazwie pliku. Dostępne znaczniki: <b>{n}</b> — numer, <b>{title}</b> — tytuł, <b>{id}</b> — ID pina, <b>{ext}</b> — rozszerzenie. Pozostały tekst również pozostanie w nazwie pliku.","booruHelp":"Dotyczy wyszukiwania tagów w serwisach Danbooru, Gelbooru, Rule34 i podobnych.","rule34ApiTitle":"🔑 API Rule34","rule34ApiKeyLabel":"Klucz API","rule34UserIdLabel":"ID użytkownika","rule34ApiHelp":"Opcjonalne. Wpisz klucz i ID z ustawień konta Rule34. Są przechowywane lokalnie w rozszerzeniu. API pobiera do 1000 postów w jednym żądaniu; bez danych logowania używany jest wolniejszy tryb HTML.","templateCodeLabel":"Szablon:","historyFormatHelp":"Pobranie tych samych mediów w różnych formatach jest zapisywane w historii jako osobne pobrania.","profileRefreshing":"🔍 Odświeżanie listy tablic...","profileListLoading":"Wczytywanie listy tablic…","profileDone":"✅ Analiza profilu zakończona w {time}. Wybrano {selected} z {total}","profileReady":"✅ Gotowe: {count} tablic, {media} unikalnych mediów.","stopLoading":"⏳ Zatrzymywanie...","starting":"⏳ Uruchamianie...","restoredBoard":"↩️ Przywrócono wynik analizy. Wybrano {selected} z {total}","restoredProfile":"↩️ Przywrócono wynik analizy profilu. Wybrano {selected} z {total}","downloadingZip":"⬇ Pobieranie mediów: {completed}/{total}","downloadedZip":"⬇ Pobrano: {completed}/{total}","creatingZip":"📦 Tworzenie ZIP ({count} plików)...","downloadingFolder":"⬇ Pobieranie: {completed}/{total}","downloadFailedSuffix":" · ❌ Błędy: {failed}","stoppedRemaining":"⏹ Zatrzymano. Pozostało: {remaining}. Kliknij „Wznów”.","stoppedAllSaved":"⏹ Zatrzymano. Wszystkie wybrane media są już zapisane.","retryDonePartial":"⚠️ Ponowna próba zakończona: {successful}/{total}","retryDoneSuccess":"✅ Ponowna próba zakończona: {successful}/{total}","stoppingDownloads":"⏹ Zatrzymywanie bieżących pobrań...","resumeDownload":"▶ Wznawianie pobierania: {count} mediów...","startDownload":"⏳ Pobieranie {count} mediów...","retryLog":"↻ Ponowna próba {attempt}/{max}","noDownloadsError":"Chrome nie zwrócił identyfikatora pobierania.","downloadInterrupted":"pobieranie przerwane","downloadTimeout":"przekroczono limit czasu pobierania ({time} s)","lostDownload":"Chrome utracił zadanie pobierania."});
   Object.assign(LOCALES.pt, {"customHelp":"No campo «Modelo», pode escrever qualquer texto. Por exemplo, adicione <b>tomate</b> para o incluir em todos os nomes de ficheiro. Pode usar: <b>{n}</b> — número, <b>{title}</b> — título, <b>{id}</b> — ID do pin, <b>{ext}</b> — extensão. Qualquer outro texto também permanece no nome do ficheiro.","booruHelp":"Aplica-se ao Danbooru, Gelbooru, Rule34 e sites semelhantes durante pesquisas por etiquetas.","rule34ApiTitle":"🔑 API do Rule34","rule34ApiKeyLabel":"Chave API","rule34UserIdLabel":"ID de utilizador","rule34ApiHelp":"Opcional. Introduza a chave e o ID das definições da sua conta Rule34. São guardados localmente na extensão. A API obtém até 1000 publicações por pedido; sem credenciais, é utilizado o modo HTML, mais lento.","templateCodeLabel":"Modelo:","historyFormatHelp":"O mesmo conteúdo descarregado em formatos diferentes é registado como transferências separadas no histórico.","profileRefreshing":"🔍 A atualizar a lista de pastas...","profileListLoading":"A carregar a lista de pastas…","profileDone":"✅ Análise do perfil concluída em {time}. Selecionados: {selected} de {total}","profileReady":"✅ Pronto: {count} pastas, {media} ficheiros únicos.","stopLoading":"⏳ A parar...","starting":"⏳ A iniciar...","restoredBoard":"↩️ Resultado da análise restaurado. Selecionados: {selected} de {total}","restoredProfile":"↩️ Resultado da análise do perfil restaurado. Selecionados: {selected} de {total}","downloadingZip":"⬇ A transferir conteúdos: {completed}/{total}","downloadedZip":"⬇ Transferidos: {completed}/{total}","creatingZip":"📦 A criar ZIP ({count} ficheiros)...","downloadingFolder":"⬇ A transferir: {completed}/{total}","downloadFailedSuffix":" · ❌ Falhas: {failed}","stoppedRemaining":"⏹ Parado. Restantes: {remaining}. Clique em «Continuar».","stoppedAllSaved":"⏹ Parado. Todos os conteúdos selecionados já foram guardados.","retryDonePartial":"⚠️ Nova tentativa concluída: {successful}/{total}","retryDoneSuccess":"✅ Nova tentativa concluída: {successful}/{total}","stoppingDownloads":"⏹ A parar as transferências atuais...","resumeDownload":"▶ A retomar a transferência: {count} ficheiros...","startDownload":"⏳ A transferir {count} ficheiros...","retryLog":"↻ Nova tentativa {attempt}/{max}","noDownloadsError":"O Chrome não devolveu um ID de transferência.","downloadInterrupted":"transferência interrompida","downloadTimeout":"tempo limite da transferência excedido ({time} s)","lostDownload":"O Chrome perdeu a transferência."});
 
+  const IMAGE_PROCESSING_LABELS = {
+    ru: { imageQualityLabel: 'Качество JPEG/WebP: {value}%', imageMaxWidth: 'Макс. ширина (0 — без лимита)', imageMaxHeight: 'Макс. высота (0 — без лимита)', imageProcessingHelp: 'Ограничения применяются только при конвертации. Пропорции сохраняются; оригинал не изменяется.' },
+    en: { imageQualityLabel: 'JPEG/WebP quality: {value}%', imageMaxWidth: 'Max width (0 = unlimited)', imageMaxHeight: 'Max height (0 = unlimited)', imageProcessingHelp: 'Limits apply only when converting. Aspect ratio is preserved; the original is never modified.' },
+    de: { imageQualityLabel: 'JPEG/WebP-Qualität: {value}%', imageMaxWidth: 'Max. Breite (0 = unbegrenzt)', imageMaxHeight: 'Max. Höhe (0 = unbegrenzt)', imageProcessingHelp: 'Grenzen gelten nur bei der Konvertierung. Das Seitenverhältnis bleibt erhalten; das Original bleibt unverändert.' },
+    fr: { imageQualityLabel: 'Qualité JPEG/WebP : {value}%', imageMaxWidth: 'Largeur max. (0 = illimitée)', imageMaxHeight: 'Hauteur max. (0 = illimitée)', imageProcessingHelp: 'Les limites ne s’appliquent qu’à la conversion. Les proportions sont conservées ; l’original reste intact.' },
+    es: { imageQualityLabel: 'Calidad JPEG/WebP: {value}%', imageMaxWidth: 'Ancho máximo (0 = sin límite)', imageMaxHeight: 'Alto máximo (0 = sin límite)', imageProcessingHelp: 'Los límites solo se aplican al convertir. Se conserva la proporción; el original no se modifica.' },
+    ja: { imageQualityLabel: 'JPEG/WebP 品質：{value}%', imageMaxWidth: '最大幅（0 = 無制限）', imageMaxHeight: '最大高さ（0 = 無制限）', imageProcessingHelp: '制限は変換時のみ適用されます。縦横比を維持し、元のファイルは変更しません。' },
+    zh: { imageQualityLabel: 'JPEG/WebP 质量：{value}%', imageMaxWidth: '最大宽度（0 = 不限）', imageMaxHeight: '最大高度（0 = 不限）', imageProcessingHelp: '限制仅在转换时生效。保持宽高比，不会修改原始文件。' },
+    ko: { imageQualityLabel: 'JPEG/WebP 품질: {value}%', imageMaxWidth: '최대 너비 (0 = 제한 없음)', imageMaxHeight: '최대 높이 (0 = 제한 없음)', imageProcessingHelp: '제한은 변환할 때만 적용됩니다. 가로세로 비율을 유지하며 원본은 변경하지 않습니다.' },
+    pl: { imageQualityLabel: 'Jakość JPEG/WebP: {value}%', imageMaxWidth: 'Maks. szerokość (0 = bez limitu)', imageMaxHeight: 'Maks. wysokość (0 = bez limitu)', imageProcessingHelp: 'Limity dotyczą tylko konwersji. Proporcje są zachowane; oryginał pozostaje bez zmian.' },
+    pt: { imageQualityLabel: 'Qualidade JPEG/WebP: {value}%', imageMaxWidth: 'Largura máx. (0 = sem limite)', imageMaxHeight: 'Altura máx. (0 = sem limite)', imageProcessingHelp: 'Os limites só se aplicam à conversão. A proporção é mantida; o original não é alterado.' }
+  };
+  Object.entries(IMAGE_PROCESSING_LABELS).forEach(([language, labels]) => Object.assign(LOCALES[language], labels));
+
   const SUPPORTED_LANGS = Object.keys(LOCALES);
   
   function detectBrowserLanguage() {
@@ -215,6 +233,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-i18n-aria-label]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAriaLabel)); });
     applyNamePresetLabels();
     updateFilenameBuilderPreview();
+    updateImageProcessingControls();
   }
   
   async function loadLanguageSetting() {
@@ -261,8 +280,29 @@ document.addEventListener('DOMContentLoaded', () => {
   
   imageFormatSelect?.addEventListener('change', async () => {
     await saveSetting('imageFormat', imageFormatSelect.value);
+    updateImageProcessingControls();
     updateGalleryDownloadedState();
     updateBoardStats(analysisStats, allPins.length, allPins.length, downloadHistory.length > 0);
+  });
+  imageQualityInput?.addEventListener('input', updateImageProcessingControls);
+  imageQualityInput?.addEventListener('change', async () => {
+    const settings = getImageProcessingSettings();
+    imageQualityInput.value = String(settings.quality);
+    await saveSetting('imageQuality', settings.quality);
+    updateImageProcessingControls();
+    updateGalleryDownloadedState();
+  });
+  maxImageWidthInput?.addEventListener('change', async () => {
+    const settings = getImageProcessingSettings();
+    maxImageWidthInput.value = String(settings.maxWidth);
+    await saveSetting('maxImageWidth', settings.maxWidth);
+    updateGalleryDownloadedState();
+  });
+  maxImageHeightInput?.addEventListener('change', async () => {
+    const settings = getImageProcessingSettings();
+    maxImageHeightInput.value = String(settings.maxHeight);
+    await saveSetting('maxImageHeight', settings.maxHeight);
+    updateGalleryDownloadedState();
   });
   
   filenamePatternSelect?.addEventListener('change', async () => {
@@ -1673,7 +1713,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function loadSettings() {
-    const defaults = { imageFormat: 'original', saveMode: 'folder', previewColumns: '3', filenamePattern: 'number', customFilenamePattern: '{n}', filenameSeparator: '_', language: 'auto', booruLimit: '500' };
+    const defaults = { imageFormat: 'original', imageQuality: 92, maxImageWidth: 0, maxImageHeight: 0, saveMode: 'folder', previewColumns: '3', filenamePattern: 'number', customFilenamePattern: '{n}', filenameSeparator: '_', language: 'auto', booruLimit: '500' };
     return new Promise((resolve) => {
       chrome.storage.local.get(defaults, async (result) => {
         currentLanguage = result.language === 'auto' ? detectBrowserLanguage() : (LOCALES[result.language] ? result.language : 'en');
@@ -1704,6 +1744,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (languageSelect) languageSelect.value = result.language === 'auto' ? 'auto' : (LOCALES[result.language] ? result.language : 'auto');
         applyLocalization();
         if (imageFormatSelect) imageFormatSelect.value = ['original', 'jpg', 'png', 'webp'].includes(result.imageFormat) ? result.imageFormat : defaults.imageFormat;
+        const imageSettings = UDMediaProcessing.normalizeImageSettings({ format: result.imageFormat, quality: result.imageQuality, maxWidth: result.maxImageWidth, maxHeight: result.maxImageHeight });
+        if (imageQualityInput) imageQualityInput.value = String(imageSettings.quality);
+        if (maxImageWidthInput) maxImageWidthInput.value = String(imageSettings.maxWidth);
+        if (maxImageHeightInput) maxImageHeightInput.value = String(imageSettings.maxHeight);
+        updateImageProcessingControls();
         currentSaveMode = ['folder', 'zip'].includes(result.saveMode) ? result.saveMode : defaults.saveMode;
         updateSaveModeButtons();
         if (previewColumnsSelect) previewColumnsSelect.value = ['1', '2', '3', '4'].includes(String(result.previewColumns)) ? String(result.previewColumns) : defaults.previewColumns;
@@ -1827,6 +1872,25 @@ document.addEventListener('DOMContentLoaded', () => {
     return imageFormatSelect?.value || 'original';
   }
 
+  function getImageProcessingSettings() {
+    return UDMediaProcessing.normalizeImageSettings({
+      format: getImageFormat(),
+      quality: imageQualityInput?.value,
+      maxWidth: maxImageWidthInput?.value,
+      maxHeight: maxImageHeightInput?.value
+    });
+  }
+
+  function updateImageProcessingControls() {
+    const settings = getImageProcessingSettings();
+    if (imageQualityLabel) imageQualityLabel.textContent = t('imageQualityLabel', { value: settings.quality });
+    const isOriginal = settings.format === 'original';
+    const qualityDisabled = isOriginal || settings.format === 'png';
+    if (imageQualityInput) imageQualityInput.disabled = qualityDisabled;
+    if (maxImageWidthInput) maxImageWidthInput.disabled = isOriginal;
+    if (maxImageHeightInput) maxImageHeightInput.disabled = isOriginal;
+  }
+
   function getDownloadMedia(pin) {
     if (pin?.mediaKind === 'ugoira') {
       return { ...pin, variant: 'webm' };
@@ -1835,8 +1899,13 @@ document.addEventListener('DOMContentLoaded', () => {
       return { ...pin, variant: 'mp4' };
     }
 
-    const format = getImageFormat();
-    return { ...pin, variant: format };
+    const settings = getImageProcessingSettings();
+    let variant = settings.format;
+    const customQuality = settings.format !== 'png' && settings.quality !== 92;
+    if (settings.format !== 'original' && (customQuality || settings.maxWidth > 0 || settings.maxHeight > 0)) {
+      variant = [settings.format, customQuality ? `q${settings.quality}` : '', settings.maxWidth ? `w${settings.maxWidth}` : '', settings.maxHeight ? `h${settings.maxHeight}` : ''].filter(Boolean).join('_');
+    }
+    return { ...pin, variant };
   }
 
   function downloadHistoryKey(pin) {
@@ -1991,11 +2060,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (pin?.mediaKind === 'ugoira') {
       return renderUgoiraToWebM(pin, job);
     }
-    if (pin.type === 'video' || getImageFormat() === 'original') {
+    const imageSettings = job?.mediaSettings?.image || getImageProcessingSettings();
+    if (pin.type === 'video' || imageSettings.format === 'original') {
       return fetchMediaBlobWithRetry(pin.url, pin.type, 3, job);
     }
     const source = await fetchMediaBlobWithRetry(pin.url, 'image', 3, job);
-    return convertImageBlob(source, getImageFormat());
+    return UDMediaProcessing.convertImageBlob(source, imageSettings, { shouldCancel: () => Boolean(job?.cancelled) });
   }
 
 
@@ -2201,34 +2271,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const result = await new Response(stream).blob();
     if (job?.cancelled) throw cancelledError();
     return result;
-  }
-
-  async function convertImageBlob(blob, format) {
-    if (!['jpg', 'png', 'webp'].includes(format)) return blob;
-    const bitmap = await createImageBitmap(blob);
-    try {
-      const canvas = document.createElement('canvas');
-      canvas.width = bitmap.width;
-      canvas.height = bitmap.height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Не удалось создать canvas для конвертации.');
-      if (format === 'jpg') {
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-      }
-      ctx.drawImage(bitmap, 0, 0);
-      const mime = format === 'jpg' ? 'image/jpeg' : `image/${format}`;
-      const quality = format === 'png' ? undefined : 0.92;
-      const result = await new Promise((resolve, reject) => {
-        canvas.toBlob((converted) => {
-          if (converted && converted.size) resolve(converted);
-          else reject(new Error(`Браузер не смог создать ${format.toUpperCase()}.`));
-        }, mime, quality);
-      });
-      return result;
-    } finally {
-      bitmap.close();
-    }
   }
 
   async function downloadToFolder(pins, folderName, job) {
@@ -3006,7 +3048,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function createJob() { return { cancelled: false, downloadIds: new Set(), controllers: new Set() }; }
+  function createJob() { return { cancelled: false, downloadIds: new Set(), controllers: new Set(), mediaSettings: { image: getImageProcessingSettings(), video: { mode: 'passthrough' } } }; }
   function cancelledError() { const err = new Error('Операция остановлена.'); err.name = 'PBD_CANCELLED'; return err; }
   
   function updateProgress(completed, total, text) {
