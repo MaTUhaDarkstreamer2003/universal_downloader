@@ -2357,6 +2357,7 @@ document.addEventListener('DOMContentLoaded', () => {
         this.offset += data.byteLength;
       },
       async addFile(name, blob) {
+        if (job.cancelled) throw cancelledError();
         const nameBytes = this.encoder.encode(name);
         const dataLength = blob.size;
         const unicodePathExtra = buildUnicodePathExtra(nameBytes);
@@ -2391,6 +2392,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const stream = blob.stream();
         const reader = stream.getReader();
         while (true) {
+          if (job.cancelled) throw cancelledError();
           const { done, value } = await reader.read();
           if (done) break;
           await this.writeBytes(value);
@@ -2428,9 +2430,11 @@ document.addEventListener('DOMContentLoaded', () => {
         this.centralParts.push({ centralHeader: new Uint8Array(centralHeader), nameBytes, unicodePathExtra, zip64Extra });
       },
       async finalize() {
+        if (job.cancelled) throw cancelledError();
         const centralOffset = this.offset;
         let centralSize = 0;
         for (const part of this.centralParts) {
+          if (job.cancelled) throw cancelledError();
           await this.writeBytes(part.centralHeader);
           await this.writeBytes(part.nameBytes);
           await this.writeBytes(part.unicodePathExtra);
@@ -2479,6 +2483,7 @@ document.addEventListener('DOMContentLoaded', () => {
         endView.setUint32(16, centralOffset >= 0xFFFFFFFF ? 0xFFFFFFFF : centralOffset, true);
         endView.setUint16(20, 0, true);
 
+        if (job.cancelled) throw cancelledError();
         await this.writeBytes(new Uint8Array(end));
         await this.writer.close();
       }
@@ -2796,6 +2801,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (job?.cancelled) throw cancelledError();
       const nameBytes = encoder.encode(file.name);
       const data = new Uint8Array(await file.blob.arrayBuffer());
+      if (job?.cancelled) throw cancelledError();
       const crc = crc32(data);
       const unicodePathExtra = buildUnicodePathExtra(nameBytes);
       const generalPurposeFlags = 0x0800; 
