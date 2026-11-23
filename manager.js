@@ -11,7 +11,7 @@
     $('doneCount').textContent=items.filter(x=>x.status==='completed').length;
     $('failedCount').textContent=items.filter(x=>x.status==='failed').length;
     const list=$('queueList');
-    if(!items.length){list.innerHTML='<div class="empty">Очередь пока пуста.<br>После подключения загрузчика задачи будут отображаться здесь.</div>';return;}
+    if(!items.length){list.innerHTML='<div class="empty">Очередь пока пуста.<br>Запустите загрузку из панели расширения — её статус появится здесь.</div>';return;}
     list.innerHTML=items.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).map(item=>{
       const status=labels[item.status]||item.status||'Неизвестно';
       const when=item.createdAt?new Date(item.createdAt).toLocaleString():'';
