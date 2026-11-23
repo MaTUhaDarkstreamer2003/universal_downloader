@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Download Manager — Universal Downloader</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;padding:28px;font:14px 'Segoe UI',Arial,sans-serif;color:#222;background:#f5f6f8}
+    main{max-width:1050px;margin:0 auto}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+    h1{font-size:25px;margin:0 0 5px}.muted{color:#737780}.actions{display:flex;gap:8px;flex-wrap:wrap}
+    button{border:0;border-radius:8px;padding:9px 13px;font-weight:600;cursor:pointer;background:#e60023;color:white}
+    button.secondary{background:#e7e8eb;color:#292b30}button:disabled{opacity:.5;cursor:not-allowed}
+    .summary{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0}.stat{background:white;border:1px solid #e3e5e9;border-radius:10px;padding:12px 16px;min-width:120px}
+    .stat strong{display:block;font-size:21px}.panel{background:white;border:1px solid #e3e5e9;border-radius:12px;overflow:hidden}
+    .item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;padding:15px 17px;border-bottom:1px solid #eceef1}
+    .item:last-child{border-bottom:0}.filename{font-weight:650;overflow-wrap:anywhere}.meta{font-size:12px;color:#737780;margin-top:5px}
+    .status{font-size:12px;font-weight:700;white-space:nowrap}.status.queued{color:#6b7280}.status.completed{color:#218447}.status.failed{color:#c23b32}.status.processing{color:#2467b2}
+    .empty{padding:55px 20px;text-align:center;color:#737780}.notice{margin:16px 0 0;padding:12px 14px;background:#fff8e6;border-radius:9px;color:#71551b;font-size:12px;line-height:1.5}
+    @media(max-width:650px){body{padding:16px}.item{grid-template-columns:1fr}.status{justify-self:start}}
+  </style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div><h1>Менеджер загрузок</h1><div class="muted">Universal Downloader · очередь и история задач</div></div>
+    <div class="actions"><button class="secondary" id="refreshBtn">Обновить</button><button class="secondary" id="clearBtn">Очистить завершённые</button></div>
+  </div>
+  <section class="summary">
+    <div class="stat"><strong id="totalCount">0</strong><span class="muted">Всего</span></div>
+    <div class="stat"><strong id="queuedCount">0</strong><span class="muted">В очереди</span></div>
+    <div class="stat"><strong id="doneCount">0</strong><span class="muted">Завершено</span></div>
+    <div class="stat"><strong id="failedCount">0</strong><span class="muted">Ошибки</span></div>
+  </section>
+  <section class="panel" id="queueList"><div class="empty">Загрузка очереди…</div></section>
+  <p class="notice">Сейчас здесь подготовлен постоянный реестр задач и отдельный интерфейс менеджера. На следующем этапе подключается сам загрузчик: после этого задачи из обычной панели начнут появляться здесь и управляться общей очередью. Незавершённые сетевые запросы после перезапуска могут запускаться заново.</p>
+</main>
+<script src="manager.js"></script>
+</body>
+</html>
