@@ -64,5 +64,10 @@ assert.ok(popupJs.includes('if (mode !== currentSaveMode) invalidateDownloadResu
 assert.ok(popupJs.includes('invalidateDownloadResume();\n    updateSelectionInfo();'));
 assert.ok(popupJs.includes('shouldStop: () => Boolean(job?.cancelled)'));
 assert.ok(popupJs.includes('async function runWithConcurrency(items, maxLimit, worker, job)'));
+assert.ok(popupJs.includes('if (job.cancelled) throw cancelledError();\n        const nameBytes'), 'Streaming ZIP file writes must observe cancellation');
+assert.ok(popupJs.includes('async finalize() {\n        if (job.cancelled) throw cancelledError();'));
+assert.ok(popupJs.includes('async function buildStoreZip(files, job = null)'));
+assert.ok(popupJs.includes('if (job?.cancelled) throw cancelledError();\n      const crc'));
+assert.ok(popupJs.includes('await updateManagerTask(managerTask, { status: job.cancelled ? \'cancelled\' : \'failed\''));
 
 console.log('0.33 smoke tests: PASS');
