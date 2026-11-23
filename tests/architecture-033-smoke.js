@@ -13,6 +13,27 @@ assert.ok(!manifest.permissions.includes('tabs'), 'Manager tab reuse should not 
 assert.ok(!manifest.permissions.includes('alarms'), 'No unused alarms permission should be requested');
 assert.ok(fs.existsSync(path.join(root, 'manager.html')));
 assert.ok(fs.existsSync(path.join(root, 'manager.js')));
+assert.ok(fs.existsSync(path.join(root, 'shared/media-processing.js')));
+
+const mediaProcessing = fs.readFileSync(path.join(root, 'shared/media-processing.js'), 'utf8');
+const mediaContext = {};
+vm.runInNewContext(mediaProcessing, mediaContext, { filename: 'shared/media-processing.js' });
+const mediaApi = mediaContext.UDMediaProcessing;
+assert.ok(mediaApi, 'Shared media processing API must be exposed');
+assert.deepEqual(
+  JSON.parse(JSON.stringify(mediaApi.normalizeImageSettings({ format: 'webp', quality: 120, maxWidth: -5, maxHeight: 20000 }))),
+  { format: 'webp', quality: 100, maxWidth: 0, maxHeight: 16384 }
+);
+assert.deepEqual(
+  JSON.parse(JSON.stringify(mediaApi.calculateOutputDimensions(4000, 2000, { format: 'jpg', quality: 85, maxWidth: 1920, maxHeight: 1080 }))),
+  { width: 1920, height: 960 },
+  'Image resizing must preserve aspect ratio'
+);
+assert.deepEqual(
+  JSON.parse(JSON.stringify(mediaApi.calculateOutputDimensions(400, 300, { format: 'png', maxWidth: 1000, maxHeight: 1000 }))),
+  { width: 400, height: 300 },
+  'Image resizing must not upscale'
+);
 
 const background = fs.readFileSync(path.join(root, 'background.js'), 'utf8');
 new vm.Script(background, { filename: 'background.js' });
@@ -44,10 +65,18 @@ for (const file of ['popup.html', 'sidepanel.html']) {
   const html = fs.readFileSync(path.join(root, file), 'utf8');
   assert.ok(html.includes('id="managerBtn"'), file + ' must expose the manager entry point');
   assert.ok(html.includes('data-i18n-title="managerTooltip"'), file + ' must localize the manager tooltip');
+  assert.ok(html.includes('id="imageQuality"'), file + ' must expose image quality settings');
+  assert.ok(html.includes('id="maxImageWidth"') && html.includes('id="maxImageHeight"'), file + ' must expose image dimension limits');
+  assert.ok(html.includes('shared/media-processing.js'), file + ' must load the shared image processing pipeline');
 }
 const popupJs = fs.readFileSync(path.join(root, 'popup.js'), 'utf8');
 new vm.Script(popupJs, { filename: 'popup.js' });
 assert.ok(popupJs.includes("getElementById('managerBtn')"));
+assert.ok(popupJs.includes("saveSetting('imageQuality', settings.quality)"));
+assert.ok(popupJs.includes("saveSetting('maxImageWidth', settings.maxWidth)"));
+assert.ok(popupJs.includes("saveSetting('maxImageHeight', settings.maxHeight)"));
+assert.ok(popupJs.includes('UDMediaProcessing.convertImageBlob'));
+assert.ok(popupJs.includes("video: { mode: 'passthrough' }"));
 assert.ok(popupJs.includes("chrome.runtime.getURL('manager.html')"));
 assert.ok(popupJs.includes("chrome.runtime.getContexts({ contextTypes: ['TAB'], documentUrls: [managerUrl] })"));
 assert.ok(popupJs.includes("chrome.tabs.update(existingTab.tabId, { active: true })"));
