@@ -34,11 +34,15 @@ assert.ok(managerJs.includes('escapeHtml'));
 for (const file of ['popup.html', 'sidepanel.html']) {
   const html = fs.readFileSync(path.join(root, file), 'utf8');
   assert.ok(html.includes('id="managerBtn"'), file + ' must expose the manager entry point');
+  assert.ok(html.includes('data-i18n-title="managerTooltip"'), file + ' must localize the manager tooltip');
 }
 const popupJs = fs.readFileSync(path.join(root, 'popup.js'), 'utf8');
 new vm.Script(popupJs, { filename: 'popup.js' });
 assert.ok(popupJs.includes("getElementById('managerBtn')"));
 assert.ok(popupJs.includes("chrome.runtime.getURL('manager.html')"));
+assert.ok(popupJs.includes("chrome.tabs.query({ url: managerUrl })"));
+assert.ok(popupJs.includes("chrome.tabs.update(existingTab.id, { active: true })"));
+assert.ok(popupJs.includes("managerTooltip:"));
 assert.ok(popupJs.includes("action: 'addDownloadQueueItems'"));
 assert.ok(popupJs.includes("action: 'updateDownloadQueueItem'"));
 assert.ok(popupJs.includes("status: 'completed'"));
