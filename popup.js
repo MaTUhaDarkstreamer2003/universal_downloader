@@ -2251,8 +2251,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const stem = buildFilenameStem(pin, number);
         const filename = makeUniqueFilename(folderPath, stem, ext, usedNames);
 
+        let managerTask = null;
         try {
-          const managerTask = await registerManagerTask({ url: outputMedia.url || pin.url, filename, title: outputMedia.title || pin.title || '', type: outputMedia.type || pin.type || 'other', sourceSite: outputMedia.sourceSite || pin.sourceSite || '' });
+          managerTask = await registerManagerTask({ url: outputMedia.url || pin.url, filename, title: outputMedia.title || pin.title || '', type: outputMedia.type || pin.type || 'other', sourceSite: outputMedia.sourceSite || pin.sourceSite || '' });
           await updateManagerTask(managerTask, { status: 'processing', progress: 0 });
           await markHistoryAttempt(outputMedia);
           
@@ -2299,6 +2300,9 @@ document.addEventListener('DOMContentLoaded', () => {
       return await downloadAsZipLegacy(pins, zipName, job);
     }
 
+    const zipFilename = `${zipName}.zip`;
+    const managerTask = await registerManagerTask({ filename: zipFilename, title: zipFilename, type: 'other', sourceSite: 'archive' });
+    await updateManagerTask(managerTask, { status: 'processing', progress: 0 });
     const successful = [];
     let completed = 0;
     const startingNumbers = new Map();
@@ -2318,13 +2322,14 @@ document.addEventListener('DOMContentLoaded', () => {
     let fileHandle;
     try {
       fileHandle = await window.showSaveFilePicker({
-        suggestedName: `${zipName}.zip`,
+        suggestedName: zipFilename,
         types: [{
           description: 'ZIP Archive',
           accept: { 'application/zip': ['.zip'] }
         }]
       });
     } catch (err) {
+      await updateManagerTask(managerTask, { status: err.name === 'AbortError' ? 'cancelled' : 'failed', error: String(err?.message || err) });
       if (err.name === 'AbortError') throw cancelledError();
       throw new Error('Не удалось получить доступ к файловой системе для сохранения ZIP.');
     }
@@ -2542,10 +2547,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (!successful.length) {
-      await updateManagerTask(managerTask, { status: job.cancelled ? 'cancelled' : 'failed', error: 'Не удалось загрузить ни одного медиа.' });
       throw new Error('Не удалось загрузить ни одного медиа.');
     }
 
+    await updateManagerTask(managerTask, { status: 'completed', progress: 100, error: null });
     return successful;
   }
 
