@@ -197,6 +197,73 @@ function makeQueueId() {
   return globalThis.crypto?.randomUUID?.() || `ud-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function findBrowserDownload(downloadId) {
+  return new Promise(resolve => {
+    chrome.downloads.search({ id: downloadId }, items => {
+      if (chrome.runtime.lastError) return resolve(null);
+      resolve(items?.[0] || null);
+    });
+  });
+}
+
+async function reconcileDownloadQueue() {
+  const items = await readDownloadQueue();
+  let changed = false;
+  for (const task of items) {
+    if (task.status !== 'processing' || !Number.isInteger(task.downloadId)) continue;
+    const download = await findBrowserDownload(task.downloadId);
+    if (!download) continue;
+    if (download.state === 'complete') {
+      task.status = 'completed';
+      task.progress = 100;
+      task.error = null;
+      task.updatedAt = Date.now();
+      changed = true;
+    } else if (download.state === 'interrupted') {
+      task.status = 'failed';
+      task.error = download.error || 'Browser download interrupted';
+      task.updatedAt = Date.now();
+      changed = true;
+    } else if (download.totalBytes > 0) {
+      const progress = Math.max(0, Math.min(99, Math.round(download.bytesReceived / download.totalBytes * 100)));
+      if (task.progress !== progress) {
+        task.progress = progress;
+        task.updatedAt = Date.now();
+        changed = true;
+      }
+    }
+  }
+  if (changed) await writeDownloadQueue(items);
+  return items;
+}
+
+chrome.downloads.onChanged.addListener(delta => {
+  if (!Number.isInteger(delta.id)) return;
+  (async () => {
+    const items = await readDownloadQueue();
+    const task = items.find(item => item.downloadId === delta.id && item.status === 'processing');
+    if (!task) return;
+    if (delta.state?.current === 'complete') {
+      task.status = 'completed';
+      task.progress = 100;
+      task.error = null;
+    } else if (delta.state?.current === 'interrupted') {
+      task.status = 'failed';
+      task.error = delta.error?.current || 'Browser download interrupted';
+    } else if (delta.bytesReceived || delta.totalBytes) {
+      const received = delta.bytesReceived?.current;
+      const total = delta.totalBytes?.current;
+      if (Number.isFinite(received) && Number.isFinite(total) && total > 0) {
+        task.progress = Math.max(0, Math.min(99, Math.round(received / total * 100)));
+      }
+    } else {
+      return;
+    }
+    task.updatedAt = Date.now();
+    await writeDownloadQueue(items);
+  })().catch(error => console.warn('[Universal] Could not sync browser download state:', error));
+});
+
 async function addDownloadQueueItems(items) {
   const current = await readDownloadQueue();
   const added = [];
@@ -276,7 +343,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.action === 'getDownloadQueue') {
-    readDownloadQueue().then(items => sendResponse({ success: true, items })).catch(error => sendResponse({ success: false, error: String(error), items: [] }));
+    reconcileDownloadQueue().then(items => sendResponse({ success: true, items })).catch(error => sendResponse({ success: false, error: String(error), items: [] }));
     return true;
   }
   if (message.action === 'addDownloadQueueItems') {
