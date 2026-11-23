@@ -1891,7 +1891,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (maxImageHeightInput) maxImageHeightInput.disabled = isOriginal;
   }
 
-  function getDownloadMedia(pin) {
+  function getDownloadMedia(pin, imageSettings = null) {
     if (pin?.mediaKind === 'ugoira') {
       return { ...pin, variant: 'webm' };
     }
@@ -1899,7 +1899,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return { ...pin, variant: 'mp4' };
     }
 
-    const settings = getImageProcessingSettings();
+    const settings = UDMediaProcessing.normalizeImageSettings(imageSettings || getImageProcessingSettings());
     let variant = settings.format;
     const customQuality = settings.format !== 'png' && settings.quality !== 92;
     if (settings.format !== 'original' && (customQuality || settings.maxWidth > 0 || settings.maxHeight > 0)) {
@@ -2033,10 +2033,10 @@ document.addEventListener('DOMContentLoaded', () => {
     return filename;
   }
 
-  function getExtensionForDownload(pin) {
+  function getExtensionForDownload(pin, imageSettings = null) {
     if (pin?.mediaKind === 'ugoira') return 'webm';
     if (pin.type === 'video') return 'mp4';
-    const format = getImageFormat();
+    const format = UDMediaProcessing.normalizeImageSettings(imageSettings || getImageProcessingSettings()).format;
     if (format === 'jpg' || format === 'png' || format === 'webp') return format;
     return getExtension(pin.url, pin.type);
   }
@@ -2294,8 +2294,8 @@ document.addEventListener('DOMContentLoaded', () => {
       async (pin, index) => {
         if (job.cancelled) throw cancelledError();
 
-        const outputMedia = getDownloadMedia(pin);
-        const ext = getExtensionForDownload(pin);
+        const outputMedia = getDownloadMedia(pin, job?.mediaSettings?.image);
+        const ext = getExtensionForDownload(pin, job?.mediaSettings?.image);
         const folderPath = getMediaFolderPath(folderName, pin);
         if (!startingNumbers.has(folderPath)) startingNumbers.set(folderPath, await getStartingNumber(folderPath));
         const number = startingNumbers.get(folderPath) + (pin.__downloadIndex ?? index);
@@ -2309,7 +2309,7 @@ document.addEventListener('DOMContentLoaded', () => {
           await markHistoryAttempt(outputMedia);
           
           const isPixiv = pin.url && pin.url.includes('pximg.net');
-          if (!isPixiv && (pin.type === 'video' || getImageFormat() === 'original')) {
+          if (!isPixiv && (pin.type === 'video' || (job?.mediaSettings?.image?.format || getImageFormat()) === 'original')) {
             await downloadFileWithRetry(pin.url, filename, 3, job, managerTask);
           } else {
             const blob = await prepareMediaBlob(pin, job);
@@ -2538,7 +2538,7 @@ document.addEventListener('DOMContentLoaded', () => {
         pins,
         3, // Lower concurrency to prevent memory spikes while streaming
         async (pin, index) => {
-          const outputMedia = getDownloadMedia(pin);
+          const outputMedia = getDownloadMedia(pin, job?.mediaSettings?.image);
           let blob = null;
           try {
             if (job.cancelled) throw cancelledError();
@@ -2557,7 +2557,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             const number = startingNumbers.get(folderKey) + (pin.__zipDownloadIndex ?? index);
             const stem = buildFilenameStem(pin, number);
-            const name = makeUniqueFilename(relativeFolder || '.', stem, getExtensionForDownload(pin), usedNames)
+            const name = makeUniqueFilename(relativeFolder || '.', stem, getExtensionForDownload(pin, job?.mediaSettings?.image), usedNames)
               .replace(/^\.\//, '');
 
             // Synchronize writes to the ZIP stream
@@ -2679,7 +2679,7 @@ document.addEventListener('DOMContentLoaded', () => {
         pins,
         5,
       async (pin, index) => {
-        const outputMedia = getDownloadMedia(pin);
+        const outputMedia = getDownloadMedia(pin, job?.mediaSettings?.image);
         try {
           if (job.cancelled) throw cancelledError();
           await markHistoryAttempt(outputMedia);
@@ -2692,7 +2692,7 @@ document.addEventListener('DOMContentLoaded', () => {
           }
           const number = startingNumbers.get(folderKey) + (pin.__zipDownloadIndex ?? index);
           const stem = buildFilenameStem(pin, number);
-          const name = makeUniqueFilename(relativeFolder || '.', stem, getExtensionForDownload(pin), usedNames)
+          const name = makeUniqueFilename(relativeFolder || '.', stem, getExtensionForDownload(pin, job?.mediaSettings?.image), usedNames)
             .replace(/^\.\//, '');
 
           files[index] = { name, blob, pin, outputMedia };
