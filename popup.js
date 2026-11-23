@@ -507,9 +507,10 @@ document.addEventListener('DOMContentLoaded', () => {
         successfulPins = await downloadToFolder(selectedPins, folderName, currentJob);
       }
 
-      const successfulKeys = new Set(successfulPins.map(downloadHistoryKey));
-      const failed = selectedPins.filter((pin) => !successfulKeys.has(downloadHistoryKey(pin))).length;
-      lastFailedPins = selectedPins.filter((pin) => !successfulKeys.has(downloadHistoryKey(pin)));
+      const batchImageSettings = currentJob?.mediaSettings?.image;
+      const successfulKeys = new Set(successfulPins.map(pin => downloadHistoryKey(pin, batchImageSettings)));
+      const failed = selectedPins.filter((pin) => !successfulKeys.has(downloadHistoryKey(pin, batchImageSettings))).length;
+      lastFailedPins = selectedPins.filter((pin) => !successfulKeys.has(downloadHistoryKey(pin, batchImageSettings)));
       downloadHistory = await getDownloadHistory();
 
       if (statusDiv) {
@@ -643,8 +644,9 @@ document.addEventListener('DOMContentLoaded', () => {
         ? await downloadAsZip(retryPins, lastFolderName, currentJob)
         : await downloadToFolder(retryPins, lastFolderName, currentJob);
 
-      const successfulKeys = new Set(successfulPins.map(downloadHistoryKey));
-      const failedPins = retryPins.filter((pin) => !successfulKeys.has(downloadHistoryKey(pin)));
+      const batchImageSettings = currentJob?.mediaSettings?.image;
+      const successfulKeys = new Set(successfulPins.map(pin => downloadHistoryKey(pin, batchImageSettings)));
+      const failedPins = retryPins.filter((pin) => !successfulKeys.has(downloadHistoryKey(pin, batchImageSettings)));
       lastFailedPins = failedPins;
       downloadHistory = await getDownloadHistory();
 
@@ -1908,8 +1910,8 @@ document.addEventListener('DOMContentLoaded', () => {
     return { ...pin, variant };
   }
 
-  function downloadHistoryKey(pin) {
-    return historyKey(getDownloadMedia(pin));
+  function downloadHistoryKey(pin, imageSettings = null) {
+    return historyKey(getDownloadMedia(pin, imageSettings));
   }
 
   function findSuccessfulHistoryForCurrentFormat(pin, historyMap) {
@@ -2742,7 +2744,8 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (err) {
       await updateManagerTask(managerTask, { status: job.cancelled ? 'cancelled' : 'failed', error: String(err?.message || err) });
       for (const pin of successful) {
-        const outputMedia = getDownloadMedia(pin);
+        const file = files.find((item) => item?.pin === pin);
+        const outputMedia = file?.outputMedia || getDownloadMedia(pin, job?.mediaSettings?.image);
         try { await markHistoryResult(outputMedia, false, { error: err.message || 'ZIP не был сохранён' }); } catch (hErr) {}
       }
       throw err;
