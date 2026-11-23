@@ -61,7 +61,7 @@ assert.ok(popupJs.includes('resumeDownloadRequested && resumeAction === \'downlo
 assert.ok(popupJs.includes('resumeDownloadRequested = true;'));
 assert.ok(popupJs.includes('function invalidateDownloadResume()'));
 assert.ok(popupJs.includes('if (mode !== currentSaveMode) invalidateDownloadResume();'));
-assert.ok(popupJs.includes('invalidateDownloadResume();\n    updateSelectionInfo();'));
+assert.ok(/invalidateDownloadResume\(\);\s*updateSelectionInfo\(\);/.test(popupJs), 'Gallery selection changes must invalidate the saved download batch');
 assert.ok(popupJs.includes('shouldStop: () => Boolean(job?.cancelled)'));
 assert.ok(popupJs.includes('async function runWithConcurrency(items, maxLimit, worker, job)'));
 assert.ok(popupJs.includes('if (job.cancelled) throw cancelledError();\n        const nameBytes'), 'Streaming ZIP file writes must observe cancellation');
