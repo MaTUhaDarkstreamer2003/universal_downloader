@@ -35,6 +35,7 @@
 - JPEG/WebP quality is configurable from 50% to 100% (default 92%). PNG ignores the quality control.
 - Optional maximum width and height can be set independently; 0 means unlimited. Resizing never upscales and always preserves aspect ratio. The maximum accepted dimension is 16384 pixels.
 - JPEG output uses a white background for transparent source images. PNG/WebP retain alpha where supported by the source and browser encoder.
+- GIF files bypass canvas conversion and keep their original extension so conversion does not silently discard animation.
 - Image settings are captured when a download job starts, so one batch uses a consistent processing profile.
 - Download history distinguishes non-default quality/resize profiles so an image converted with different settings is not incorrectly marked as already downloaded.
 - Video and Pixiv Ugoira remain on their existing paths. The job contract records video as pass-through only; no video transcoding controls are exposed until an encoder is implemented.
