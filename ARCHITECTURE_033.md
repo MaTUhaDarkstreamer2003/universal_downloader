@@ -28,6 +28,18 @@
 - The manager page and background registry are in place. Existing folder downloads, ZIP archive hand-off and direct browser downloads now register records and update their status when the browser download completes, fails or is cancelled.
 - The manager still does not own scheduling, per-item retry/cancel, startup reconciliation or recovery of a pre-download fetch. Those remain later 0.33 slices.
 
+## 0.33.3 implementation status — image processing
+
+- Added a shared `shared/media-processing.js` pipeline used by both popup and side panel download flows.
+- Image formats: original, JPEG, PNG and WebP. Original remains byte-preserving and bypasses canvas processing.
+- JPEG/WebP quality is configurable from 50% to 100% (default 92%). PNG ignores the quality control.
+- Optional maximum width and height can be set independently; 0 means unlimited. Resizing never upscales and always preserves aspect ratio. The maximum accepted dimension is 16384 pixels.
+- JPEG output uses a white background for transparent source images. PNG/WebP retain alpha where supported by the source and browser encoder.
+- Image settings are captured when a download job starts, so one batch uses a consistent processing profile.
+- Download history distinguishes non-default quality/resize profiles so an image converted with different settings is not incorrectly marked as already downloaded.
+- Video and Pixiv Ugoira remain on their existing paths. The job contract records video as pass-through only; no video transcoding controls are exposed until an encoder is implemented.
+- Settings are stored locally in `chrome.storage.local`; no remote processing or upload is introduced.
+
 ## Validation
 
 - Run node tests/architecture-033-smoke.js from the repository root.
