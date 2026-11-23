@@ -9,6 +9,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'u
 assert.equal(manifest.manifest_version, 3);
 assert.equal(manifest.background.service_worker, 'background.js');
 assert.ok(manifest.permissions.includes('storage'));
+assert.ok(manifest.permissions.includes('tabs'), 'Manager tab reuse requires tabs permission');
 assert.ok(!manifest.permissions.includes('alarms'), 'No unused alarms permission should be requested');
 assert.ok(fs.existsSync(path.join(root, 'manager.html')));
 assert.ok(fs.existsSync(path.join(root, 'manager.js')));
@@ -46,6 +47,9 @@ assert.ok(popupJs.includes("managerTooltip:"));
 assert.ok(popupJs.includes("action: 'addDownloadQueueItems'"));
 assert.ok(popupJs.includes("action: 'updateDownloadQueueItem'"));
 assert.ok(popupJs.includes("status: 'completed'"));
+assert.ok(popupJs.includes('async function registerManagerTask'));
+assert.ok(popupJs.includes('queueItem: managerTask'));
+assert.ok(popupJs.includes('const zipFilename = `${zipName}.zip`'));
 assert.ok(popupJs.includes("status: cancelled ? 'cancelled' : 'failed'"));
 assert.ok(popupJs.includes('queueMetadata = null'));
 
