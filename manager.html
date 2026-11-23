@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,24 +15,24 @@
     .item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;padding:15px 17px;border-bottom:1px solid #eceef1}
     .item:last-child{border-bottom:0}.filename{font-weight:650;overflow-wrap:anywhere}.meta{font-size:12px;color:#737780;margin-top:5px}
     .status{font-size:12px;font-weight:700;white-space:nowrap}.status.queued{color:#6b7280}.status.completed{color:#218447}.status.failed{color:#c23b32}.status.processing{color:#2467b2}
-    .empty{padding:55px 20px;text-align:center;color:#737780}.notice{margin:16px 0 0;padding:12px 14px;background:#fff8e6;border-radius:9px;color:#71551b;font-size:12px;line-height:1.5}
+    .empty{padding:55px 20px;text-align:center;color:#737780;line-height:1.6}.notice{margin:16px 0 0;padding:12px 14px;background:#fff8e6;border-radius:9px;color:#71551b;font-size:12px;line-height:1.5}
     @media(max-width:650px){body{padding:16px}.item{grid-template-columns:1fr}.status{justify-self:start}}
   </style>
 </head>
 <body>
 <main>
   <div class="top">
-    <div><h1>Менеджер загрузок</h1><div class="muted">Universal Downloader · очередь и история задач</div></div>
-    <div class="actions"><button class="secondary" id="refreshBtn">Обновить</button><button class="secondary" id="clearBtn">Очистить завершённые</button></div>
+    <div><h1 id="pageTitle">Download Manager</h1><div class="muted" id="subtitle">Queue and task history</div></div>
+    <div class="actions"><button class="secondary" id="refreshBtn">Refresh</button><button class="secondary" id="clearBtn">Clear finished</button></div>
   </div>
   <section class="summary">
-    <div class="stat"><strong id="totalCount">0</strong><span class="muted">Всего</span></div>
-    <div class="stat"><strong id="queuedCount">0</strong><span class="muted">В очереди</span></div>
-    <div class="stat"><strong id="doneCount">0</strong><span class="muted">Завершено</span></div>
-    <div class="stat"><strong id="failedCount">0</strong><span class="muted">Ошибки</span></div>
+    <div class="stat"><strong id="totalCount">0</strong><span class="muted" id="totalLabel">Total</span></div>
+    <div class="stat"><strong id="queuedCount">0</strong><span class="muted" id="queuedLabel">Queued</span></div>
+    <div class="stat"><strong id="doneCount">0</strong><span class="muted" id="doneLabel">Completed</span></div>
+    <div class="stat"><strong id="failedCount">0</strong><span class="muted" id="failedLabel">Errors</span></div>
   </section>
-  <section class="panel" id="queueList"><div class="empty">Загрузка очереди…</div></section>
-  <p class="notice">Менеджер уже отслеживает этап передачи файлов браузеру. До этого шага получение и обработка медиа выполняются панелью расширения; управление всей очередью и восстановление прерванных задач будут добавлены отдельно. Незавершённые сетевые запросы после перезапуска могут запускаться заново.</p>
+  <section class="panel" id="queueList"><div class="empty">Loading…</div></section>
+  <p class="notice" id="managerNotice">The manager currently monitors the browser download hand-off. Source fetching and media processing still run in the extension panel; independent queue execution and recovery are planned separately.</p>
 </main>
 <script src="manager.js"></script>
 </body>
