@@ -206,29 +206,56 @@ function findBrowserDownload(downloadId) {
   });
 }
 
+const DOWNLOAD_QUEUE_STALE_AFTER_MS = 2 * 60 * 60 * 1000;
+
 async function reconcileDownloadQueue() {
   const items = await readDownloadQueue();
   let changed = false;
+  const now = Date.now();
   for (const task of items) {
-    if (task.status !== 'processing' || !Number.isInteger(task.downloadId)) continue;
+    if (task.status !== 'processing') continue;
+
+    const lastActivityAt = Number(task.updatedAt || task.createdAt || 0);
+    const isStale = lastActivityAt > 0 && now - lastActivityAt > DOWNLOAD_QUEUE_STALE_AFTER_MS;
+
+    if (!Number.isInteger(task.downloadId)) {
+      // Fetch/conversion can run before Chrome creates a download ID. Give it
+      // a generous window, then release records abandoned by a closed panel.
+      if (isStale) {
+        task.status = 'failed';
+        task.error = 'Processing was left unfinished for over 2 hours; no browser download was registered.';
+        task.updatedAt = now;
+        changed = true;
+      }
+      continue;
+    }
+
     const download = await findBrowserDownload(task.downloadId);
-    if (!download) continue;
+    if (!download) {
+      if (isStale) {
+        task.status = 'failed';
+        task.error = 'No active browser download was found after 2 hours; this task may have been interrupted.';
+        task.updatedAt = now;
+        changed = true;
+      }
+      continue;
+    }
     if (download.state === 'complete') {
       task.status = 'completed';
       task.progress = 100;
       task.error = null;
-      task.updatedAt = Date.now();
+      task.updatedAt = now;
       changed = true;
     } else if (download.state === 'interrupted') {
       task.status = 'failed';
       task.error = download.error || 'Browser download interrupted';
-      task.updatedAt = Date.now();
+      task.updatedAt = now;
       changed = true;
     } else if (download.totalBytes > 0) {
       const progress = Math.max(0, Math.min(99, Math.round(download.bytesReceived / download.totalBytes * 100)));
       if (task.progress !== progress) {
         task.progress = progress;
-        task.updatedAt = Date.now();
+        task.updatedAt = now;
         changed = true;
       }
     }
