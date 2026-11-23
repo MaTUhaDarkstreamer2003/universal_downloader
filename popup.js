@@ -2542,15 +2542,13 @@ document.addEventListener('DOMContentLoaded', () => {
             lastFailedPins.push(pin);
             const folder = getMediaFolderPath('', pin).replace(/^\/+/, '').replace(/\/+/g, '/');
             addLog(`❌ ${folder ? folder + '/' : ''}${pin.pinId || 'media'} — ${err.message}`);
-          if (isRateLimitError(err)) throw err;
             if (isRateLimitError(err)) throw err;
           } finally {
             blob = null; // Free memory immediately
             completed++;
             updateProgress(completed, pins.length, t('downloadedZip', {completed, total: pins.length}));
           }
-        }
-      },
+        },
       job
       );
       
