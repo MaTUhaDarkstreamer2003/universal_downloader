@@ -2248,7 +2248,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const blob = await prepareMediaBlob(pin, job);
             const objectUrl = URL.createObjectURL(blob);
             try {
-              await requestBrowserDownloadAndWait(objectUrl, filename, 60000, job);
+              await requestBrowserDownloadAndWait(objectUrl, filename, 60000, job, outputMedia);
             } finally {
               URL.revokeObjectURL(objectUrl);
             }
@@ -2619,7 +2619,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const zipFilename = `${zipName}.zip`;
       const zipObjectUrl = URL.createObjectURL(zipBlob);
       try {
-        await requestBrowserDownloadAndWait(zipObjectUrl, zipFilename, 120000, job);
+        await requestBrowserDownloadAndWait(zipObjectUrl, zipFilename, 120000, job, { filename: zipFilename, title: zipFilename, type: 'other', sourceSite: 'archive' });
       } finally {
         URL.revokeObjectURL(zipObjectUrl);
       }
@@ -2698,7 +2698,7 @@ document.addEventListener('DOMContentLoaded', () => {
     for (let attempt = 1; attempt <= attempts; attempt++) {
       try {
         if (job && job.cancelled) throw cancelledError();
-        const result = await requestBrowserDownloadAndWait(url, filename, 60000, job);
+        const result = await requestBrowserDownloadAndWait(url, filename, 60000, job, { url, filename, type: 'other' });
         return result;
       } catch (err) {
         lastError = err;
@@ -2842,32 +2842,70 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  async function requestBrowserDownloadAndWait(url, filename, timeoutMs, job) {
-    const response = await requestBrowserDownload(url, filename);
-    const downloadId = response.downloadId;
-    if (job) job.downloadIds.add(downloadId);
-    if (!Number.isInteger(downloadId)) throw new Error(t('noDownloadsError'));
-
-    const startedAt = Date.now();
-    while (Date.now() - startedAt < timeoutMs) {
-      if (job && job.cancelled) {
-        try { await chrome.downloads.cancel(downloadId); } catch {}
-        throw cancelledError();
+  async function requestBrowserDownloadAndWait(url, filename, timeoutMs, job, queueMetadata = null) {
+    let queueItem = null;
+    if (queueMetadata && (queueMetadata.url || queueMetadata.filename)) {
+      try {
+        const queued = await chrome.runtime.sendMessage({
+          action: 'addDownloadQueueItems',
+          items: [{
+            url: queueMetadata.url || null,
+            filename: filename || queueMetadata.filename,
+            title: queueMetadata.title || queueMetadata.titleText || '',
+            type: queueMetadata.type || 'other',
+            sourceSite: queueMetadata.sourceSite || ''
+          }]
+        });
+        queueItem = queued?.items?.[0] || null;
+      } catch (error) {
+        console.warn('[Universal] Could not register download in manager:', error);
       }
-      const item = await getDownloadItem(downloadId);
-      if (!item) throw new Error(t('lostDownload'));
-      if (item.state === 'complete') {
-        if (job) job.downloadIds.delete(downloadId);
-        return item;
-      }
-      if (item.state === 'interrupted') {
-        if (job) job.downloadIds.delete(downloadId);
-        throw new Error(`${t('downloadInterrupted')}${item.error ? `: ${item.error}` : ''}`);
-      }
-      await sleep(350);
     }
-    try { await chrome.downloads.cancel(downloadId); } catch {}
-    throw new Error(t('downloadTimeout', {time: Math.round(timeoutMs / 1000)}));
+
+    const updateQueue = async patch => {
+      if (!queueItem?.id) return;
+      try {
+        await chrome.runtime.sendMessage({ action: 'updateDownloadQueueItem', id: queueItem.id, patch });
+      } catch (error) {
+        console.warn('[Universal] Could not update manager task:', error);
+      }
+    };
+
+    let downloadId = null;
+    try {
+      const response = await requestBrowserDownload(url, filename);
+      downloadId = response.downloadId;
+      if (job) job.downloadIds.add(downloadId);
+      if (!Number.isInteger(downloadId)) throw new Error(t('noDownloadsError'));
+      await updateQueue({ status: 'processing', downloadId, attempts: 1, progress: 0 });
+
+      const startedAt = Date.now();
+      while (Date.now() - startedAt < timeoutMs) {
+        if (job && job.cancelled) {
+          try { await chrome.downloads.cancel(downloadId); } catch {}
+          throw cancelledError();
+        }
+        const item = await getDownloadItem(downloadId);
+        if (!item) throw new Error(t('lostDownload'));
+        if (item.state === 'complete') {
+          if (job) job.downloadIds.delete(downloadId);
+          await updateQueue({ status: 'completed', progress: 100, error: null });
+          return item;
+        }
+        if (item.state === 'interrupted') {
+          if (job) job.downloadIds.delete(downloadId);
+          throw new Error(`${t('downloadInterrupted')}${item.error ? `: ${item.error}` : ''}`);
+        }
+        await sleep(350);
+      }
+      try { await chrome.downloads.cancel(downloadId); } catch {}
+      throw new Error(t('downloadTimeout', {time: Math.round(timeoutMs / 1000)}));
+    } catch (error) {
+      const cancelled = error?.name === 'PBD_CANCELLED' || error?.code === 'CANCELLED';
+      await updateQueue({ status: cancelled ? 'cancelled' : 'failed', error: String(error?.message || error) });
+      if (Number.isInteger(downloadId) && job) job.downloadIds.delete(downloadId);
+      throw error;
+    }
   }
 
   function getDownloadItem(downloadId) {
