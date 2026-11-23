@@ -2252,16 +2252,18 @@ document.addEventListener('DOMContentLoaded', () => {
         const filename = makeUniqueFilename(folderPath, stem, ext, usedNames);
 
         try {
+          const managerTask = await registerManagerTask({ url: outputMedia.url || pin.url, filename, title: outputMedia.title || pin.title || '', type: outputMedia.type || pin.type || 'other', sourceSite: outputMedia.sourceSite || pin.sourceSite || '' });
+          await updateManagerTask(managerTask, { status: 'processing', progress: 0 });
           await markHistoryAttempt(outputMedia);
           
           const isPixiv = pin.url && pin.url.includes('pximg.net');
           if (!isPixiv && (pin.type === 'video' || getImageFormat() === 'original')) {
-            await downloadFileWithRetry(pin.url, filename, 3, job);
+            await downloadFileWithRetry(pin.url, filename, 3, job, managerTask);
           } else {
             const blob = await prepareMediaBlob(pin, job);
             const objectUrl = URL.createObjectURL(blob);
             try {
-              await requestBrowserDownloadAndWait(objectUrl, filename, 60000, job, outputMedia);
+              await requestBrowserDownloadAndWait(objectUrl, filename, 60000, job, { ...outputMedia, queueItem: managerTask });
             } finally {
               URL.revokeObjectURL(objectUrl);
             }
@@ -2271,6 +2273,7 @@ document.addEventListener('DOMContentLoaded', () => {
           successful.push(pin);
           addLog(`✅ ${filename}`);
         } catch (err) {
+          await updateManagerTask(managerTask, { status: err?.name === 'PBD_CANCELLED' ? 'cancelled' : 'failed', error: String(err?.message || err) });
           if (err && err.name === 'PBD_CANCELLED') {
             try { await markHistoryCancelled(outputMedia); } catch (historyErr) { console.warn(historyErr); }
             throw err;
@@ -2730,12 +2733,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  async function downloadFileWithRetry(url, filename, attempts, job) {
+  async function downloadFileWithRetry(url, filename, attempts, job, queueItem = null) {
     let lastError = null;
     for (let attempt = 1; attempt <= attempts; attempt++) {
       try {
         if (job && job.cancelled) throw cancelledError();
-        const result = await requestBrowserDownloadAndWait(url, filename, 60000, job, { url, filename, type: 'other' });
+        const result = await requestBrowserDownloadAndWait(url, filename, 60000, job, { url, filename, type: 'other', queueItem });
         return result;
       } catch (err) {
         lastError = err;
