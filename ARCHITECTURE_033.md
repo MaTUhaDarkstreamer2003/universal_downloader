@@ -32,3 +32,11 @@
 
 - Run node tests/architecture-033-smoke.js from the repository root.
 - A browser reload is still required to validate the standalone page and extension messaging in Edge.
+
+
+## Regression fixes — cancellation and resume
+
+- A cancelled ZIP batch remains available only through the explicit **Continue** action. A normal **Download** action always uses the current selection, current save mode and current folder name.
+- Changing the selected media, save mode or starting a fresh analysis invalidates the old resumable batch.
+- The shared worker queue receives the exact batch job token. It no longer consults a mutable page-global `currentJob` value, which could make cancellation decisions against the wrong operation.
+- Streaming and fallback ZIP creation check the same cancellation token during media preparation and archive assembly; the manager record is marked cancelled when archive preparation is stopped.
