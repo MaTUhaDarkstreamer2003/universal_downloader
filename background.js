@@ -187,8 +187,10 @@ async function readDownloadQueue() {
 }
 
 function writeDownloadQueue(items) {
-  downloadQueueWrite = downloadQueueWrite.then(() => chrome.storage.local.set({ [DOWNLOAD_QUEUE_KEY]: items }));
-  return downloadQueueWrite;
+  downloadQueueWrite = downloadQueueWrite.catch(() => {}).then(() => chrome.storage.local.set({ [DOWNLOAD_QUEUE_KEY]: items }));
+  return downloadQueueWrite.then(() => {
+    chrome.runtime.sendMessage({ action: 'downloadQueueChanged' }, () => void chrome.runtime.lastError);
+  });
 }
 
 function makeQueueId() {
@@ -199,7 +201,7 @@ async function addDownloadQueueItems(items) {
   const current = await readDownloadQueue();
   const added = [];
   for (const input of (Array.isArray(items) ? items : []).slice(0, 5000)) {
-    if (!input || typeof input.url !== 'string' || !/^https?:\\/\\//i.test(input.url)) continue;
+    if (!input || typeof input.url !== 'string' || !/^https?:\/\//i.test(input.url)) continue;
     const now = Date.now();
     const item = {
       id: makeQueueId(),
