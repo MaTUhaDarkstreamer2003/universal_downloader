@@ -330,8 +330,20 @@ document.addEventListener('DOMContentLoaded', () => {
     applyPreviewColumns();
   });
 
-  managerBtn?.addEventListener('click', () => {
-    chrome.tabs.create({ url: chrome.runtime.getURL('manager.html') });
+  managerBtn?.addEventListener('click', async () => {
+    const managerUrl = chrome.runtime.getURL('manager.html');
+    try {
+      const existingTabs = await chrome.tabs.query({ url: managerUrl });
+      const existingTab = existingTabs.find(tab => Number.isInteger(tab.id));
+      if (existingTab) {
+        await chrome.tabs.update(existingTab.id, { active: true });
+      } else {
+        await chrome.tabs.create({ url: managerUrl });
+      }
+    } catch (error) {
+      console.error('[Universal] Could not open Download Manager:', error);
+      chrome.tabs.create({ url: managerUrl });
+    }
   });
 
   settingsBtn?.addEventListener('click', () => {
