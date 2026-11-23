@@ -39,5 +39,10 @@ const popupJs = fs.readFileSync(path.join(root, 'popup.js'), 'utf8');
 new vm.Script(popupJs, { filename: 'popup.js' });
 assert.ok(popupJs.includes("getElementById('managerBtn')"));
 assert.ok(popupJs.includes("chrome.runtime.getURL('manager.html')"));
+assert.ok(popupJs.includes("action: 'addDownloadQueueItems'"));
+assert.ok(popupJs.includes("action: 'updateDownloadQueueItem'"));
+assert.ok(popupJs.includes("status: 'completed'"));
+assert.ok(popupJs.includes("status: cancelled ? 'cancelled' : 'failed'"));
+assert.ok(popupJs.includes('queueMetadata = null'));
 
 console.log('0.33 smoke tests: PASS');
