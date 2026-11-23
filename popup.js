@@ -408,6 +408,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   gallery?.addEventListener('change', (event) => {
     if (!event.target.matches('input[data-pin-index]')) return;
+    invalidateDownloadResume();
     updateSelectionInfo();
     saveCurrentPageState();
   });
@@ -415,7 +416,10 @@ document.addEventListener('DOMContentLoaded', () => {
   downloadBtn?.addEventListener('click', async () => {
     if (currentJob || analysisInProgress) return;
 
-    const isResume = resumeDownloadPins.length > 0;
+    // A normal Download click always uses the current selection and settings.
+    // Only the explicit Continue button is allowed to consume a saved batch.
+    const isResume = resumeDownloadRequested && resumeAction === 'download' && resumeDownloadPins.length > 0;
+    resumeDownloadRequested = false;
     const selectedPins = isResume ? [...resumeDownloadPins] : getSelectedPins();
     const saveModeForBatch = isResume ? lastSaveMode : currentSaveMode;
     const folderNameForBatch = isResume ? lastFolderName : getSafeFolderName();
@@ -540,6 +544,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (resumeAction === 'download' && resumeDownloadPins.length && !analysisInProgress) {
       stopBtn.disabled = true;
       stopBtn.textContent = t('starting') || '⏳ Запуск...';
+      resumeDownloadRequested = true;
       downloadBtn.click();
       return;
     }
@@ -653,6 +658,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function analyzeCurrentBoard(manual = false) {
     if (analysisInProgress || currentJob) return;
+    invalidateDownloadResume();
 
     analysisInProgress = true;
     analysisCancelRequested = false;
@@ -1719,6 +1725,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function setSaveMode(mode) {
     if (!['folder', 'zip'].includes(mode)) return;
+    if (mode !== currentSaveMode) invalidateDownloadResume();
     currentSaveMode = mode;
     await saveSetting('saveMode', mode);
     updateSaveModeButtons();
@@ -2972,6 +2979,17 @@ document.addEventListener('DOMContentLoaded', () => {
       throw cancelledError();
     }
     return summary;
+  }
+
+  function invalidateDownloadResume() {
+    if (resumeAction !== 'download') return;
+    resumeDownloadPins = [];
+    resumeAction = null;
+    resumeDownloadRequested = false;
+    if (stopBtn) {
+      stopBtn.disabled = true;
+      stopBtn.textContent = t('stopButton') || '⏹ Стоп';
+    }
   }
 
   function createJob() { return { cancelled: false, downloadIds: new Set(), controllers: new Set() }; }
