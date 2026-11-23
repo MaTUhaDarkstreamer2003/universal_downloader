@@ -40,3 +40,11 @@
 - Changing the selected media, save mode or starting a fresh analysis invalidates the old resumable batch.
 - The shared worker queue receives the exact batch job token. It no longer consults a mutable page-global `currentJob` value, which could make cancellation decisions against the wrong operation.
 - Streaming and fallback ZIP creation check the same cancellation token during media preparation and archive assembly; the manager record is marked cancelled when archive preparation is stopped.
+
+
+## Queue stale-task cleanup
+
+- Queue reconciliation now checks old records still marked `processing`.
+- A task is only considered stale after two hours without an update. This deliberately generous timeout avoids prematurely failing long-running downloads or media processing.
+- If no browser download ID was ever registered, or the recorded browser download can no longer be found, the task is marked failed with an explanatory message instead of remaining in the active queue forever.
+- A browser download that still exists and is active is not failed solely because it is old.
