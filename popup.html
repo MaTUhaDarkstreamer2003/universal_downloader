@@ -28,6 +28,8 @@
     .range-wrap { padding: 4px 2px 0; }
     .preview-range { width:100%; margin: 4px 0 0; accent-color:#e60023; cursor:pointer; }
     .range-labels { display:flex; justify-content:space-between; margin-top:1px; padding:0 2px; font-size:10px; color:#888; }
+    .image-size-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .image-size-grid input { width:100%; min-width:0; }
     .welcome-view { text-align:center; padding:42px 16px 36px; }
     .welcome-icon { font-size:42px; margin-bottom:8px; }
     .welcome-title { font-size:16px; font-weight:700; margin-bottom:6px; }
@@ -241,6 +243,22 @@
         <option value="png" data-i18n="png">PNG</option>
         <option value="webp" data-i18n="webp">WebP</option>
       </select>
+      <label for="imageQuality" id="imageQualityLabel">Качество JPEG/WebP: 92%</label>
+      <div class="range-wrap">
+        <input id="imageQuality" class="preview-range" type="range" min="50" max="100" step="1" value="92">
+        <div class="range-labels"><span>50%</span><span>100%</span></div>
+      </div>
+      <div class="image-size-grid">
+        <div>
+          <label for="maxImageWidth" data-i18n="imageMaxWidth">Макс. ширина (0 — без лимита)</label>
+          <input id="maxImageWidth" class="settings-input" type="number" min="0" max="16384" step="1" value="0">
+        </div>
+        <div>
+          <label for="maxImageHeight" data-i18n="imageMaxHeight">Макс. высота (0 — без лимита)</label>
+          <input id="maxImageHeight" class="settings-input" type="number" min="0" max="16384" step="1" value="0">
+        </div>
+      </div>
+      <div class="settings-help" data-i18n="imageProcessingHelp">Ограничения применяются только при конвертации. Пропорции сохраняются; оригинал не изменяется.</div>
     </div>
 
     <div class="settings-section">
