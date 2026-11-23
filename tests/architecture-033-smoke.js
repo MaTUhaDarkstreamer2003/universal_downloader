@@ -64,8 +64,8 @@ assert.ok(popupJs.includes('if (mode !== currentSaveMode) invalidateDownloadResu
 assert.ok(/invalidateDownloadResume\(\);\s*updateSelectionInfo\(\);/.test(popupJs), 'Gallery selection changes must invalidate the saved download batch');
 assert.ok(popupJs.includes('shouldStop: () => Boolean(job?.cancelled)'));
 assert.ok(popupJs.includes('async function runWithConcurrency(items, maxLimit, worker, job)'));
-assert.ok(popupJs.includes('if (job.cancelled) throw cancelledError();\n        const nameBytes'), 'Streaming ZIP file writes must observe cancellation');
-assert.ok(popupJs.includes('async finalize() {\n        if (job.cancelled) throw cancelledError();'));
+assert.ok(/async addFile\(name, blob\)\s*\{\s*if \(job\.cancelled\) throw cancelledError\(\);\s*const nameBytes/.test(popupJs), 'Streaming ZIP file writes must observe cancellation');
+assert.ok(/async finalize\(\)\s*\{\s*if \(job\.cancelled\) throw cancelledError\(\);/.test(popupJs));
 assert.ok(popupJs.includes('async function buildStoreZip(files, job = null)'));
 assert.ok(popupJs.includes('if (job?.cancelled) throw cancelledError();\n      const crc'));
 assert.ok(popupJs.includes('await updateManagerTask(managerTask, { status: job.cancelled ? \'cancelled\' : \'failed\''));
