@@ -1,0 +1,39 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+
+const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
+assert.equal(manifest.manifest_version, 3);
+assert.equal(manifest.background.service_worker, 'background.js');
+assert.ok(manifest.permissions.includes('storage'));
+assert.ok(!manifest.permissions.includes('alarms'), 'No unused alarms permission should be requested');
+assert.ok(fs.existsSync(path.join(root, 'manager.html')));
+assert.ok(fs.existsSync(path.join(root, 'manager.js')));
+
+const background = fs.readFileSync(path.join(root, 'background.js'), 'utf8');
+for (const action of ['getDownloadQueue', 'addDownloadQueueItems', 'updateDownloadQueueItem', 'removeDownloadQueueItem', 'clearFinishedDownloadQueue']) {
+  assert.ok(background.includes("'" + action + "'"), 'Missing background queue action: ' + action);
+}
+assert.ok(background.includes("const DOWNLOAD_QUEUE_KEY = 'udDownloadQueueV1'"));
+assert.ok(background.includes('chrome.storage.local.get'));
+assert.ok(background.includes('chrome.storage.local.set'));
+assert.ok(background.includes('downloadQueueChanged'));
+
+const managerHtml = fs.readFileSync(path.join(root, 'manager.html'), 'utf8');
+const managerJs = fs.readFileSync(path.join(root, 'manager.js'), 'utf8');
+assert.ok(managerHtml.includes('<script src="manager.js"></script>'));
+assert.ok(managerJs.includes("action:'getDownloadQueue'"));
+assert.ok(managerJs.includes("action:'clearFinishedDownloadQueue'"));
+assert.ok(managerJs.includes('escapeHtml'));
+
+for (const file of ['popup.html', 'sidepanel.html']) {
+  const html = fs.readFileSync(path.join(root, file), 'utf8');
+  assert.ok(html.includes('id="managerBtn"'), file + ' must expose the manager entry point');
+}
+const popupJs = fs.readFileSync(path.join(root, 'popup.js'), 'utf8');
+assert.ok(popupJs.includes("getElementById('managerBtn')"));
+assert.ok(popupJs.includes("chrome.runtime.getURL('manager.html')"));
+
+console.log('0.33 smoke tests: PASS');
