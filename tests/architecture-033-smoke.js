@@ -1,0 +1,81 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const root = path.resolve(__dirname, '..');
+
+const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
+assert.equal(manifest.manifest_version, 3);
+assert.equal(manifest.background.service_worker, 'background.js');
+assert.ok(manifest.permissions.includes('storage'));
+assert.ok(!manifest.permissions.includes('tabs'), 'Manager tab reuse should not request broad tabs permission');
+assert.ok(!manifest.permissions.includes('alarms'), 'No unused alarms permission should be requested');
+assert.ok(fs.existsSync(path.join(root, 'manager.html')));
+assert.ok(fs.existsSync(path.join(root, 'manager.js')));
+
+const background = fs.readFileSync(path.join(root, 'background.js'), 'utf8');
+new vm.Script(background, { filename: 'background.js' });
+for (const action of ['getDownloadQueue', 'addDownloadQueueItems', 'updateDownloadQueueItem', 'removeDownloadQueueItem', 'clearFinishedDownloadQueue']) {
+  assert.ok(background.includes("'" + action + "'"), 'Missing background queue action: ' + action);
+}
+assert.ok(background.includes("const DOWNLOAD_QUEUE_KEY = 'udDownloadQueueV1'"));
+assert.ok(background.includes('chrome.storage.local.get'));
+assert.ok(background.includes('chrome.storage.local.set'));
+assert.ok(background.includes('downloadQueueChanged'));
+assert.ok(background.includes('chrome.downloads.onChanged.addListener'), 'Manager queue must track browser download completion events');
+assert.ok(background.includes('async function reconcileDownloadQueue()'), 'Manager queue must reconcile persisted tasks against browser download state');
+assert.ok(background.includes("download.state === 'complete'"));
+assert.ok(background.includes("download.state === 'interrupted'"));
+assert.ok(background.includes('const DOWNLOAD_QUEUE_STALE_AFTER_MS = 2 * 60 * 60 * 1000'), 'Stale processing tasks must use a conservative two-hour timeout');
+assert.ok(background.includes('if (task.status !== \'processing\') continue;'));
+assert.ok(background.includes('Processing was left unfinished for over 2 hours'), 'Tasks abandoned before browser hand-off must not remain processing forever');
+assert.ok(background.includes('No active browser download was found after 2 hours'), 'Missing browser downloads must eventually be marked failed');
+
+const managerHtml = fs.readFileSync(path.join(root, 'manager.html'), 'utf8');
+const managerJs = fs.readFileSync(path.join(root, 'manager.js'), 'utf8');
+new vm.Script(managerJs, { filename: 'manager.js' });
+assert.ok(managerHtml.includes('<script src="manager.js"></script>'));
+assert.ok(managerJs.includes("action:'getDownloadQueue'"));
+assert.ok(managerJs.includes("action:'clearFinishedDownloadQueue'"));
+assert.ok(managerJs.includes('escapeHtml'));
+
+for (const file of ['popup.html', 'sidepanel.html']) {
+  const html = fs.readFileSync(path.join(root, file), 'utf8');
+  assert.ok(html.includes('id="managerBtn"'), file + ' must expose the manager entry point');
+  assert.ok(html.includes('data-i18n-title="managerTooltip"'), file + ' must localize the manager tooltip');
+}
+const popupJs = fs.readFileSync(path.join(root, 'popup.js'), 'utf8');
+new vm.Script(popupJs, { filename: 'popup.js' });
+assert.ok(popupJs.includes("getElementById('managerBtn')"));
+assert.ok(popupJs.includes("chrome.runtime.getURL('manager.html')"));
+assert.ok(popupJs.includes("chrome.runtime.getContexts({ contextTypes: ['TAB'], documentUrls: [managerUrl] })"));
+assert.ok(popupJs.includes("chrome.tabs.update(existingTab.tabId, { active: true })"));
+assert.ok(popupJs.includes("chrome.windows.update(existingTab.windowId, { focused: true })"));
+assert.ok(popupJs.includes("managerTooltip:"));
+assert.ok(popupJs.includes("action: 'addDownloadQueueItems'"));
+assert.ok(popupJs.includes("action: 'updateDownloadQueueItem'"));
+assert.ok(popupJs.includes("status: 'completed'"));
+assert.ok(popupJs.includes('async function registerManagerTask'));
+assert.ok(popupJs.includes('queueItem: managerTask'));
+assert.ok(popupJs.includes('const zipFilename = `${zipName}.zip`'));
+assert.ok(popupJs.includes('let managerTask = null;'), 'Folder queue item must be visible to the failure handler');
+assert.ok(popupJs.includes("sourceSite: 'archive'"));
+assert.ok(popupJs.includes("await updateManagerTask(managerTask, { status: 'completed', progress: 100, error: null })"));
+assert.ok(popupJs.includes("status: cancelled ? 'cancelled' : 'failed'"));
+assert.ok(popupJs.includes('queueMetadata = null'));
+assert.ok(popupJs.includes('let resumeDownloadRequested = false;'));
+assert.ok(popupJs.includes('resumeDownloadRequested && resumeAction === \'download\' && resumeDownloadPins.length > 0'));
+assert.ok(popupJs.includes('resumeDownloadRequested = true;'));
+assert.ok(popupJs.includes('function invalidateDownloadResume()'));
+assert.ok(popupJs.includes('if (mode !== currentSaveMode) invalidateDownloadResume();'));
+assert.ok(/invalidateDownloadResume\(\);\s*updateSelectionInfo\(\);/.test(popupJs), 'Gallery selection changes must invalidate the saved download batch');
+assert.ok(popupJs.includes('shouldStop: () => Boolean(job?.cancelled)'));
+assert.ok(popupJs.includes('async function runWithConcurrency(items, maxLimit, worker, job)'));
+assert.ok(/async addFile\(name, blob\)\s*\{\s*if \(job\.cancelled\) throw cancelledError\(\);\s*const nameBytes/.test(popupJs), 'Streaming ZIP file writes must observe cancellation');
+assert.ok(/async finalize\(\)\s*\{\s*if \(job\.cancelled\) throw cancelledError\(\);/.test(popupJs));
+assert.ok(popupJs.includes('async function buildStoreZip(files, job = null)'));
+assert.ok(/if \(job\?\.cancelled\) throw cancelledError\(\);\s*const crc/.test(popupJs));
+assert.ok(popupJs.includes('await updateManagerTask(managerTask, { status: job.cancelled ? \'cancelled\' : \'failed\''));
+
+console.log('0.33 smoke tests: PASS');

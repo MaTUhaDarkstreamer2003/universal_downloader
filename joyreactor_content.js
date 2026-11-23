@@ -2,20 +2,14 @@ console.log('[Universal] JoyReactor adapter loaded v0.6.0 (GraphQL API)');
 
 let scanCancelled = false;
 
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.action === 'cancelScan') {
+globalThis.UDAdapter.register({
+  id: 'joyreactor',
+  actions: {
+    fetchBoardPins: () => { scanCancelled = false; return scanJoyReactorApi(); }
+  },
+  cancel: () => {
     scanCancelled = true;
-    sendResponse({ success: true });
-    return;
   }
-  if (message.action !== 'fetchBoardPins') return;
-
-  scanCancelled = false;
-  scanJoyReactorApi()
-    .then(result => sendResponse({ success: true, data: result.media, stats: result.stats }))
-    .catch(err => sendResponse({ success: false, error: err?.message || String(err) }));
-
-  return true;
 });
 
 async function scanJoyReactorApi() {

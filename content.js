@@ -3,51 +3,58 @@ console.log('[PBD] Content script loaded v0.22.2');
 let scanCancelled = false;
 let activeRequestController = null;
 
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.action === 'cancelScan') {
+globalThis.UDAdapter.register({
+  id: 'pinterest',
+  actions: {
+    fetchBoardPins: () => { scanCancelled = false; return getBoardPins(); },
+    fetchProfileBoards: () => { scanCancelled = false; return getProfileBoards(); },
+    fetchSelectedBoards: message => { scanCancelled = false; return getSelectedBoardsMedia(
+      Array.isArray(message.boards) ? message.boards : []
+    ); }
+  },
+  cancel: () => {
     scanCancelled = true;
-    if (activeRequestController) {
-      try { activeRequestController.abort(); } catch {}
-    }
-    sendResponse({ success: true });
-    return;
+    try { activeRequestController?.abort(); } catch {}
   }
-
-  if (!['fetchBoardPins', 'fetchProfileBoards', 'fetchSelectedBoards'].includes(message.action)) {
-    return;
-  }
-
-  scanCancelled = false;
-  const task = message.action === 'fetchBoardPins'
-    ? getBoardPins()
-    : message.action === 'fetchProfileBoards'
-      ? getProfileBoards()
-      : getSelectedBoardsMedia(Array.isArray(message.boards) ? message.boards : []);
-
-  task
-    .then((result) => {
-      if (message.action === 'fetchBoardPins') {
-        console.log(`[PBD] Collected ${result.length} board pins`);
-        sendResponse({ success: true, data: result, stats: result.stats || null });
-      } else {
-        sendResponse({ success: true, ...result });
-      }
-    })
-    .catch((err) => {
-      console.error('[PBD] Board API error:', err);
-      sendResponse({
-        success: false,
-        error: err && err.message ? err.message : String(err)
-      });
-    });
-
-  return true;
 });
 
 async function getProfileBoards() {
   const profile = parseProfileUrl();
   if (!profile) {
     throw new Error('Откройте страницу профиля Pinterest вида /username/.');
+  }
+
+  // The Created tab is a pin feed, not a collection of boards.
+  if (profile.mode === 'created') {
+    const userResponse = await requestPinterestResource(
+      'UserResource',
+      `/${profile.username}/_created`,
+      { username: profile.username, field_set_key: 'unauth_profile' }
+    );
+    const user = userResponse?.resource_response?.data || {};
+    const userId = firstString(user.id, user.user_id);
+    if (!userId) {
+      throw new Error('Pinterest не вернул ID пользователя для вкладки созданных пинов.');
+    }
+
+    const createdCount = Number.isFinite(Number(user.pin_count))
+      ? Number(user.pin_count)
+      : null;
+    const createdName = 'Созданные пины';
+    return {
+      profile: { ...profile, userId, mode: 'created' },
+      boards: [{
+        id: `created:${profile.username}`,
+        type: 'created',
+        userId,
+        name: createdName,
+        slug: '_created',
+        username: profile.username,
+        url: `/${encodeURIComponent(profile.username)}/_created/`,
+        pinCount: createdCount,
+        cover: firstString(user.image_xlarge_url, user.image_medium_url, user.image_small_url)
+      }]
+    };
   }
 
   const response = await requestPinterestResource(
@@ -193,13 +200,125 @@ function slugifyBoardName(name) {
     .replace(/^-+|-+$/g, '') || 'board';
 }
 
+async function getCreatedProfileMedia(profileBoard) {
+  const username = String(profileBoard.username || '').trim();
+  const userId = firstString(profileBoard.userId);
+  if (!username || !userId) {
+    throw new Error('Не удалось определить пользователя для загрузки созданных пинов.');
+  }
+
+  const sourceUrl = `/${encodeURIComponent(username)}/_created`;
+  const allMedia = [];
+  const seenPinIds = new Set();
+  const seenBookmarks = new Set();
+  let bookmark = null;
+  let rawPinCount = 0;
+
+  // Pinterest exposes Created pins through UserActivityPinsResource.
+  // Follow its cursor instead of relying on the number shown on the profile.
+  for (let page = 0; page < 100; page++) {
+    const options = {
+      exclude_add_pin_rep: true,
+      field_set_key: 'grid_item',
+      is_own_profile_pins: false,
+      user_id: userId,
+      username,
+      page_size: 25
+    };
+    if (bookmark) options.bookmarks = [bookmark];
+
+    const response = await requestPinterestResource(
+      'UserActivityPinsResource',
+      sourceUrl,
+      options
+    );
+    const resource = response?.resource_response || {};
+    const items = Array.isArray(resource.data) ? resource.data : [];
+    rawPinCount += items.length;
+
+    for (const pin of items) {
+      const pinId = firstString(pin?.id, pin?.pin_id, pin?.node_id);
+      if (pinId && seenPinIds.has(pinId)) continue;
+      if (pinId) seenPinIds.add(pinId);
+      allMedia.push(...extractMedia(pin).map(item => ({
+        ...item,
+        boardId: String(profileBoard.id || ''),
+        boardName: profileBoard.name || 'Created pins',
+        boardUrl: sourceUrl,
+        sourceType: 'created'
+      })));
+    }
+
+    const next = extractNextBookmark(response, resource);
+    if (!items.length || !next || next === '-end-' || next === bookmark || seenBookmarks.has(next)) {
+      break;
+    }
+    seenBookmarks.add(next);
+    bookmark = next;
+    await sleep(200);
+  }
+
+  const unique = [];
+  const seenUrls = new Set();
+  for (const media of allMedia) {
+    if (!media?.url) continue;
+    const key = `${media.type || 'image'}|${media.url}`;
+    if (seenUrls.has(key)) continue;
+    seenUrls.add(key);
+    unique.push(media);
+  }
+
+  if (!unique.length) {
+    throw new Error('В созданных публикациях этого профиля не найдено доступного медиа.');
+  }
+
+  Object.defineProperty(unique, 'stats', {
+    value: {
+      uniqueMedia: unique.length,
+      uniqueImages: unique.filter(item => item.type === 'image').length,
+      uniqueVideos: unique.filter(item => item.type === 'video').length,
+      profileBoards: 1,
+      boardStats: [{
+        id: String(profileBoard.id || ''),
+        name: profileBoard.name || 'Created pins',
+        pinCount: profileBoard.pinCount ?? rawPinCount,
+        mediaCount: unique.length
+      }],
+      rawFeedPinCount: rawPinCount,
+      duplicateImages: Math.max(0, allMedia.length - unique.length)
+    },
+    enumerable: false
+  });
+
+  return { media: unique, stats: unique.stats };
+}
+
+async function getPinterestMediaLimit() {
+  try {
+    const settings = await chrome.storage.local.get({ booruLimit: '500' });
+    if (String(settings.booruLimit) === 'unlimited') return Infinity;
+    const value = Number(settings.booruLimit);
+    return Number.isFinite(value) && value > 0 ? Math.floor(value) : 500;
+  } catch {
+    return 500;
+  }
+}
+
 async function getSelectedBoardsMedia(boards) {
   if (!boards.length) throw new Error('Не выбрано ни одной доски.');
 
+  if (boards.some(board => board?.type === 'created')) {
+    if (boards.length !== 1 || boards[0]?.type !== 'created') {
+      throw new Error('Созданные пины обрабатываются отдельно от сохранённых досок.');
+    }
+    return getCreatedProfileMedia(boards[0]);
+  }
+
   const allMedia = [];
   const boardStats = [];
+  const mediaLimit = await getPinterestMediaLimit();
 
-  for (let i = 0; i < boards.length; i++) {
+  for (let i = 0; i < boards.length && allMedia.length < mediaLimit; i++) {
     const board = boards[i];
     const boardInfo = {
       username: String(board.username || '').trim(),
@@ -212,7 +331,7 @@ async function getSelectedBoardsMedia(boards) {
       throw new Error(`Некорректные данные доски №${i + 1}.`);
     }
 
-    const media = await getBoardPins(boardInfo);
+    const media = await getBoardPins(boardInfo, { maxMedia: mediaLimit - allMedia.length });
     const tagged = media.map((item) => ({
       ...item,
       boardId: String(board.id || item.boardId || ''),
@@ -261,13 +380,17 @@ function parseProfileUrl(urlString = location.href) {
     if (!(parts.length === 1 || (parts.length >= 2 && ['_saved', '_created'].includes(parts[1].toLowerCase())))) return null;
     const username = decodeURIComponent(parts[0]);
     if (!username || ['pin', 'settings', 'search', 'ideas', 'categories'].includes(username.toLowerCase())) return null;
-    return { username };
+    const section = (parts[1] || '').toLowerCase();
+    return {
+      username,
+      mode: section === '_created' ? 'created' : 'saved'
+    };
   } catch {
     return null;
   }
 }
 
-async function getBoardPins(board = parseBoardUrl()) {
+async function getBoardPins(board = parseBoardUrl(), options = {}) {
   if (!board) {
     throw new Error(
       'Текущая страница не похожа на Pinterest-доску. Откройте страницу вида /username/board-name/.'
@@ -311,6 +434,28 @@ async function getBoardPins(board = parseBoardUrl()) {
   }
 
   boardId = firstString(boardObject?.id, boardId);
+
+  // When the board was opened via ?tabId=..., resolve its canonical URL and
+  // owner from BoardResource so feed requests use the same context as a
+  // regular /username/board-name/ page.
+  if (boardObject) {
+    const rawBoardUrl = firstString(boardObject.url, boardObject.url_with_slug);
+    if (rawBoardUrl) {
+      try {
+        const canonicalUrl = new URL(rawBoardUrl, location.origin);
+        const canonicalParts = canonicalUrl.pathname.split('/').filter(Boolean);
+        if (canonicalParts.length >= 2) {
+          board.username = decodeURIComponent(canonicalParts[0]);
+          board.slug = decodeURIComponent(canonicalParts[1]);
+          board.sourceUrl = `/${encodeURIComponent(board.username)}/${encodeURIComponent(board.slug)}/`;
+        }
+      } catch {}
+    }
+    if (!board.username && boardObject.owner?.username) {
+      board.username = String(boardObject.owner.username);
+    }
+  }
+
   const boardPinCount = Number.isFinite(Number(boardObject?.pin_count))
     ? Number(boardObject.pin_count)
     : (Number.isFinite(Number(board.pinCount)) ? Number(board.pinCount) : null);
@@ -324,6 +469,18 @@ async function getBoardPins(board = parseBoardUrl()) {
   console.log('[PBD] Board ID:', boardId);
 
   const allMedia = [];
+  const mediaLimit = Number.isFinite(options.maxMedia) ? Math.max(0, Math.floor(options.maxMedia)) : await getPinterestMediaLimit();
+  const seenMediaKeys = new Set();
+  const appendMedia = (items) => {
+    for (const item of items || []) {
+      if (!item?.url) continue;
+      const key = `${item.type || 'image'}|${item.url}`;
+      if (seenMediaKeys.has(key)) continue;
+      if (allMedia.length >= mediaLimit) break;
+      seenMediaKeys.add(key);
+      allMedia.push(item);
+    }
+  };
   let rawFeedPinCount = 0;
   let detectedSections = [];
 
@@ -349,6 +506,7 @@ async function getBoardPins(board = parseBoardUrl()) {
   const feeds = [...detectedSections, { sectionId: null, sectionName: null }];
 
   for (const feed of feeds) {
+    if (allMedia.length >= mediaLimit) break;
     try {
       const result = await collectBoardFeed({
         boardId,
@@ -356,7 +514,8 @@ async function getBoardPins(board = parseBoardUrl()) {
         sectionId: feed.sectionId,
         sectionName: feed.sectionName,
         sectionUrl: feed.sectionUrl,
-        onMedia: (media) => allMedia.push(...media),
+        onMedia: appendMedia,
+        shouldStop: () => allMedia.length >= mediaLimit,
         onPinCount: (count) => { rawFeedPinCount += count; },
         onCarousel: (pins, images) => { carouselPins += pins; carouselImages += images; },
         onVideos: (count) => { detectedVideos += count; },
@@ -378,7 +537,7 @@ async function getBoardPins(board = parseBoardUrl()) {
 
   // Resolve only pins for which BoardFeedResource returned no usable media.
   // A carousel can also be returned here; extractImageMedia() handles both.
-  if (pinsWithoutMedia.length) {
+  if (pinsWithoutMedia.length && allMedia.length < mediaLimit) {
     const uniqueMissing = [];
     const seenMissingIds = new Set();
 
@@ -393,7 +552,7 @@ async function getBoardPins(board = parseBoardUrl()) {
       `[PBD] ${uniqueMissing.length} pins had no media in BoardFeedResource; resolving via PinResource`
     );
 
-    for (let i = 0; i < uniqueMissing.length; i++) {
+    for (let i = 0; i < uniqueMissing.length && allMedia.length < mediaLimit; i++) {
       const candidate = uniqueMissing[i];
       let resolved = [];
 
@@ -421,7 +580,7 @@ async function getBoardPins(board = parseBoardUrl()) {
       }
 
       if (resolved.length) {
-        allMedia.push(...resolved);
+        appendMedia(resolved);
         if (resolved.some((item) => item.isCarousel)) {
           carouselPins++;
           carouselImages += resolved.length;
@@ -558,7 +717,7 @@ async function getBoardSections(boardId, sourceUrl) {
   return sections;
 }
 
-async function collectBoardFeed({ boardId, sourceUrl, sectionId, sectionName, sectionUrl, onMedia, onPinCount, onCarousel, onVideos, onMissing }) {
+async function collectBoardFeed({ boardId, sourceUrl, sectionId, sectionName, sectionUrl, onMedia, onPinCount, onCarousel, onVideos, onMissing, shouldStop = () => false }) {
   async function collectPages(resourceName, feedSourceUrl, baseOptions) {
     let bookmark = null;
     const seenBookmarks = new Set();
@@ -585,6 +744,7 @@ async function collectBoardFeed({ boardId, sourceUrl, sectionId, sectionName, se
       onPinCount(items.length);
 
       for (const pin of items) {
+        if (shouldStop()) break;
         const media = extractMedia(pin);
         if (hasCarousel(pin)) onCarousel(1, media.length);
         onVideos(countVideos(pin));
@@ -602,8 +762,10 @@ async function collectBoardFeed({ boardId, sourceUrl, sectionId, sectionName, se
         onMedia(media.map((item) => sectionName
           ? ({ ...item, sectionName })
           : item));
+        if (shouldStop()) break;
       }
 
+      if (shouldStop()) break;
       const nextBookmark = extractNextBookmark(response, resource);
       if (
         !nextBookmark ||
@@ -860,7 +1022,9 @@ async function requestPinterestResource(resourceName, sourceUrl, options) {
       headers: {
         'Accept': 'application/json, text/javascript, */*; q=0.01',
         'X-Requested-With': 'XMLHttpRequest',
-        'X-Pinterest-PWS-Handler': 'www/index.js'
+        'X-Pinterest-PWS-Handler': (
+          resourceName === 'UserResource' || resourceName === 'UserActivityPinsResource'
+        ) ? 'www/[username]/_created.js' : 'www/index.js'
       },
       cache: 'no-store',
       signal: controller.signal
@@ -925,6 +1089,19 @@ function parseBoardUrl() {
   const parts = url.pathname
     .split('/')
     .filter(Boolean);
+
+  // Pinterest sometimes opens a board from the home feed as /?tabId=<board_id>.
+  // In this route the board ID is the reliable identifier; BoardResource will
+  // provide the canonical owner/name URL after resolving it.
+  const tabBoardId = url.searchParams.get('tabId');
+  if (tabBoardId && /^\d+$/.test(tabBoardId) && parts.length === 0) {
+    return {
+      id: tabBoardId,
+      username: '',
+      slug: `board-${tabBoardId}`,
+      sourceUrl: '/'
+    };
+  }
 
   if (parts.length < 2) {
     return null;

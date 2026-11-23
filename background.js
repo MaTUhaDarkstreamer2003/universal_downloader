@@ -1,4 +1,6 @@
-console.log('[Universal] Background service worker loaded v0.30.0 PRO');
+importScripts('shared/media.js');
+
+console.log('[Universal] Background service worker loaded v0.31.0 PRO');
 
 // --- 1. KEEP-ALIVE MECHANISM ---
 // Предотвращает убийство Service Worker'а браузером каждые 5 минут во время долгих загрузок
@@ -98,6 +100,7 @@ async function putHistoryRecords(records) {
 }
 
 async function markHistoryAttempt(media) {
+  media = globalThis.UDMedia.normalizeItem(media) || media;
   const key = canonicalHistoryKey(media?.url, media?.type, media?.variant);
   if (!key) throw new Error('Некорректный URL медиа.');
   const db = await openHistoryDb();
@@ -112,12 +115,15 @@ async function markHistoryAttempt(media) {
     ...(previous || {}),
     key, url: media.url, type: media.type || 'image', variant: media.variant || 'original',
     pinId: media.pinId || null, pinUrl: media.pinUrl || null,
+    sourceSite: media.sourceSite || previous?.sourceSite || null,
+    title: media.title || previous?.title || null,
     status: 'pending', attempts: Number(previous?.attempts || 0) + 1,
     lastAttemptAt: now, updatedAt: now, lastError: null
   }]);
 }
 
 async function markHistoryResult(media, success, extra = {}) {
+  media = globalThis.UDMedia.normalizeItem(media) || media;
   const key = canonicalHistoryKey(media?.url, media?.type, media?.variant);
   if (!key) return;
   const db = await openHistoryDb();
@@ -132,6 +138,8 @@ async function markHistoryResult(media, success, extra = {}) {
     ...(previous || {}),
     key, url: media.url, type: media.type || 'image', variant: media.variant || 'original',
     pinId: media.pinId || previous?.pinId || null, pinUrl: media.pinUrl || previous?.pinUrl || null,
+    sourceSite: media.sourceSite || previous?.sourceSite || null,
+    title: media.title || previous?.title || null,
     status: success ? 'success' : 'failed', attempts: Number(previous?.attempts || 1),
     updatedAt: now, lastAttemptAt: previous?.lastAttemptAt || now,
     lastError: success ? null : String(extra.error || 'Неизвестная ошибка'),
@@ -169,6 +177,173 @@ async function clearHistoryRecords(message) {
   });
 }
 
+
+const DOWNLOAD_QUEUE_KEY = 'udDownloadQueueV1';
+let downloadQueueWrite = Promise.resolve();
+
+async function readDownloadQueue() {
+  const result = await chrome.storage.local.get({ [DOWNLOAD_QUEUE_KEY]: [] });
+  return Array.isArray(result[DOWNLOAD_QUEUE_KEY]) ? result[DOWNLOAD_QUEUE_KEY] : [];
+}
+
+function writeDownloadQueue(items) {
+  downloadQueueWrite = downloadQueueWrite.catch(() => {}).then(() => chrome.storage.local.set({ [DOWNLOAD_QUEUE_KEY]: items }));
+  return downloadQueueWrite.then(() => {
+    chrome.runtime.sendMessage({ action: 'downloadQueueChanged' }, () => void chrome.runtime.lastError);
+  });
+}
+
+function makeQueueId() {
+  return globalThis.crypto?.randomUUID?.() || `ud-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function findBrowserDownload(downloadId) {
+  return new Promise(resolve => {
+    chrome.downloads.search({ id: downloadId }, items => {
+      if (chrome.runtime.lastError) return resolve(null);
+      resolve(items?.[0] || null);
+    });
+  });
+}
+
+const DOWNLOAD_QUEUE_STALE_AFTER_MS = 2 * 60 * 60 * 1000;
+
+async function reconcileDownloadQueue() {
+  const items = await readDownloadQueue();
+  let changed = false;
+  const now = Date.now();
+  for (const task of items) {
+    if (task.status !== 'processing') continue;
+
+    const lastActivityAt = Number(task.updatedAt || task.createdAt || 0);
+    const isStale = lastActivityAt > 0 && now - lastActivityAt > DOWNLOAD_QUEUE_STALE_AFTER_MS;
+
+    if (!Number.isInteger(task.downloadId)) {
+      // Fetch/conversion can run before Chrome creates a download ID. Give it
+      // a generous window, then release records abandoned by a closed panel.
+      if (isStale) {
+        task.status = 'failed';
+        task.error = 'Processing was left unfinished for over 2 hours; no browser download was registered.';
+        task.updatedAt = now;
+        changed = true;
+      }
+      continue;
+    }
+
+    const download = await findBrowserDownload(task.downloadId);
+    if (!download) {
+      if (isStale) {
+        task.status = 'failed';
+        task.error = 'No active browser download was found after 2 hours; this task may have been interrupted.';
+        task.updatedAt = now;
+        changed = true;
+      }
+      continue;
+    }
+    if (download.state === 'complete') {
+      task.status = 'completed';
+      task.progress = 100;
+      task.error = null;
+      task.updatedAt = now;
+      changed = true;
+    } else if (download.state === 'interrupted') {
+      task.status = 'failed';
+      task.error = download.error || 'Browser download interrupted';
+      task.updatedAt = now;
+      changed = true;
+    } else if (download.totalBytes > 0) {
+      const progress = Math.max(0, Math.min(99, Math.round(download.bytesReceived / download.totalBytes * 100)));
+      if (task.progress !== progress) {
+        task.progress = progress;
+        task.updatedAt = now;
+        changed = true;
+      }
+    }
+  }
+  if (changed) await writeDownloadQueue(items);
+  return items;
+}
+
+chrome.downloads.onChanged.addListener(delta => {
+  if (!Number.isInteger(delta.id)) return;
+  (async () => {
+    const items = await readDownloadQueue();
+    const task = items.find(item => item.downloadId === delta.id && item.status === 'processing');
+    if (!task) return;
+    if (delta.state?.current === 'complete') {
+      task.status = 'completed';
+      task.progress = 100;
+      task.error = null;
+    } else if (delta.state?.current === 'interrupted') {
+      task.status = 'failed';
+      task.error = delta.error?.current || 'Browser download interrupted';
+    } else if (delta.bytesReceived || delta.totalBytes) {
+      const received = delta.bytesReceived?.current;
+      const total = delta.totalBytes?.current;
+      if (Number.isFinite(received) && Number.isFinite(total) && total > 0) {
+        task.progress = Math.max(0, Math.min(99, Math.round(received / total * 100)));
+      }
+    } else {
+      return;
+    }
+    task.updatedAt = Date.now();
+    await writeDownloadQueue(items);
+  })().catch(error => console.warn('[Universal] Could not sync browser download state:', error));
+});
+
+async function addDownloadQueueItems(items) {
+  const current = await readDownloadQueue();
+  const added = [];
+  for (const input of (Array.isArray(items) ? items : []).slice(0, 5000)) {
+    if (!input || (input.url && (typeof input.url !== 'string' || !/^https?:\/\//i.test(input.url))) || (!input.url && !input.filename)) continue;
+    const now = Date.now();
+    const item = {
+      id: makeQueueId(),
+      url: input.url,
+      filename: String(input.filename || 'download').slice(0, 500),
+      title: String(input.title || '').slice(0, 500),
+      type: ['image', 'video', 'gif', 'other'].includes(input.type) ? input.type : 'other',
+      sourceSite: String(input.sourceSite || '').slice(0, 80),
+      status: 'queued',
+      progress: 0,
+      downloadId: null,
+      attempts: 0,
+      error: null,
+      createdAt: now,
+      updatedAt: now
+    };
+    current.push(item);
+    added.push(item);
+  }
+  await writeDownloadQueue(current);
+  return added;
+}
+
+async function updateDownloadQueueItem(id, patch) {
+  const current = await readDownloadQueue();
+  const index = current.findIndex(item => item.id === id);
+  if (index < 0) return null;
+  const allowed = ['status', 'progress', 'downloadId', 'attempts', 'error', 'filename'];
+  for (const key of allowed) if (Object.prototype.hasOwnProperty.call(patch || {}, key)) current[index][key] = patch[key];
+  current[index].updatedAt = Date.now();
+  await writeDownloadQueue(current);
+  return current[index];
+}
+
+async function removeDownloadQueueItem(id) {
+  const current = await readDownloadQueue();
+  const next = current.filter(item => item.id !== id);
+  await writeDownloadQueue(next);
+  return current.length - next.length;
+}
+
+async function clearFinishedDownloadQueue() {
+  const current = await readDownloadQueue();
+  const next = current.filter(item => !['completed', 'failed', 'cancelled'].includes(item.status));
+  await writeDownloadQueue(next);
+  return current.length - next.length;
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'download') {
     chrome.downloads.download({ url: message.url, filename: message.filename, saveAs: false, conflictAction: 'uniquify' }, (id) => {
@@ -193,4 +368,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     markHistoryResult(message.media, Boolean(message.success), message).then(() => sendResponse({ success: true })).catch(error => sendResponse({ success: false, error: String(error) }));
     return true;
   }
+
+  if (message.action === 'getDownloadQueue') {
+    reconcileDownloadQueue().then(items => sendResponse({ success: true, items })).catch(error => sendResponse({ success: false, error: String(error), items: [] }));
+    return true;
+  }
+  if (message.action === 'addDownloadQueueItems') {
+    addDownloadQueueItems(message.items).then(items => sendResponse({ success: true, items })).catch(error => sendResponse({ success: false, error: String(error), items: [] }));
+    return true;
+  }
+  if (message.action === 'updateDownloadQueueItem') {
+    updateDownloadQueueItem(message.id, message.patch).then(item => sendResponse({ success: Boolean(item), item })).catch(error => sendResponse({ success: false, error: String(error) }));
+    return true;
+  }
+  if (message.action === 'removeDownloadQueueItem') {
+    removeDownloadQueueItem(message.id).then(deleted => sendResponse({ success: true, deleted })).catch(error => sendResponse({ success: false, error: String(error) }));
+    return true;
+  }
+  if (message.action === 'clearFinishedDownloadQueue') {
+    clearFinishedDownloadQueue().then(deleted => sendResponse({ success: true, deleted })).catch(error => sendResponse({ success: false, error: String(error) }));
+    return true;
+  }
+
 });

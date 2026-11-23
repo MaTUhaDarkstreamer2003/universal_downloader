@@ -3,22 +3,15 @@ console.log('[Universal] Pixiv adapter loaded v0.1.6');
 let pixivCancelled = false;
 let pixivController = null;
 
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.action === 'cancelScan') {
+globalThis.UDAdapter.register({
+  id: 'pixiv',
+  actions: {
+    fetchBoardPins: () => { pixivCancelled = false; return scanPixiv(); }
+  },
+  cancel: () => {
     pixivCancelled = true;
     try { pixivController?.abort(); } catch {}
-    sendResponse({ success: true });
-    return;
   }
-
-  if (message.action !== 'fetchBoardPins') return;
-
-  pixivCancelled = false;
-  scanPixiv()
-    .then(result => sendResponse({ success: true, data: result.media, stats: result.stats }))
-    .catch(err => sendResponse({ success: false, error: err?.message || String(err) }));
-
-  return true;
 });
 
 async function scanPixiv() {
