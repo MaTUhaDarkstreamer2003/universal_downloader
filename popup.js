@@ -1900,6 +1900,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (pin.type === 'video') {
       return { ...pin, variant: 'mp4' };
     }
+    if (getExtension(pin?.url, pin?.type) === 'gif') {
+      return { ...pin, variant: 'original' };
+    }
 
     const settings = UDMediaProcessing.normalizeImageSettings(imageSettings || getImageProcessingSettings());
     let variant = settings.format;
@@ -2038,6 +2041,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function getExtensionForDownload(pin, imageSettings = null) {
     if (pin?.mediaKind === 'ugoira') return 'webm';
     if (pin.type === 'video') return 'mp4';
+    if (getExtension(pin?.url, pin?.type) === 'gif') return 'gif';
     const format = UDMediaProcessing.normalizeImageSettings(imageSettings || getImageProcessingSettings()).format;
     if (format === 'jpg' || format === 'png' || format === 'webp') return format;
     return getExtension(pin.url, pin.type);
@@ -2063,7 +2067,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return renderUgoiraToWebM(pin, job);
     }
     const imageSettings = job?.mediaSettings?.image || getImageProcessingSettings();
-    if (pin.type === 'video' || imageSettings.format === 'original') {
+    if (pin.type === 'video' || getExtension(pin?.url, pin?.type) === 'gif' || imageSettings.format === 'original') {
       return fetchMediaBlobWithRetry(pin.url, pin.type, 3, job);
     }
     const source = await fetchMediaBlobWithRetry(pin.url, 'image', 3, job);
