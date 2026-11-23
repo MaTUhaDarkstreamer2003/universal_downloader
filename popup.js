@@ -72,7 +72,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let analysisTimer = null;
   let analysisCancelRequested = false;
   let resumeDownloadPins = [];
-  let resumeAction = null; 
+  let resumeAction = null;
+  let resumeDownloadRequested = false;
   let currentPageMode = 'board';
   let profileBoards = [];
   let currentProfile = null;
@@ -2628,9 +2629,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     updateProgress(0, pins.length, t('downloadingZip', {completed: 0, total: pins.length}));
 
-    await runWithConcurrency(
-      pins,
-      5,
+    try {
+      await runWithConcurrency(
+        pins,
+        5,
       async (pin, index) => {
         const outputMedia = getDownloadMedia(pin);
         try {
@@ -2664,15 +2666,23 @@ document.addEventListener('DOMContentLoaded', () => {
           completed++;
           updateProgress(completed, pins.length, t('downloadedZip', {completed, total: pins.length}));
         }
-      },
-      job
-    );
+        },
+        job
+      );
+    } catch (err) {
+      await updateManagerTask(managerTask, { status: job.cancelled ? 'cancelled' : 'failed', error: String(err?.message || err) });
+      throw err;
+    }
 
     if (!successful.length) {
+      await updateManagerTask(managerTask, { status: 'failed', error: 'Не удалось загрузить ни одного медиа.' });
       throw new Error('Не удалось загрузить ни одного медиа.');
     }
 
-    if (job.cancelled) throw cancelledError();
+    if (job.cancelled) {
+      await updateManagerTask(managerTask, { status: 'cancelled', error: 'Операция остановлена.' });
+      throw cancelledError();
+    }
     if (statusDiv) statusDiv.textContent = t('creatingZip', {count: successful.length});
     if (job.cancelled) throw cancelledError();
 
