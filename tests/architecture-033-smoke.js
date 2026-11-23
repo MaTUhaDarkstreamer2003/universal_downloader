@@ -23,6 +23,10 @@ assert.ok(background.includes("const DOWNLOAD_QUEUE_KEY = 'udDownloadQueueV1'"))
 assert.ok(background.includes('chrome.storage.local.get'));
 assert.ok(background.includes('chrome.storage.local.set'));
 assert.ok(background.includes('downloadQueueChanged'));
+assert.ok(background.includes('chrome.downloads.onChanged.addListener'), 'Manager queue must track browser download completion events');
+assert.ok(background.includes('async function reconcileDownloadQueue()'), 'Manager queue must reconcile persisted tasks against browser download state');
+assert.ok(background.includes("download.state === 'complete'"));
+assert.ok(background.includes("download.state === 'interrupted'"));
 
 const managerHtml = fs.readFileSync(path.join(root, 'manager.html'), 'utf8');
 const managerJs = fs.readFileSync(path.join(root, 'manager.js'), 'utf8');
@@ -67,7 +71,7 @@ assert.ok(popupJs.includes('async function runWithConcurrency(items, maxLimit, w
 assert.ok(/async addFile\(name, blob\)\s*\{\s*if \(job\.cancelled\) throw cancelledError\(\);\s*const nameBytes/.test(popupJs), 'Streaming ZIP file writes must observe cancellation');
 assert.ok(/async finalize\(\)\s*\{\s*if \(job\.cancelled\) throw cancelledError\(\);/.test(popupJs));
 assert.ok(popupJs.includes('async function buildStoreZip(files, job = null)'));
-assert.ok(popupJs.includes('if (job?.cancelled) throw cancelledError();\n      const crc'));
+assert.ok(/if \(job\?\.cancelled\) throw cancelledError\(\);\s*const crc/.test(popupJs));
 assert.ok(popupJs.includes('await updateManagerTask(managerTask, { status: job.cancelled ? \'cancelled\' : \'failed\''));
 
 console.log('0.33 smoke tests: PASS');
