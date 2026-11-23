@@ -9,8 +9,7 @@
     "downloads",
     "storage",
     "unlimitedStorage",
-    "declarativeNetRequestWithHostAccess",
-    "tabs"
+    "declarativeNetRequestWithHostAccess"
   ],
   "host_permissions": [
     "https://pinterest.com/*",
