@@ -50,6 +50,9 @@ assert.ok(popupJs.includes("status: 'completed'"));
 assert.ok(popupJs.includes('async function registerManagerTask'));
 assert.ok(popupJs.includes('queueItem: managerTask'));
 assert.ok(popupJs.includes('const zipFilename = `${zipName}.zip`'));
+assert.ok(popupJs.includes('let managerTask = null;'), 'Folder queue item must be visible to the failure handler');
+assert.ok(popupJs.includes("sourceSite: 'archive'"));
+assert.ok(popupJs.includes("await updateManagerTask(managerTask, { status: 'completed', progress: 100, error: null })"));
 assert.ok(popupJs.includes("status: cancelled ? 'cancelled' : 'failed'"));
 assert.ok(popupJs.includes('queueMetadata = null'));
 
