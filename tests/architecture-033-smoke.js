@@ -76,6 +76,7 @@ assert.ok(popupJs.includes("saveSetting('imageQuality', settings.quality)"));
 assert.ok(popupJs.includes("saveSetting('maxImageWidth', settings.maxWidth)"));
 assert.ok(popupJs.includes("saveSetting('maxImageHeight', settings.maxHeight)"));
 assert.ok(popupJs.includes('UDMediaProcessing.convertImageBlob'));
+assert.ok(popupJs.includes("getExtension(pin?.url, pin?.type) === 'gif'"), 'Animated GIFs must bypass canvas conversion');
 assert.ok(popupJs.includes("video: { mode: 'passthrough' }"));
 assert.ok(popupJs.includes("chrome.runtime.getURL('manager.html')"));
 assert.ok(popupJs.includes("chrome.runtime.getContexts({ contextTypes: ['TAB'], documentUrls: [managerUrl] })"));
