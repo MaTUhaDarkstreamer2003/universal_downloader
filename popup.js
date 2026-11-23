@@ -2542,11 +2542,13 @@ document.addEventListener('DOMContentLoaded', () => {
       await zipWriter.finalize();
 
     } catch (err) {
+      await updateManagerTask(managerTask, { status: job.cancelled ? 'cancelled' : 'failed', error: String(err?.message || err) });
       try { await writable.abort(); } catch {} // Cleanup if aborted
       throw err;
     }
 
     if (!successful.length) {
+      await updateManagerTask(managerTask, { status: 'failed', error: 'Не удалось загрузить ни одного медиа.' });
       throw new Error('Не удалось загрузить ни одного медиа.');
     }
 
