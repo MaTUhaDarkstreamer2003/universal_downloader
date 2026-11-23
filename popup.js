@@ -2288,7 +2288,8 @@ document.addEventListener('DOMContentLoaded', () => {
           completed++;
           updateProgress(completed, total, t('downloadingFolder', {completed, total}));
         }
-      }
+      },
+      job
     );
 
     return successful;
@@ -2536,10 +2537,14 @@ document.addEventListener('DOMContentLoaded', () => {
             updateProgress(completed, pins.length, t('downloadedZip', {completed, total: pins.length}));
           }
         }
+      },
+      job
       );
       
+      if (job.cancelled) throw cancelledError();
       if (statusDiv) statusDiv.textContent = '📦 Завершение записи ZIP...';
       await writePromise; // wait for all pending writes
+      if (job.cancelled) throw cancelledError();
       await zipWriter.finalize();
 
     } catch (err) {
@@ -2652,18 +2657,20 @@ document.addEventListener('DOMContentLoaded', () => {
           completed++;
           updateProgress(completed, pins.length, t('downloadedZip', {completed, total: pins.length}));
         }
-      }
+      },
+      job
     );
 
     if (!successful.length) {
       throw new Error('Не удалось загрузить ни одного медиа.');
     }
 
+    if (job.cancelled) throw cancelledError();
     if (statusDiv) statusDiv.textContent = t('creatingZip', {count: successful.length});
     if (job.cancelled) throw cancelledError();
 
     try {
-      const zipBlob = await buildStoreZip(files.filter(Boolean));
+      const zipBlob = await buildStoreZip(files.filter(Boolean), job);
       const zipObjectUrl = URL.createObjectURL(zipBlob);
       try {
         await requestBrowserDownloadAndWait(zipObjectUrl, zipFilename, 120000, job, { filename: zipFilename, title: zipFilename, type: 'other', sourceSite: 'archive', queueItem: managerTask });
@@ -2759,7 +2766,7 @@ document.addEventListener('DOMContentLoaded', () => {
     throw lastError || new Error('Не удалось скачать файл.');
   }
 
-  async function buildStoreZip(files) {
+  async function buildStoreZip(files, job = null) {
     const encoder = new TextEncoder();
     const localParts = [];
     const centralParts = [];
@@ -2769,6 +2776,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const dosDate = toDosDate(now);
 
     for (const file of files) {
+      if (job?.cancelled) throw cancelledError();
       const nameBytes = encoder.encode(file.name);
       const data = new Uint8Array(await file.blob.arrayBuffer());
       const crc = crc32(data);
@@ -2951,15 +2959,16 @@ document.addEventListener('DOMContentLoaded', () => {
     return /(?:429|403|too many|rate.?limit)/i.test(String(error?.message || error || ''));
   }
 
-  async function runWithConcurrency(items, maxLimit, worker) {
+  async function runWithConcurrency(items, maxLimit, worker, job) {
     const summary = await globalThis.UDQueue.run(items, maxLimit, worker, {
-      shouldStop: () => Boolean(currentJob && currentJob.cancelled),
+      // Bind cancellation to this exact batch. Never consult the mutable global
+      // currentJob: another popup/side panel can start a different batch.
+      shouldStop: () => Boolean(job?.cancelled),
       onThrottle: () => addLog('⚠️ Сервер ограничивает запросы. Временно оставляем 1 поток.')
     });
 
     // The queue settles active workers instead of rejecting on cancellation.
-    // Convert its summary back into the UI's legacy resumable-cancel signal.
-    if (summary.stopped || summary.cancelled > 0 || (currentJob && currentJob.cancelled)) {
+    if (summary.stopped || summary.cancelled > 0 || job?.cancelled) {
       throw cancelledError();
     }
     return summary;
