@@ -56,5 +56,13 @@ assert.ok(popupJs.includes("sourceSite: 'archive'"));
 assert.ok(popupJs.includes("await updateManagerTask(managerTask, { status: 'completed', progress: 100, error: null })"));
 assert.ok(popupJs.includes("status: cancelled ? 'cancelled' : 'failed'"));
 assert.ok(popupJs.includes('queueMetadata = null'));
+assert.ok(popupJs.includes('let resumeDownloadRequested = false;'));
+assert.ok(popupJs.includes('resumeDownloadRequested && resumeAction === \'download\' && resumeDownloadPins.length > 0'));
+assert.ok(popupJs.includes('resumeDownloadRequested = true;'));
+assert.ok(popupJs.includes('function invalidateDownloadResume()'));
+assert.ok(popupJs.includes('if (mode !== currentSaveMode) invalidateDownloadResume();'));
+assert.ok(popupJs.includes('invalidateDownloadResume();\n    updateSelectionInfo();'));
+assert.ok(popupJs.includes('shouldStop: () => Boolean(job?.cancelled)'));
+assert.ok(popupJs.includes('async function runWithConcurrency(items, maxLimit, worker, job)'));
 
 console.log('0.33 smoke tests: PASS');
