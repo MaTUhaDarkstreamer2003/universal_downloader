@@ -186,6 +186,22 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   Object.entries(IMAGE_PROCESSING_LABELS).forEach(([language, labels]) => Object.assign(LOCALES[language], labels));
 
+  const RETRY_WAITING_LABELS = {
+    ru: 'Ожидание {delay} мс...',
+    en: 'Waiting {delay} ms...',
+    de: 'Warte {delay} ms...',
+    fr: 'Attente de {delay} ms...',
+    es: 'Esperando {delay} ms...',
+    ja: '{delay} ms 待機中...',
+    zh: '等待 {delay} 毫秒...',
+    ko: '{delay}ms 대기 중...',
+    pl: 'Oczekiwanie {delay} ms...',
+    pt: 'A aguardar {delay} ms...'
+  };
+  Object.entries(RETRY_WAITING_LABELS).forEach(([language, value]) => {
+    LOCALES[language].retryWaiting = value;
+  });
+
   const SUPPORTED_LANGS = Object.keys(LOCALES);
   
   function detectBrowserLanguage() {
@@ -2780,7 +2796,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const jitter = Math.random() * 0.5 + 0.8;
         const delay = Math.floor(700 * Math.pow(2, attempt - 1) * jitter);
         
-        addLog(`${t('retryLog', {attempt, max: attempts - 1})}: Ожидание ${delay}мс...`);
+        addLog(`${t('retryLog', {attempt, max: attempts - 1})}: ${t('retryWaiting', {delay})}`);
         await sleep(delay);
       }
     }
