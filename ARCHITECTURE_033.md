@@ -69,5 +69,5 @@
 - Interrupted browser downloads expose Retry only when Chrome reports `canResume`; this action calls the browser resume API and does not start a new source fetch.
 - Controls are intentionally unavailable while a task is still in the extension's source-fetch/conversion stage. That work is still owned by the popup/side panel and cannot yet be safely cancelled from the standalone manager.
 - Completed, failed and cancelled task records can be removed individually; the existing clear-finished action remains available.
-- Pause/resume/cancel state is reconciled from browser download events and persisted queue metadata.
+- Pause/resume/cancel state is reconciled from browser download events, when the manager requests the queue, and on browser startup.
 - This slice does not yet provide an independent scheduler, restart of non-resumable source fetches, or guaranteed continuation of in-flight conversion after browser restart.
