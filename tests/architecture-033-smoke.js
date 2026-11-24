@@ -57,6 +57,7 @@ assert.ok(background.includes('chrome.downloads.onChanged.addListener'), 'Manage
 assert.ok(background.includes('async function reconcileDownloadQueue()'), 'Manager queue must reconcile persisted tasks against browser download state');
 assert.ok(background.includes('reconcileDownloadQueue().catch(error => console.warn'), 'Persisted queue must be reconciled when the browser starts');
 assert.ok(background.includes('async function controlDownloadQueueItem(id, action)'), 'Manager must expose safe per-download controls');
+assert.ok(background.includes("['completed', 'cancelled'].includes(current[index].status)"), 'Late popup updates must not overwrite completed or manager-cancelled tasks');
 for (const action of ['pauseDownloadQueueItem', 'resumeDownloadQueueItem', 'retryDownloadQueueItem', 'cancelDownloadQueueItem']) {
   assert.ok(background.includes("'" + action + "'"), 'Missing manager control action: ' + action);
 }
