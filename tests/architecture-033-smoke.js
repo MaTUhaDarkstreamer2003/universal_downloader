@@ -80,6 +80,10 @@ assert.ok(managerHtml.includes('<script src="manager.js"></script>'));
 assert.ok(managerJs.includes("action:'getDownloadQueue'"));
 assert.ok(managerJs.includes("action:'clearFinishedDownloadQueue'"));
 assert.ok(managerJs.includes("data-action=\'pause\'") || managerJs.includes('data-action="pause"'), 'Manager must render per-item pause controls');
+assert.ok(managerJs.includes("if (item.status === 'processing') buttons.push"), 'Active tasks must show pause even before browser hand-off');
+assert.ok(managerJs.includes("labels.waitForBrowser"), 'Unavailable controls must explain why they are disabled');
+assert.ok(managerJs.includes("const canControl = Number.isInteger(item.downloadId)"), 'Controls must become enabled once a browser download ID exists');
+
 assert.ok(managerJs.includes("data-action=\'retry\'") || managerJs.includes('data-action="retry"'), 'Manager must render retry controls for resumable failures');
 assert.ok(managerJs.includes("data-action=\'cancel\'") || managerJs.includes('data-action="cancel"'), 'Manager must render per-item cancel controls');
 assert.ok(managerJs.includes("removeDownloadQueueItem"), 'Manager must allow removing finished task records');
