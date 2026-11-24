@@ -55,6 +55,15 @@ assert.ok(background.includes('chrome.storage.local.set'));
 assert.ok(background.includes('downloadQueueChanged'));
 assert.ok(background.includes('chrome.downloads.onChanged.addListener'), 'Manager queue must track browser download completion events');
 assert.ok(background.includes('async function reconcileDownloadQueue()'), 'Manager queue must reconcile persisted tasks against browser download state');
+assert.ok(background.includes('async function controlDownloadQueueItem(id, action)'), 'Manager must expose safe per-download controls');
+for (const action of ['pauseDownloadQueueItem', 'resumeDownloadQueueItem', 'retryDownloadQueueItem', 'cancelDownloadQueueItem']) {
+  assert.ok(background.includes("'" + action + "'"), 'Missing manager control action: ' + action);
+}
+assert.ok(background.includes("runDownloadApi('pause'"), 'Pause must use the browser Downloads API');
+assert.ok(background.includes("runDownloadApi('resume'"), 'Resume/retry must use the browser Downloads API');
+assert.ok(background.includes("runDownloadApi('cancel'"), 'Cancel must use the browser Downloads API');
+assert.ok(background.includes("download.state === 'interrupted' && download.canResume"), 'Retry must only be offered for resumable browser downloads');
+
 assert.ok(background.includes("download.state === 'complete'"));
 assert.ok(background.includes("download.state === 'interrupted'"));
 assert.ok(background.includes('const DOWNLOAD_QUEUE_STALE_AFTER_MS = 2 * 60 * 60 * 1000'), 'Stale processing tasks must use a conservative two-hour timeout');
@@ -68,6 +77,11 @@ new vm.Script(managerJs, { filename: 'manager.js' });
 assert.ok(managerHtml.includes('<script src="manager.js"></script>'));
 assert.ok(managerJs.includes("action:'getDownloadQueue'"));
 assert.ok(managerJs.includes("action:'clearFinishedDownloadQueue'"));
+assert.ok(managerJs.includes("data-action=\'pause\'") || managerJs.includes('data-action="pause"'), 'Manager must render per-item pause controls');
+assert.ok(managerJs.includes("data-action=\'retry\'") || managerJs.includes('data-action="retry"'), 'Manager must render retry controls for resumable failures');
+assert.ok(managerJs.includes("data-action=\'cancel\'") || managerJs.includes('data-action="cancel"'), 'Manager must render per-item cancel controls');
+assert.ok(managerJs.includes("removeDownloadQueueItem"), 'Manager must allow removing finished task records');
+
 assert.ok(managerJs.includes('escapeHtml'));
 
 for (const file of ['popup.html', 'sidepanel.html']) {
