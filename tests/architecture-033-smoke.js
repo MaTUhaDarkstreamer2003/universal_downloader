@@ -67,7 +67,7 @@ assert.ok(background.includes("download.state === 'interrupted' && download.canR
 assert.ok(background.includes("download.state === 'complete'"));
 assert.ok(background.includes("download.state === 'interrupted'"));
 assert.ok(background.includes('const DOWNLOAD_QUEUE_STALE_AFTER_MS = 2 * 60 * 60 * 1000'), 'Stale processing tasks must use a conservative two-hour timeout');
-assert.ok(background.includes('if (task.status !== \'processing\') continue;'));
+assert.ok(background.includes("if (!['processing', 'paused'].includes(task.status)) continue;"), 'Queue reconciliation must track paused downloads as well as active ones');
 assert.ok(background.includes('Processing was left unfinished for over 2 hours'), 'Tasks abandoned before browser hand-off must not remain processing forever');
 assert.ok(background.includes('No active browser download was found after 2 hours'), 'Missing browser downloads must eventually be marked failed');
 
