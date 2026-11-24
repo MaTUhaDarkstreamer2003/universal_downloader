@@ -36,9 +36,17 @@
     };
   }
 
+  function canKeepOriginalBlob(blob, settings) {
+    const normalized = normalizeImageSettings(settings);
+    if (normalized.maxWidth > 0 || normalized.maxHeight > 0) return false;
+    const mimeByFormat = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+    if (blob?.type !== mimeByFormat[normalized.format]) return false;
+    return normalized.format === 'png' || normalized.quality === 100;
+  }
+
   async function convertImageBlob(blob, inputSettings, options = {}) {
     const settings = normalizeImageSettings(inputSettings);
-    if (settings.format === 'original') return blob;
+    if (settings.format === 'original' || canKeepOriginalBlob(blob, settings)) return blob;
 
     const checkCancelled = () => {
       if (options.shouldCancel?.()) {
@@ -91,6 +99,7 @@
     DEFAULTS,
     normalizeImageSettings,
     calculateOutputDimensions,
+    canKeepOriginalBlob,
     convertImageBlob
   });
 })(globalThis);
