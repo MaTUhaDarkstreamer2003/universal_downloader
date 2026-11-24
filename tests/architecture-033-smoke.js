@@ -20,6 +20,15 @@ const mediaContext = {};
 vm.runInNewContext(mediaProcessing, mediaContext, { filename: 'shared/media-processing.js' });
 const mediaApi = mediaContext.UDMediaProcessing;
 assert.ok(mediaApi, 'Shared media processing API must be exposed');
+assert.equal(mediaApi.canKeepOriginalBlob({ type: 'image/jpeg' }, { format: 'jpg', quality: 100 }), true,
+  'A JPEG at 100% with no resize should not be needlessly recompressed');
+assert.equal(mediaApi.canKeepOriginalBlob({ type: 'image/jpeg' }, { format: 'jpg', quality: 100, maxWidth: 1200 }), false,
+  'A requested resize must still run through the image pipeline');
+assert.equal(mediaApi.canKeepOriginalBlob({ type: 'image/png' }, { format: 'png', quality: 92 }), true,
+  'A PNG should not be needlessly re-encoded when no resize is requested');
+assert.equal(mediaApi.canKeepOriginalBlob({ type: 'image/webp' }, { format: 'webp', quality: 90 }), false,
+  'Lossy WebP quality changes must still be encoded');
+
 assert.deepEqual(
   JSON.parse(JSON.stringify(mediaApi.normalizeImageSettings({ format: 'webp', quality: 120, maxWidth: -5, maxHeight: 20000 }))),
   { format: 'webp', quality: 100, maxWidth: 0, maxHeight: 16384 }
