@@ -32,7 +32,7 @@
 
 - Added a shared `shared/media-processing.js` pipeline used by both popup and side panel download flows.
 - Image formats: original, JPEG, PNG and WebP. Original remains byte-preserving and bypasses canvas processing.
-- JPEG/WebP quality is configurable from 50% to 100% (default 92%). PNG ignores the quality control.
+- JPEG/WebP quality is configurable from 10% to 100% (default 92%). PNG ignores the quality control.
 - Optional maximum width and height can be set independently; 0 means unlimited. Resizing never upscales and always preserves aspect ratio. The maximum accepted dimension is 16384 pixels.
 - JPEG output uses a white background for transparent source images. PNG/WebP retain alpha where supported by the source and browser encoder.
 - GIF files bypass canvas conversion and keep their original extension so conversion does not silently discard animation.
