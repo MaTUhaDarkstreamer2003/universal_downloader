@@ -62,3 +62,12 @@
 - A task is only considered stale after two hours without an update. This deliberately generous timeout avoids prematurely failing long-running downloads or media processing.
 - If no browser download ID was ever registered, or the recorded browser download can no longer be found, the task is marked failed with an explanatory message instead of remaining in the active queue forever.
 - A browser download that still exists and is active is not failed solely because it is old.
+
+## 0.33.4 implementation status — browser download controls
+
+- The manager now exposes per-task pause, resume, cancel and remove actions for tasks that have a browser Downloads API ID.
+- Interrupted browser downloads expose Retry only when Chrome reports `canResume`; this action calls the browser resume API and does not start a new source fetch.
+- Controls are intentionally unavailable while a task is still in the extension's source-fetch/conversion stage. That work is still owned by the popup/side panel and cannot yet be safely cancelled from the standalone manager.
+- Completed, failed and cancelled task records can be removed individually; the existing clear-finished action remains available.
+- Pause/resume/cancel state is reconciled from browser download events and persisted queue metadata.
+- This slice does not yet provide an independent scheduler, restart of non-resumable source fetches, or guaranteed continuation of in-flight conversion after browser restart.
