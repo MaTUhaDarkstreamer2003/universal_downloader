@@ -268,6 +268,10 @@ async function reconcileDownloadQueue() {
   return items;
 }
 
+chrome.runtime.onStartup.addListener(() => {
+  reconcileDownloadQueue().catch(error => console.warn('[Universal] Could not reconcile download queue on startup:', error));
+});
+
 chrome.downloads.onChanged.addListener(delta => {
   if (!Number.isInteger(delta.id)) return;
   (async () => {
