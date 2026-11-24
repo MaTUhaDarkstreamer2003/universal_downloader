@@ -55,6 +55,7 @@ assert.ok(background.includes('chrome.storage.local.set'));
 assert.ok(background.includes('downloadQueueChanged'));
 assert.ok(background.includes('chrome.downloads.onChanged.addListener'), 'Manager queue must track browser download completion events');
 assert.ok(background.includes('async function reconcileDownloadQueue()'), 'Manager queue must reconcile persisted tasks against browser download state');
+assert.ok(background.includes('reconcileDownloadQueue().catch(error => console.warn'), 'Persisted queue must be reconciled when the browser starts');
 assert.ok(background.includes('async function controlDownloadQueueItem(id, action)'), 'Manager must expose safe per-download controls');
 for (const action of ['pauseDownloadQueueItem', 'resumeDownloadQueueItem', 'retryDownloadQueueItem', 'cancelDownloadQueueItem']) {
   assert.ok(background.includes("'" + action + "'"), 'Missing manager control action: ' + action);
