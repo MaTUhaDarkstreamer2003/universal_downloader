@@ -17,7 +17,7 @@
     const heightValue = Number(input.maxHeight);
     return {
       format,
-      quality: Number.isFinite(qualityValue) ? Math.min(100, Math.max(50, Math.round(qualityValue))) : DEFAULTS.quality,
+      quality: Number.isFinite(qualityValue) ? Math.min(100, Math.max(10, Math.round(qualityValue))) : DEFAULTS.quality,
       maxWidth: Number.isFinite(widthValue) ? Math.min(16384, Math.max(0, Math.round(widthValue))) : DEFAULTS.maxWidth,
       maxHeight: Number.isFinite(heightValue) ? Math.min(16384, Math.max(0, Math.round(heightValue))) : DEFAULTS.maxHeight
     };
