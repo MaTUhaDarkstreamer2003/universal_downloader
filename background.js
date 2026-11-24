@@ -335,7 +335,11 @@ async function updateDownloadQueueItem(id, patch) {
   const index = current.findIndex(item => item.id === id);
   if (index < 0) return null;
   const allowed = ['status', 'progress', 'downloadId', 'attempts', 'error', 'filename'];
-  for (const key of allowed) if (Object.prototype.hasOwnProperty.call(patch || {}, key)) current[index][key] = patch[key];
+  for (const key of allowed) {
+    if (!Object.prototype.hasOwnProperty.call(patch || {}, key)) continue;
+    if (key === 'status' && ['completed', 'cancelled'].includes(current[index].status) && patch.status !== current[index].status) continue;
+    current[index][key] = patch[key];
+  }
   current[index].updatedAt = Date.now();
   await writeDownloadQueue(current);
   return current[index];
