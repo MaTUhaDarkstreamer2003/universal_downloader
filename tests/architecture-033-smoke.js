@@ -75,6 +75,8 @@ for (const file of ['popup.html', 'sidepanel.html']) {
   assert.ok(html.includes('id="managerBtn"'), file + ' must expose the manager entry point');
   assert.ok(html.includes('data-i18n-title="managerTooltip"'), file + ' must localize the manager tooltip');
   assert.ok(html.includes('id="imageQuality"'), file + ' must expose image quality settings');
+  assert.ok(/id="imageQuality"[^>]*type="range"[^>]*min="10"[^>]*max="100"/.test(html), file + ' image quality slider must start at 10%');
+  assert.ok(html.includes('<div class="range-labels"><span>10%</span><span>100%</span></div>'), file + ' image quality slider labels must show 10%–100%');
   assert.ok(html.includes('id="maxImageWidth"') && html.includes('id="maxImageHeight"'), file + ' must expose image dimension limits');
   assert.ok(html.includes('shared/media-processing.js'), file + ' must load the shared image processing pipeline');
 }
