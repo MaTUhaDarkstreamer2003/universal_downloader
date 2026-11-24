@@ -213,7 +213,7 @@ async function reconcileDownloadQueue() {
   let changed = false;
   const now = Date.now();
   for (const task of items) {
-    if (task.status !== 'processing') continue;
+    if (!['processing', 'paused'].includes(task.status)) continue;
 
     const lastActivityAt = Number(task.updatedAt || task.createdAt || 0);
     const isStale = lastActivityAt > 0 && now - lastActivityAt > DOWNLOAD_QUEUE_STALE_AFTER_MS;
@@ -240,6 +240,7 @@ async function reconcileDownloadQueue() {
       }
       continue;
     }
+    task.canResume = Boolean(download.canResume);
     if (download.state === 'complete') {
       task.status = 'completed';
       task.progress = 100;
@@ -251,8 +252,11 @@ async function reconcileDownloadQueue() {
       task.error = download.error || 'Browser download interrupted';
       task.updatedAt = now;
       changed = true;
-    } else if (download.totalBytes > 0) {
-      const progress = Math.max(0, Math.min(99, Math.round(download.bytesReceived / download.totalBytes * 100)));
+    } else if (download.state === 'in_progress') {
+      const nextStatus = download.paused ? 'paused' : 'processing';
+      if (task.status !== nextStatus) { task.status = nextStatus; changed = true; }
+      const progress = download.totalBytes > 0 ? Math.max(0, Math.min(99, Math.round(download.bytesReceived / download.totalBytes * 100))) : task.progress;
+
       if (task.progress !== progress) {
         task.progress = progress;
         task.updatedAt = now;
@@ -268,7 +272,7 @@ chrome.downloads.onChanged.addListener(delta => {
   if (!Number.isInteger(delta.id)) return;
   (async () => {
     const items = await readDownloadQueue();
-    const task = items.find(item => item.downloadId === delta.id && item.status === 'processing');
+    const task = items.find(item => item.downloadId === delta.id && ['processing', 'paused'].includes(item.status));
     if (!task) return;
     if (delta.state?.current === 'complete') {
       task.status = 'completed';
@@ -277,6 +281,8 @@ chrome.downloads.onChanged.addListener(delta => {
     } else if (delta.state?.current === 'interrupted') {
       task.status = 'failed';
       task.error = delta.error?.current || 'Browser download interrupted';
+    } else if (delta.paused) {
+      task.status = delta.paused.current ? 'paused' : 'processing';
     } else if (delta.bytesReceived || delta.totalBytes) {
       const received = delta.bytesReceived?.current;
       const total = delta.totalBytes?.current;
@@ -286,6 +292,7 @@ chrome.downloads.onChanged.addListener(delta => {
     } else {
       return;
     }
+    if (delta.state?.current === 'interrupted') task.canResume = Boolean((await findBrowserDownload(delta.id))?.canResume);
     task.updatedAt = Date.now();
     await writeDownloadQueue(items);
   })().catch(error => console.warn('[Universal] Could not sync browser download state:', error));
@@ -344,6 +351,50 @@ async function clearFinishedDownloadQueue() {
   return current.length - next.length;
 }
 
+function runDownloadApi(method, downloadId) {
+  return new Promise((resolve, reject) => {
+    const api = chrome.downloads?.[method];
+    if (typeof api !== 'function') return reject(new Error('Browser download action is unavailable.'));
+    api.call(chrome.downloads, downloadId, () => {
+      const error = chrome.runtime.lastError;
+      if (error) reject(new Error(error.message));
+      else resolve(true);
+    });
+  });
+}
+
+async function controlDownloadQueueItem(id, action) {
+  const items = await readDownloadQueue();
+  const task = items.find(item => item.id === id);
+  if (!task) throw new Error('Queue task was not found.');
+  if (!Number.isInteger(task.downloadId)) throw new Error('This task has not been handed to the browser yet and cannot be controlled here.');
+  const download = await findBrowserDownload(task.downloadId);
+  if (!download) throw new Error('The browser download no longer exists.');
+
+  if (action === 'pause') {
+    if (download.state !== 'in_progress' || download.paused) throw new Error('This download cannot be paused.');
+    await runDownloadApi('pause', task.downloadId);
+    task.status = 'paused';
+  } else if (action === 'resume' || action === 'retry') {
+    const resumable = (download.state === 'in_progress' && download.paused) ||
+      (download.state === 'interrupted' && download.canResume);
+    if (!resumable) throw new Error('The browser cannot resume this download. Start it again from the extension panel.');
+    await runDownloadApi('resume', task.downloadId);
+    task.status = 'processing';
+    task.error = null;
+  } else if (action === 'cancel') {
+    if (download.state !== 'in_progress') throw new Error('This download is no longer active.');
+    await runDownloadApi('cancel', task.downloadId);
+    task.status = 'cancelled';
+    task.error = null;
+  } else {
+    throw new Error('Unsupported download action.');
+  }
+  task.updatedAt = Date.now();
+  await writeDownloadQueue(items);
+  return task;
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'download') {
     chrome.downloads.download({ url: message.url, filename: message.filename, saveAs: false, conflictAction: 'uniquify' }, (id) => {
@@ -369,6 +420,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (['pauseDownloadQueueItem', 'resumeDownloadQueueItem', 'retryDownloadQueueItem', 'cancelDownloadQueueItem'].includes(message.action)) {
+    const action = {
+      pauseDownloadQueueItem: 'pause',
+      resumeDownloadQueueItem: 'resume',
+      retryDownloadQueueItem: 'retry',
+      cancelDownloadQueueItem: 'cancel'
+    }[message.action];
+    controlDownloadQueueItem(message.id, action)
+      .then(item => sendResponse({ success: true, item }))
+      .catch(error => sendResponse({ success: false, error: String(error?.message || error) }));
+    return true;
+  }
   if (message.action === 'getDownloadQueue') {
     reconcileDownloadQueue().then(items => sendResponse({ success: true, items })).catch(error => sendResponse({ success: false, error: String(error), items: [] }));
     return true;
