@@ -302,14 +302,15 @@ chrome.downloads.onChanged.addListener(delta => {
 async function addDownloadQueueItems(items) {
   const current = await readDownloadQueue();
   const added = [];
-  const pendingKeys = new Set(current
-    .filter(existing => ['queued', 'processing', 'paused'].includes(existing.status))
-    .map(existing => `${existing.url || ''}\\n${JSON.stringify(existing.settingsSnapshot || {})}`));
+  const pendingUrls = new Set(current
+    .filter(existing => ['queued', 'processing', 'paused'].includes(existing.status) && existing.url)
+    .map(existing => normalizeQueueUrl(existing.url)).filter(Boolean));
+  let duplicateCount = 0;
   for (const input of (Array.isArray(items) ? items : []).slice(0, 5000)) {
     if (!input || (input.url && (typeof input.url !== 'string' || !/^https?:\/\//i.test(input.url))) || (!input.url && !input.filename)) continue;
-    const pendingKey = `${input.url || ''}\\n${JSON.stringify(input.settingsSnapshot || {})}`;
-    if (pendingKeys.has(pendingKey)) continue;
-    pendingKeys.add(pendingKey);
+    const normalizedUrl = input.url ? normalizeQueueUrl(input.url) : '';
+    if (normalizedUrl && pendingUrls.has(normalizedUrl)) { duplicateCount++; continue; }
+    if (normalizedUrl) pendingUrls.add(normalizedUrl);
     const now = Date.now();
     const item = {
       id: makeQueueId(),
@@ -335,7 +336,11 @@ async function addDownloadQueueItems(items) {
     added.push(item);
   }
   await writeDownloadQueue(current);
-  return added;
+  return { items: added, duplicateCount };
+}
+
+function normalizeQueueUrl(value) {
+  try { const url = new URL(value); url.hash = ''; return url.href; } catch { return ''; }
 }
 
 async function updateDownloadQueueItem(id, patch) {
@@ -358,6 +363,16 @@ async function removeDownloadQueueItem(id) {
   const next = current.filter(item => item.id !== id);
   await writeDownloadQueue(next);
   return current.length - next.length;
+}
+
+async function removeDownloadQueueItems(ids) {
+  const idSet = new Set((Array.isArray(ids) ? ids : []).filter(id => typeof id === 'string').slice(0, 5000));
+  if (!idSet.size) return 0;
+  const current = await readDownloadQueue();
+  const next = current.filter(item => !(idSet.has(item.id) && ['queued','completed','failed','cancelled'].includes(item.status)));
+  const deleted = current.length - next.length;
+  if (deleted) await writeDownloadQueue(next);
+  return deleted;
 }
 
 async function clearFinishedDownloadQueue() {
@@ -494,7 +509,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message.action === 'addDownloadQueueItems') {
-    addDownloadQueueItems(message.items).then(items => sendResponse({ success: true, items })).catch(error => sendResponse({ success: false, error: String(error), items: [] }));
+    addDownloadQueueItems(message.items).then(result => sendResponse({ success: true, items: result.items, duplicateCount: result.duplicateCount })).catch(error => sendResponse({ success: false, error: String(error), items: [], duplicateCount: 0 }));
     return true;
   }
   if (message.action === 'updateDownloadQueueItem') {
@@ -503,6 +518,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message.action === 'removeDownloadQueueItem') {
     removeDownloadQueueItem(message.id).then(deleted => sendResponse({ success: true, deleted })).catch(error => sendResponse({ success: false, error: String(error) }));
+    return true;
+  }
+  if (message.action === 'removeDownloadQueueItems') {
+    removeDownloadQueueItems(message.ids).then(deleted => sendResponse({success:true,deleted})).catch(error => sendResponse({success:false,error:String(error)}));
     return true;
   }
   if (message.action === 'clearFinishedDownloadQueue') {
