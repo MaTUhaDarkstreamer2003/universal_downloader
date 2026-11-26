@@ -147,7 +147,9 @@
     let pollTimer = null;
     let lastProgress = 0;
 
+    let rejectPlayback;
     const playbackDone = new Promise((resolve, reject) => {
+      rejectPlayback = reject;
       video.onended = () => {
         clearTimeout(pollTimer);
         resolve();
@@ -188,8 +190,9 @@
       if (!video.ended) animationFrame = requestAnimationFrame(drawFrame);
     };
 
-    recorder.start(1000);
+    recordingDone.catch(error => rejectPlayback(error));
     try {
+      recorder.start(1000);
       await Promise.race([video.play(), playbackDone]);
       drawFrame();
       await playbackDone;
@@ -227,7 +230,6 @@
     const { video, url } = loaded;
     let canvasStream = null;
     let sourceStream = null;
-    let activeRecorder = null;
 
     try {
       const metadata = { width: video.videoWidth, height: video.videoHeight };
@@ -270,12 +272,6 @@
         throwIfCancelled(options);
         if (attempt > 0) await rewindVideo(video);
 
-        activeRecorder = new MediaRecorder(canvasStream, {
-          mimeType: mime,
-          videoBitsPerSecond: videoBitrate,
-          audioBitsPerSecond: bitrates.audio
-        });
-
         const result = await recordAttempt(
           video,
           canvas,
@@ -304,9 +300,6 @@
         for (const track of sourceStream.getTracks()) {
           try { track.stop(); } catch {}
         }
-      }
-      if (activeRecorder && activeRecorder.state !== 'inactive') {
-        try { activeRecorder.stop(); } catch {}
       }
       if (canvasStream) {
         for (const track of canvasStream.getTracks()) {
