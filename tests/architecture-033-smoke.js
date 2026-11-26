@@ -16,15 +16,31 @@ assert.ok(fs.existsSync(path.join(root, 'queue.html')), 'The dedicated queue pag
 assert.ok(fs.readFileSync(path.join(root, 'queue.html'), 'utf8').includes('shared/ugoira-processing.js'), 'Queue page must load the Ugoira processor');
 assert.ok(fs.existsSync(path.join(root, 'manager.js')));
 assert.ok(fs.existsSync(path.join(root, 'shared/media-processing.js')));
+assert.ok(fs.existsSync(path.join(root, 'shared/video-processing.js')));
+assert.ok(fs.readFileSync(path.join(root, 'queue.html'), 'utf8').includes('shared/video-processing.js'), 'Queue page must load the shared video processor');
+for (const page of ['popup.html', 'sidepanel.html']) {
+  const html = fs.readFileSync(path.join(root, page), 'utf8');
+  assert.ok(html.includes('id=\"videoFormat\"') && html.includes('id=\"disableVideoLimits\"'), page + ' must expose video format and limits settings');
+  assert.ok(html.includes('shared/video-processing.js'), page + ' must load the shared video processor');
+}
 assert.ok(fs.existsSync(path.join(root, 'shared/ugoira-processing.js')));
 assert.ok(fs.readFileSync(path.join(root, 'popup.html'), 'utf8').includes('maxImageFileSize'));
 assert.ok(fs.readFileSync(path.join(root, 'popup.js'), 'utf8').includes('maxFileSizeMB'));
 assert.ok(fs.readFileSync(path.join(root, 'manager.js'), 'utf8').includes('maxFileSizeMB'));
+assert.ok(fs.readFileSync(path.join(root, 'manager.js'), 'utf8').includes('UDVideoProcessing.convertVideoBlob'), 'Queue must process videos through the shared video processor');
+assert.ok(fs.readFileSync(path.join(root, 'popup.js'), 'utf8').includes('settingsSnapshot: { image: imageSettings, video: getVideoProcessingSettings()'), 'Queue tasks must snapshot video settings');
 
 const mediaProcessing = fs.readFileSync(path.join(root, 'shared/media-processing.js'), 'utf8');
 const mediaContext = {};
 vm.runInNewContext(mediaProcessing, mediaContext, { filename: 'shared/media-processing.js' });
 const mediaApi = mediaContext.UDMediaProcessing;
+const videoProcessing = fs.readFileSync(path.join(root, 'shared/video-processing.js'), 'utf8');
+const videoContext = {};
+vm.runInNewContext(videoProcessing, videoContext, { filename: 'shared/video-processing.js' });
+const videoApi = videoContext.UDVideoProcessing;
+assert.ok(videoApi, 'Shared video processing API must be exposed');
+assert.deepEqual(JSON.parse(JSON.stringify(videoApi.normalizeVideoSettings({format:'original',maxWidth:1280,maxHeight:720,maxFileSizeMB:5,disableLimits:true}))), {format:'original',disableLimits:true,quality:85,maxWidth:0,maxHeight:0,maxFileSizeMB:0}, 'Video disable-limits must clear every video cap');
+assert.deepEqual(JSON.parse(JSON.stringify(videoApi.dimensions(3840,2160,{maxWidth:1280,maxHeight:720}))), {width:1280,height:720}, 'Video resizing must preserve aspect ratio');
 const ugoiraSource = fs.readFileSync(path.join(root, 'shared/ugoira-processing.js'), 'utf8');
 const ugoiraContext = {};
 vm.runInNewContext(ugoiraSource, ugoiraContext, { filename: 'shared/ugoira-processing.js' });
