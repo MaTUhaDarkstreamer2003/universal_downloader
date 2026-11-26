@@ -582,57 +582,75 @@
         videoTrack = stream.getVideoTracks()[0];
       }
 
-      recorder = new MediaRecorder(stream, {
-        mimeType: mime,
-        videoBitsPerSecond: bitrates.video,
-      });
-      const chunks = [];
-      const recordingDone = new Promise((resolve, reject) => {
-        recorder.ondataavailable = event => {
-          if (event.data?.size) chunks.push(event.data);
-        };
-        recorder.onerror = event => reject(event.error || new Error('GIF-to-video encoder failed.'));
-        recorder.onstop = resolve;
-      });
+      let videoBitrate = bitrates.video;
+      let bestResult = null;
+      const maxAttempts = bitrates.targetBytes > 0 ? 3 : 1;
 
-      recorder.start(1000);
-      try {
-        for (let index = 0; index < frameCount; index++) {
-          throwIfCancelled(options);
-          const decoded = await decoder.decode({ frameIndex: index });
-          context.clearRect(0, 0, canvas.width, canvas.height);
-          context.drawImage(decoded.image, 0, 0, canvas.width, canvas.height);
-          decoded.image.close();
-          requestFrame?.();
-          if (options.onProgress) {
-            Promise.resolve(options.onProgress((index + 1) / frameCount)).catch(error => {
-              console.warn('[Universal Video] GIF-to-video progress update failed:', error);
-            });
-          }
-          let remaining = delays[index];
-          while (remaining > 0) {
-            throwIfCancelled(options);
-            const slice = Math.min(100, remaining);
-            await new Promise(resolve => setTimeout(resolve, slice));
-            remaining -= slice;
-          }
-        }
-        if (recorder.state !== 'inactive') recorder.stop();
-        await recordingDone;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
         throwIfCancelled(options);
-      } catch (error) {
-        if (recorder.state !== 'inactive') {
-          try { recorder.stop(); } catch {}
+        recorder = new MediaRecorder(stream, {
+          mimeType: mime,
+          videoBitsPerSecond: videoBitrate
+        });
+        const chunks = [];
+        let recordingError = null;
+        const recordingDone = new Promise((resolve, reject) => {
+          recorder.ondataavailable = event => {
+            if (event.data?.size) chunks.push(event.data);
+          };
+          recorder.onerror = event => reject(event.error || new Error('GIF-to-video encoder failed.'));
+          recorder.onstop = resolve;
+        });
+        recordingDone.catch(error => { recordingError = error; });
+
+        try {
+          recorder.start(1000);
+          for (let index = 0; index < frameCount; index++) {
+            throwIfCancelled(options);
+            if (recordingError) throw recordingError;
+            const decoded = await decoder.decode({ frameIndex: index });
+            context.clearRect(0, 0, canvas.width, canvas.height);
+            context.drawImage(decoded.image, 0, 0, canvas.width, canvas.height);
+            decoded.image.close();
+            requestFrame?.();
+            if (options.onProgress) {
+              Promise.resolve(options.onProgress((index + 1) / frameCount)).catch(error => {
+                console.warn('[Universal Video] GIF-to-video progress update failed:', error);
+              });
+            }
+            let remaining = delays[index];
+            while (remaining > 0) {
+              throwIfCancelled(options);
+              if (recordingError) throw recordingError;
+              const slice = Math.min(100, remaining);
+              await new Promise(resolve => setTimeout(resolve, slice));
+              remaining -= slice;
+            }
+          }
+          if (recorder.state !== 'inactive') recorder.stop();
+          await recordingDone;
+          throwIfCancelled(options);
+        } catch (error) {
+          if (recorder.state !== 'inactive') {
+            try { recorder.stop(); } catch {}
+          }
+          throw error;
         }
-        throw error;
+
+        const result = new Blob(chunks, { type: mime.split(';')[0] });
+        if (!result.size) throw new Error('GIF-to-video encoder produced an empty file.');
+        bestResult = result;
+        if (!bitrates.targetBytes || result.size <= bitrates.targetBytes || attempt === maxAttempts - 1) break;
+
+        const nextBitrate = Math.max(64000, Math.floor(videoBitrate * (bitrates.targetBytes / result.size) * 0.88));
+        if (nextBitrate >= videoBitrate || videoBitrate === 64000) break;
+        videoBitrate = nextBitrate;
       }
 
-      const result = new Blob(chunks, { type: mime.split(';')[0] });
-      if (!result.size) throw new Error('GIF-to-video encoder produced an empty file.');
-      if (bitrates.targetBytes > 0 && result.size > bitrates.targetBytes) {
-        console.warn('[Universal Video] GIF-to-video output exceeded the target size.');
+      if (bitrates.targetBytes > 0 && bestResult.size > bitrates.targetBytes) {
+        console.warn('[Universal Video] GIF-to-video target size could not be met; returning the smallest encoded result.');
       }
-      return result;
+      return bestResult;
     } finally {
       try { decoder.close(); } catch {}
       if (recorder && recorder.state !== 'inactive') {
