@@ -156,7 +156,7 @@
     const media = item.media || {url:item.url,type:item.type || 'image'};
     const settings = mediaSettingsFor(item);
     const ext = getFileExtension(media.url);
-    const shouldConvert = media.mediaKind === 'ugoira' || (media.type !== 'video' && ext !== 'gif' && settings.format !== 'original');
+    const shouldConvert = media.mediaKind === 'ugoira' || (media.type !== 'video' && ext !== 'gif' && (settings.format !== 'original' || (!settings.disableLimits && (settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0))));
     const fetchPixivOriginal = isPixivImageMedia(media);
     if (!shouldConvert && !fetchPixivOriginal) return null;
     const controller = new AbortController();
