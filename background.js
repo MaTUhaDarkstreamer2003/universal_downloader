@@ -276,28 +276,25 @@ chrome.downloads.onChanged.addListener(delta => {
   if (!Number.isInteger(delta.id)) return;
   (async () => {
     const items = await readDownloadQueue();
-    const task = items.find(item => item.downloadId === delta.id && ['processing', 'paused'].includes(item.status));
-    if (!task) return;
+    const tasks = items.filter(item => item.downloadId === delta.id && ['processing', 'paused'].includes(item.status));
+    if (!tasks.length) return;
     if (delta.state?.current === 'complete') {
-      task.status = 'completed';
-      task.progress = 100;
-      task.error = null;
+      for (const task of tasks) { task.status = 'completed'; task.progress = 100; task.error = null; }
     } else if (delta.state?.current === 'interrupted') {
-      task.status = 'failed';
-      task.error = delta.error?.current || 'Browser download interrupted';
+      const browserDownload = await findBrowserDownload(delta.id);
+      for (const task of tasks) { task.status = 'failed'; task.error = delta.error?.current || 'Browser download interrupted'; task.canResume = Boolean(browserDownload?.canResume); }
     } else if (delta.paused) {
-      task.status = delta.paused.current ? 'paused' : 'processing';
+      for (const task of tasks) task.status = delta.paused.current ? 'paused' : 'processing';
     } else if (delta.bytesReceived || delta.totalBytes) {
       const received = delta.bytesReceived?.current;
       const total = delta.totalBytes?.current;
       if (Number.isFinite(received) && Number.isFinite(total) && total > 0) {
-        task.progress = Math.max(0, Math.min(99, Math.round(received / total * 100)));
+        for (const task of tasks) task.progress = Math.max(0, Math.min(99, Math.round(received / total * 100)));
       }
     } else {
       return;
     }
-    if (delta.state?.current === 'interrupted') task.canResume = Boolean((await findBrowserDownload(delta.id))?.canResume);
-    task.updatedAt = Date.now();
+    for (const task of tasks) task.updatedAt = Date.now();
     await writeDownloadQueue(items);
   })().catch(error => console.warn('[Universal] Could not sync browser download state:', error));
 });
@@ -323,6 +320,7 @@ async function addDownloadQueueItems(items) {
       type: ['image', 'video', 'gif', 'other'].includes(input.type) ? input.type : 'other',
       sourceSite: String(input.sourceSite || '').slice(0, 80),
       saveMode: input.saveMode === 'zip' ? 'zip' : 'folder',
+      batchId: String(input.batchId || makeQueueId()).slice(0, 120),
       rootName: String(input.rootName || '').slice(0, 180),
       media: input.media && typeof input.media === 'object' ? input.media : null,
       settingsSnapshot: input.settingsSnapshot && typeof input.settingsSnapshot === 'object' ? input.settingsSnapshot : null,
@@ -345,7 +343,7 @@ async function updateDownloadQueueItem(id, patch) {
   const current = await readDownloadQueue();
   const index = current.findIndex(item => item.id === id);
   if (index < 0) return null;
-  const allowed = ['status', 'progress', 'downloadId', 'attempts', 'error', 'filename'];
+  const allowed = ['status', 'progress', 'downloadId', 'attempts', 'error', 'filename', 'canResume'];
   for (const key of allowed) {
     if (!Object.prototype.hasOwnProperty.call(patch || {}, key)) continue;
     if (key === 'status' && ['completed', 'cancelled'].includes(current[index].status) && patch.status !== current[index].status) continue;
@@ -386,7 +384,29 @@ async function controlDownloadQueueItem(id, action) {
   const items = await readDownloadQueue();
   const task = items.find(item => item.id === id);
   if (!task) throw new Error('Queue task was not found.');
-  if (!Number.isInteger(task.downloadId)) throw new Error('This task has not been handed to the browser yet and cannot be controlled here.');
+
+  if (!Number.isInteger(task.downloadId)) {
+    if (action === 'pause' && task.status === 'processing') {
+      task.status = 'paused';
+    } else if (action === 'resume' && task.status === 'paused') {
+      task.status = 'queued';
+      task.error = null;
+    } else if (action === 'retry' && task.status === 'failed') {
+      task.status = 'queued';
+      task.progress = 0;
+      task.error = null;
+      task.attempts = 0;
+    } else if (action === 'cancel' && ['queued', 'processing', 'paused'].includes(task.status)) {
+      task.status = 'cancelled';
+      task.error = null;
+    } else {
+      throw new Error('This queue task cannot perform that action in its current state.');
+    }
+    task.updatedAt = Date.now();
+    await writeDownloadQueue(items);
+    return task;
+  }
+
   const download = await findBrowserDownload(task.downloadId);
   if (!download) throw new Error('The browser download no longer exists.');
 
@@ -397,7 +417,7 @@ async function controlDownloadQueueItem(id, action) {
   } else if (action === 'resume' || action === 'retry') {
     const resumable = (download.state === 'in_progress' && download.paused) ||
       (download.state === 'interrupted' && download.canResume);
-    if (!resumable) throw new Error('The browser cannot resume this download. Start it again from the extension panel.');
+    if (!resumable) throw new Error('The browser cannot resume this download. Start it again from the queue.');
     await runDownloadApi('resume', task.downloadId);
     task.status = 'processing';
     task.error = null;
@@ -469,6 +489,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message.action === 'clearFinishedDownloadQueue') {
     clearFinishedDownloadQueue().then(deleted => sendResponse({ success: true, deleted })).catch(error => sendResponse({ success: false, error: String(error) }));
+    return true;
+  }
+  if (message.action === 'releaseQueueRunner') {
+    (async () => {
+      const items = await readDownloadQueue();
+      const ids = new Set(Array.isArray(message.ids) ? message.ids : []);
+      let changed = 0;
+      for (const item of items) {
+        if (ids.has(item.id) && item.status === 'processing' && !Number.isInteger(item.downloadId)) {
+          item.status = 'queued'; item.progress = 0; item.updatedAt = Date.now(); changed++;
+        }
+      }
+      if (changed) await writeDownloadQueue(items);
+      sendResponse({ success: true, changed });
+    })().catch(error => sendResponse({ success: false, error: String(error) }));
     return true;
   }
 
