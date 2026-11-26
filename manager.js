@@ -98,7 +98,10 @@
     const settings = mediaSettingsFor(item);
     let variant = 'original';
     if (media.mediaKind === 'ugoira') variant = 'webm';
-    else if (media.type === 'video') variant = 'mp4';
+    else if (media.type === 'video') {
+      const v=globalThis.UDVideoProcessing?.normalizeVideoSettings(item.settingsSnapshot?.video||{})||{format:'original',quality:85,maxWidth:0,maxHeight:0,maxFileSizeMB:0};
+      variant=[v.format,v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
+    }
     else if (getFileExtension(media.url) !== 'gif' && (settings.format !== 'original' || (!settings.disableLimits && (settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0)))) {
       variant = settings.format;
       const customQuality = settings.format !== 'png' && settings.quality !== 92;
@@ -157,7 +160,7 @@
     const settings = mediaSettingsFor(item);
     const ext = getFileExtension(media.url);
     const videoSettings=globalThis.UDVideoProcessing?.normalizeVideoSettings(item.settingsSnapshot?.video||{})||{format:'original',disableLimits:false,maxWidth:0,maxHeight:0,maxFileSizeMB:0};
-    const isVideo=media.type==='video';
+    const isVideo=media.type==='video'&&media.mediaKind!=='ugoira';
     const shouldProcessVideo=isVideo&&(videoSettings.format!=='original'||(!videoSettings.disableLimits&&(videoSettings.maxWidth>0||videoSettings.maxHeight>0||videoSettings.maxFileSizeMB>0)));
     const shouldConvert = shouldProcessVideo || media.mediaKind === 'ugoira' || (media.type !== 'video' && ext !== 'gif' && (settings.format !== 'original' || (!settings.disableLimits && (settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0))));
     const fetchPixivOriginal = isPixivImageMedia(media);
