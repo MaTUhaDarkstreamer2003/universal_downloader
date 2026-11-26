@@ -124,7 +124,7 @@
 
     const settings = mediaSettingsFor(item);
     const ext = getFileExtension(media.url);
-    const shouldConvert = media.type !== 'video' && ext !== 'gif' && settings.format !== 'original';
+    const shouldConvert = media.mediaKind === 'ugoira' || (media.type !== 'video' && ext !== 'gif' && settings.format !== 'original');
     if (!shouldConvert) return null;
     const controller = new AbortController();
     activeControllers.set(item.id, controller);
