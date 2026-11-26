@@ -14,7 +14,7 @@ async function convertVideoBlob(blob,input,options={}){
  const s=normalizeVideoSettings(input);check(options);
  if(s.disableLimits&&s.format==='original')return blob;
  if(s.format==='gif')throw new Error('GIF encoding is not available in this build yet. Original GIF files are kept unchanged.');
- let url=URL.createObjectURL(blob),video=document.createElement('video');
+ let url=URL.createObjectURL(blob),video=document.createElement('video'),stream=null,recorder=null,raf=0;
  try{
   video.preload='auto';video.muted=true;video.playsInline=true;video.src=url;
   await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(new Error('Timed out reading video metadata.')),20000);video.onloadedmetadata=()=>{clearTimeout(t);resolve();};video.onerror=()=>{clearTimeout(t);reject(new Error('The browser cannot decode this video format.'));};video.load();});
@@ -26,16 +26,16 @@ async function convertVideoBlob(blob,input,options={}){
   if(!mime)throw new Error(outputFormat==='mp4'?'MP4 encoding is not supported by this browser. Choose WebM or Original.':'The browser cannot encode this original video container.');
   const size=dimensions(meta.width,meta.height,s),canvas=document.createElement('canvas');canvas.width=size.width;canvas.height=size.height;
   const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Could not create video processing canvas.');
-  const stream=canvas.captureStream(30);let sourceStream=null;
+  stream=canvas.captureStream(30);let sourceStream=null;
   try{sourceStream=video.captureStream?.()||video.mozCaptureStream?.();}catch{}
   if(sourceStream)for(const track of sourceStream.getAudioTracks())stream.addTrack(track);
   const duration=Math.max(0.1,video.duration||1),target=s.maxFileSizeMB>0?s.maxFileSizeMB*1048576:0;
   const audioRate=128000,quality=s.quality/100;
   let videoRate=Math.max(64000,Math.min(18000000,size.width*size.height*5*quality));
   if(target)videoRate=Math.max(64000,Math.min(videoRate,target*8/duration*.88-audioRate));
-  const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:videoRate,audioBitsPerSecond:audioRate}),chunks=[];
+  recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:videoRate,audioBitsPerSecond:audioRate}),chunks=[];
   const done=new Promise((resolve,reject)=>{recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};recorder.onerror=e=>reject(e.error||new Error('Video encoder failed.'));recorder.onstop=resolve;});
-  let last=0,raf=0;
+  let last=0;
   const draw=()=>{if(options.shouldCancel?.()){if(recorder.state!=='inactive')recorder.stop();return;}if(video.readyState>=2)ctx.drawImage(video,0,0,size.width,size.height);const progress=video.duration?video.currentTime/video.duration:0;if(options.onProgress&&progress-last>=.025){last=progress;options.onProgress(progress);}if(!video.ended)raf=requestAnimationFrame(draw);};
   recorder.start(1000);await video.play();draw();
   await new Promise((resolve,reject)=>{video.onended=resolve;video.onerror=()=>reject(new Error('Video playback failed during conversion.'));const poll=()=>{if(options.shouldCancel?.()){if(recorder.state!=='inactive')recorder.stop();reject(Object.assign(new Error('Video processing was cancelled.'),{name:'PBD_CANCELLED'}));return;}if(!video.ended)setTimeout(poll,150);};poll();});
@@ -43,7 +43,7 @@ async function convertVideoBlob(blob,input,options={}){
   const result=new Blob(chunks,{type:mime.split(';')[0]});if(!result.size)throw new Error('Video encoder produced an empty file.');
   if(target&&result.size>target)console.warn('[Universal Video] Target size exceeded; browser bitrate is approximate.');
   return result;
- }finally{try{video.pause();}catch{}URL.revokeObjectURL(url);}
+ }finally{try{video.pause();}catch{}if(recorder&&recorder.state!=='inactive'){try{recorder.stop();}catch{}}if(stream)for(const track of stream.getTracks())try{track.stop();}catch{}URL.revokeObjectURL(url);}
 }
 globalThis.UDVideoProcessing=Object.freeze({DEFAULTS,normalizeVideoSettings,dimensions,needsProcessing,supportedMime,convertVideoBlob});
 })();
