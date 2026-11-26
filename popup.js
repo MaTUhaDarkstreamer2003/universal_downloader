@@ -422,7 +422,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const filenamePattern = getFilenamePattern();
       const saveMode = currentSaveMode;
       const items = selectedPins.map((pin, index) => {
-        const folderPath = getMediaFolderPath(rootName, pin).replace(/^\\/+/, '').replace(/\\/+/g, '/');
+        const folderPath = getMediaFolderPath(rootName, pin).split('/').filter(Boolean).join('/');
         const extension = getExtensionForDownload(pin, imageSettings);
         const filename = `${folderPath}/${buildFilenameStem(pin, index + 1)}.${extension}`;
         let sourceSite = '';
@@ -448,7 +448,7 @@ document.addEventListener('DOMContentLoaded', () => {
       console.error('[Universal] Could not add selected media to queue:', error);
       if (statusDiv) { statusDiv.className = 'status error'; statusDiv.textContent = '❌ ' + (error?.message || String(error)); }
     } finally {
-      queueSelectedBtn.disabled = false;
+      updateSelectionInfo();
     }
   });
 
@@ -1170,8 +1170,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateSelectionInfo() {
-    if (!selectionInfo) return;
-    selectionInfo.textContent = t('selectedSummary', { selected: getSelectedPins().length, total: allPins.length });
+    const selectedCount = getSelectedPins().length;
+    if (selectionInfo) selectionInfo.textContent = t('selectedSummary', { selected: selectedCount, total: allPins.length });
+    if (queueSelectedBtn) queueSelectedBtn.disabled = selectedCount === 0 || Boolean(currentJob) || analysisInProgress;
   }
 
   function updateBoardStats(stats, validCount, downloadCount, hasHistory) {
