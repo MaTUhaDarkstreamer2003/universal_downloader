@@ -104,7 +104,7 @@
         variant = [settings.format, customQuality ? 'q' + settings.quality : '', settings.maxWidth ? 'w' + settings.maxWidth : '', settings.maxHeight ? 'h' + settings.maxHeight : ''].filter(Boolean).join('_');
       }
     }
-    return {...media, variant};
+    return {...media, sourceSite:item.sourceSite || media.sourceSite || '', variant};
   }
   function mediaSettingsFor(item) {
     const settings = item.settingsSnapshot?.image || {};
@@ -179,10 +179,18 @@
       await patchTask(item.id,{status:'processing',progress:0,attempts:(item.attempts || 0)+1,error:null,downloadId:null});
       await beginHistory(item); historyStarted = true;
       const state = await getTaskNow(item.id);
-      if (!state || state.status === 'cancelled' || state.status === 'paused') return;
+      if (!state || state.status === 'paused') return;
+      if (state.status === 'cancelled') {
+        if (historyStarted) await finishHistory(item,false,item.filename,(queueUiLabels[language] || queueUiLabels.en).cancelled);
+        return;
+      }
       const blob = await fetchTaskBlob(item);
       const latest = await getTaskNow(item.id);
-      if (!latest || latest.status === 'cancelled' || latest.status === 'paused') return;
+      if (!latest || latest.status === 'paused') return;
+      if (latest.status === 'cancelled') {
+        if (historyStarted) await finishHistory(item,false,item.filename,(queueUiLabels[language] || queueUiLabels.en).cancelled);
+        return;
+      }
       let url = item.url;
       if (blob) { objectUrl = URL.createObjectURL(blob); url = objectUrl; }
       const downloadId = await startBrowserDownload(url,item.filename,false);
@@ -282,6 +290,7 @@
     const job={cancelled:false};activeZipJob=job;
     const zipWriter=buildQueueZipWriter(writable,job);
     const successful=[];
+    const usedZipNames=new Set();
     try {
       for(const item of tasks){
         if(runnerStopRequested||job.cancelled)break;
@@ -305,7 +314,15 @@
             if(state?.status==='cancelled'&&historyStarted)await finishHistory(item,false,zipEntryName(item,includeRoot),(queueUiLabels[language]||queueUiLabels.en).cancelled);
             continue;
           }
-          const name=zipEntryName(item,includeRoot);
+          let name=zipEntryName(item,includeRoot);
+          if(usedZipNames.has(name)){
+            const slash=name.lastIndexOf('/');const folder=slash>=0?name.slice(0,slash+1):'';const leaf=slash>=0?name.slice(slash+1):name;
+            const dot=leaf.lastIndexOf('.');const stem=dot>0?leaf.slice(0,dot):leaf;const ext=dot>0?leaf.slice(dot):'';
+            let suffix=2;let candidate=folder+stem+' ('+suffix+')'+ext;
+            while(usedZipNames.has(candidate)){suffix++;candidate=folder+stem+' ('+suffix+')'+ext;}
+            name=candidate;
+          }
+          usedZipNames.add(name);
           await zipWriter.addFile(name,sourceBlob);
           successful.push({item,historyStarted,entryName:name});
         } catch(error) {
