@@ -102,8 +102,8 @@
     else if (getFileExtension(media.url) !== 'gif' && settings.format !== 'original') {
       variant = settings.format;
       const customQuality = settings.format !== 'png' && settings.quality !== 92;
-      if (customQuality || settings.maxWidth > 0 || settings.maxHeight > 0) {
-        variant = [settings.format, customQuality ? 'q' + settings.quality : '', settings.maxWidth ? 'w' + settings.maxWidth : '', settings.maxHeight ? 'h' + settings.maxHeight : ''].filter(Boolean).join('_');
+      if (customQuality || settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0) {
+        variant = [settings.format, customQuality ? 'q' + settings.quality : '', settings.maxWidth ? 'w' + settings.maxWidth : '', settings.maxHeight ? 'h' + settings.maxHeight : '', settings.maxFileSizeMB > 0 && settings.format !== 'png' ? 's' + settings.maxFileSizeMB + 'mb' : ''].filter(Boolean).join('_');
       }
     }
     return {...media, sourceSite:item.sourceSite || media.sourceSite || '', variant};
@@ -112,7 +112,7 @@
     const settings = item.settingsSnapshot?.image || {};
     return globalThis.UDMediaProcessing?.normalizeImageSettings
       ? globalThis.UDMediaProcessing.normalizeImageSettings(settings)
-      : {format:settings.format || 'original',quality:Number(settings.quality) || 92,maxWidth:Number(settings.maxWidth) || 0,maxHeight:Number(settings.maxHeight) || 0};
+      : {format:settings.format || 'original',quality:Number(settings.quality) || 92,maxWidth:Number(settings.maxWidth) || 0,maxHeight:Number(settings.maxHeight) || 0,maxFileSizeMB:Number(settings.maxFileSizeMB) || 0};
   }
   async function historyAction(action, media, successOrExtra = {}, extra = {}) {
     const payload = typeof successOrExtra === 'boolean' ? {success:successOrExtra, ...extra} : successOrExtra;
