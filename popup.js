@@ -875,6 +875,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (unselectVideosBtn) unselectVideosBtn.disabled = true;
         if (unselectImagesBtn) unselectImagesBtn.disabled = true;
       }
+      updateSelectionInfo();
     }
   }
 
@@ -996,6 +997,7 @@ document.addEventListener('DOMContentLoaded', () => {
             stopBtn.textContent = t('stopButton') || '⏹ Стоп';
           }
       }
+      updateSelectionInfo();
     }
   }
 
