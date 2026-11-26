@@ -83,18 +83,18 @@ assert.ok(managerHtml.includes('<script src="manager.js"></script>'));
 assert.ok(managerJs.includes("action:'getDownloadQueue'"));
 assert.ok(managerJs.includes("action:'clearFinishedDownloadQueue'"));
 assert.ok(managerJs.includes('function groupQueueItems(items)'), 'Queue UI must group media by selection batch');
-assert.ok(managerJs.includes("data-batch-action=\'pause\'"), 'Grouped queue entries must expose batch pause controls');
+assert.ok(managerJs.includes('data-batch-action="pause"'), 'Grouped queue entries must expose batch pause controls');
 assert.ok(managerJs.includes("async function processFolderTask(item)"), 'Queue runner must execute folder-mode tasks');
 assert.ok(managerJs.includes("async function processZipTasks(tasks, pickerPromise)"), 'Queue runner must execute ZIP-mode tasks');
 assert.ok(managerJs.includes("startQueueBtn').addEventListener('click', startQueueFromClick"), 'Queue page must expose a start-all action');
 assert.ok(managerJs.includes("stopQueueBtn').addEventListener('click', stopQueueFromClick"), 'Queue page must expose a stop action');
 assert.ok(managerJs.includes("markHistoryResult"), 'Queue runner must update download history');
 assert.ok(background.includes("if (message.action === 'releaseQueueRunner')"), 'Closing the queue page must release pre-download tasks');
-assert.ok(managerJs.includes("group.tasks.filter(task => task.status === 'processing')"), 'Batch controls must target eligible underlying tasks');
-assert.ok(managerJs.includes("data-batch-id=\'"), 'Rendered queue cards must retain their batch identity');
+assert.ok(managerJs.includes("if (action === 'pause') return task.status === 'processing'"), 'Batch controls must target eligible underlying tasks');
+assert.ok(managerJs.includes('data-batch-id="'), 'Rendered queue cards must retain their batch identity');
 
-assert.ok(managerJs.includes("data-batch-action=\'retry\'"), 'Manager must render batch retry controls for failures');
-assert.ok(managerJs.includes("data-batch-action=\'cancel\'"), 'Manager must render batch cancel controls');
+assert.ok(managerJs.includes('data-batch-action="retry"'), 'Manager must render batch retry controls for failures');
+assert.ok(managerJs.includes('data-batch-action="cancel"'), 'Manager must render batch cancel controls');
 assert.ok(managerJs.includes("removeDownloadQueueItem"), 'Manager must allow removing finished task records');
 
 assert.ok(managerJs.includes('escapeHtml'));
