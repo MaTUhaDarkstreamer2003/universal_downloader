@@ -1976,6 +1976,8 @@ document.addEventListener('DOMContentLoaded', () => {
   function updateVideoProcessingControls(){
     const mp4=videoFormatSelect?.querySelector('option[value="mp4"]');
     const webm=videoFormatSelect?.querySelector('option[value="webm"]');
+    if(mp4){mp4.disabled=!UDVideoProcessing.supportedMime('mp4');mp4.title=mp4.disabled?'MP4 encoding is unavailable in this browser':'';}
+    if(webm){webm.disabled=!UDVideoProcessing.supportedMime('webm');webm.title=webm.disabled?'WebM encoding is unavailable in this browser':'';}
     if(videoFormatSelect?.selectedOptions?.[0]?.disabled)videoFormatSelect.value='original';
     const s=getVideoProcessingSettings();
     if(videoQualityLabel)videoQualityLabel.textContent=t(s.format==='gif'?'gifQualityLabel':'videoQualityLabel',{value:s.quality});
