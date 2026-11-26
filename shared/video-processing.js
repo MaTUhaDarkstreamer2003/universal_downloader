@@ -483,7 +483,7 @@
           const delayMs = delays.slice(index, Math.min(frameCount, index + stride)).reduce((sum, value) => sum + value, 0);
           const delayCentiseconds = Math.max(2, Math.min(65535, Math.round(delayMs / 10)));
 
-          output.push(0x21, 0xF9, 4, 0x01);
+          output.push(0x21, 0xF9, 4, 0x09);
           writeGifWord(output, delayCentiseconds);
           output.push(0, 0);
           output.push(0x2C);
