@@ -52,11 +52,11 @@ assert.equal(mediaApi.canKeepOriginalBlob(
 assert.equal(mediaApi.canKeepOriginalBlob(
   { type: 'image/png', size: 2 * 1024 * 1024 },
   { format: 'png', quality: 100, maxFileSizeMB: 1 }
-), true, 'PNG target-size compression is ignored rather than needlessly re-encoding PNG');
+), false, 'PNG must be processed when it exceeds the requested target size');
 
 assert.deepEqual(
   JSON.parse(JSON.stringify(mediaApi.normalizeImageSettings({ format: 'webp', quality: 120, maxWidth: -5, maxHeight: 20000 }))),
-  { format: 'webp', quality: 100, maxWidth: 0, maxHeight: 16384, maxFileSizeMB: 0 }
+  { format: 'webp', disableLimits: false, quality: 100, maxWidth: 0, maxHeight: 16384, maxFileSizeMB: 0 }
 );
 assert.deepEqual(
   JSON.parse(JSON.stringify(mediaApi.calculateOutputDimensions(4000, 2000, { format: 'jpg', quality: 85, maxWidth: 1920, maxHeight: 1080 }))),
@@ -71,12 +71,12 @@ assert.deepEqual(
 
 assert.deepEqual(
   JSON.parse(JSON.stringify(mediaApi.normalizeImageSettings({ format: 'jpg', maxFileSizeMB: 2.35 }))),
-  { format: 'jpg', quality: 92, maxWidth: 0, maxHeight: 0, maxFileSizeMB: 2.4 },
+  { format: 'jpg', disableLimits: false, quality: 92, maxWidth: 0, maxHeight: 0, maxFileSizeMB: 2.4 },
   'Target file size must be normalized to tenths of a megabyte'
 );
 assert.deepEqual(
   JSON.parse(JSON.stringify(mediaApi.normalizeImageSettings({ format: 'jpg', maxFileSizeMB: 5000 }))),
-  { format: 'jpg', quality: 92, maxWidth: 0, maxHeight: 0, maxFileSizeMB: 1000 }
+  { format: 'jpg', disableLimits: false, quality: 92, maxWidth: 0, maxHeight: 0, maxFileSizeMB: 1000 }
 );
 (async () => {
   const compressed = await mediaApi.encodeWithinTargetSize(
