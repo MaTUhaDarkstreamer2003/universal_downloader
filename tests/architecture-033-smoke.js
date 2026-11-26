@@ -15,6 +15,9 @@ assert.ok(fs.existsSync(path.join(root, 'manager.html')));
 assert.ok(fs.existsSync(path.join(root, 'queue.html')), 'The dedicated queue page must exist');
 assert.ok(fs.existsSync(path.join(root, 'manager.js')));
 assert.ok(fs.existsSync(path.join(root, 'shared/media-processing.js')));
+assert.ok(fs.readFileSync(path.join(root, 'popup.html'), 'utf8').includes('maxImageFileSize'));
+assert.ok(fs.readFileSync(path.join(root, 'popup.js'), 'utf8').includes('maxFileSizeMB'));
+assert.ok(fs.readFileSync(path.join(root, 'manager.js'), 'utf8').includes('maxFileSizeMB'));
 
 const mediaProcessing = fs.readFileSync(path.join(root, 'shared/media-processing.js'), 'utf8');
 const mediaContext = {};
@@ -32,7 +35,7 @@ assert.equal(mediaApi.canKeepOriginalBlob({ type: 'image/webp' }, { format: 'web
 
 assert.deepEqual(
   JSON.parse(JSON.stringify(mediaApi.normalizeImageSettings({ format: 'webp', quality: 120, maxWidth: -5, maxHeight: 20000 }))),
-  { format: 'webp', quality: 100, maxWidth: 0, maxHeight: 16384 }
+  { format: 'webp', quality: 100, maxWidth: 0, maxHeight: 16384, maxFileSizeMB: 0 }
 );
 assert.deepEqual(
   JSON.parse(JSON.stringify(mediaApi.calculateOutputDimensions(4000, 2000, { format: 'jpg', quality: 85, maxWidth: 1920, maxHeight: 1080 }))),
@@ -44,6 +47,30 @@ assert.deepEqual(
   { width: 400, height: 300 },
   'Image resizing must not upscale'
 );
+
+assert.deepEqual(
+  JSON.parse(JSON.stringify(mediaApi.normalizeImageSettings({ format: 'jpg', maxFileSizeMB: 2.35 }))),
+  { format: 'jpg', quality: 92, maxWidth: 0, maxHeight: 0, maxFileSizeMB: 2.4 },
+  'Target file size must be normalized to tenths of a megabyte'
+);
+assert.deepEqual(
+  JSON.parse(JSON.stringify(mediaApi.normalizeImageSettings({ format: 'jpg', maxFileSizeMB: 5000 }))),
+  { format: 'jpg', quality: 92, maxWidth: 0, maxHeight: 0, maxFileSizeMB: 1000 }
+);
+(async () => {
+  const compressed = await mediaApi.encodeWithinTargetSize(
+    async quality => ({ size: quality * 1000, quality }),
+    90,
+    50000
+  );
+  assert.equal(compressed.quality, 50, 'Adaptive compression should select the highest tested quality under the target');
+  const bestEffort = await mediaApi.encodeWithinTargetSize(
+    async quality => ({ size: quality * 1000, quality }),
+    90,
+    5000
+  );
+  assert.equal(bestEffort.quality, 10, 'When the target is impossible, compression should return the minimum supported quality');
+})().catch(error => { console.error(error); process.exitCode = 1; });
 
 const background = fs.readFileSync(path.join(root, 'background.js'), 'utf8');
 new vm.Script(background, { filename: 'background.js' });
