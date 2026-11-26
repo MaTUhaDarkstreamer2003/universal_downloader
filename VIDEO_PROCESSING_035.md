@@ -60,7 +60,7 @@ The next slice should make image and video processing settings parallel rather t
 - Settings are stored locally and copied into each newly created queue task. Changing settings later does not change an existing queue task.
 - The direct folder and ZIP workflows and the standalone queue now share the same video processing module.
 - Original with no active constraints is a byte-preserving pass-through. Original with constraints attempts to re-encode into the same container when the browser supports it.
-- WebM encoding uses MediaRecorder and captures source audio tracks when available. The maximum file size is an estimated bitrate target, not a hard guarantee.
+- WebM encoding uses MediaRecorder and captures source audio tracks when available. The maximum file size is an estimated bitrate target, not a hard guarantee. The processor retries up to three encodes at lower bitrates when the first output exceeds the target.
 - MP4 is selectable only when the current browser reports a supported MediaRecorder MP4 encoder.
 - GIF output is currently disabled in the UI; original GIF downloads remain unchanged. A packaged encoder is still needed for reliable GIF output and broader MP4 compatibility.
 - When a browser cannot encode the requested source/container, the task fails with a clear error rather than saving a differently encoded file under a misleading extension.
