@@ -78,7 +78,6 @@
     if (canKeepOriginalBlob(blob, settings)) return blob;
     if (blob?.type === 'image/gif') return blob;
     const outputFormat = settings.format === 'original' ? blob.type : (settings.format === 'jpg' ? 'image/jpeg' : `image/${settings.format}`);
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(outputFormat)) throw new Error(`The browser cannot safely resize or recompress ${outputFormat || 'this image'} while preserving its original format.`);
 
     const checkCancelled = () => {
       if (options.shouldCancel?.()) {
@@ -93,6 +92,14 @@
     try {
       checkCancelled();
       let dimensions = calculateOutputDimensions(bitmap.width, bitmap.height, settings);
+      const withinSizeLimit = !settings.maxFileSizeMB || blob.size <= settings.maxFileSizeMB * 1024 * 1024;
+      if (settings.format === 'original'
+        && dimensions.width === bitmap.width
+        && dimensions.height === bitmap.height
+        && withinSizeLimit) return blob;
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(outputFormat)) {
+        throw new Error(`The browser cannot safely resize or recompress ${outputFormat || 'this image'} while preserving its original format.`);
+      }
       const canvas = document.createElement('canvas');
       canvas.width = dimensions.width;
       canvas.height = dimensions.height;
