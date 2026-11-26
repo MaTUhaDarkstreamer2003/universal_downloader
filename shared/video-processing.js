@@ -526,7 +526,7 @@
 
     const hasLimits = settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0;
     if (settings.format === 'original' && !hasLimits) return blob;
-    if (settings.format === 'gif' && !hasLimits && settings.quality === DEFAULTS.quality) return blob;
+    if (settings.format === 'gif' && !hasLimits) return blob;
     if (settings.format === 'original' || settings.format === 'gif') {
       return encodeDecodedGifAsGif(blob, settings, options);
     }
