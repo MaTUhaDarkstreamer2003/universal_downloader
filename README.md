@@ -230,3 +230,8 @@ Universal Downloader предназначен для поиска и пакет�
 Следующий этап после ручной проверки 0.31 в Edge — `0.32 Universal Scan`. Проверить загрузку расширения, сканирование по одному типичному примеру Pinterest, Pixiv, Booru и JoyReactor, выбор и скачивание файлов в папку и ZIP. Проблемы Rule34 остаются отложенными и не должны блокировать эту работу.
 
 Изменения в этом репозитории должны быть небольшими, проверяемыми и сначала попадать в `develop`.
+
+
+### Video processing (initial native-browser support)
+
+Video settings are independent from image settings and include output format, quality, maximum dimensions, maximum file size, and a disable-limits toggle. Queue tasks snapshot these settings. WebM conversion uses the browser's MediaRecorder; MP4 output is offered only if the browser supports it. GIF-to-video and video-to-GIF conversion are not yet available; original GIF downloads are preserved. Video size is a bitrate estimate and may exceed the requested target.
