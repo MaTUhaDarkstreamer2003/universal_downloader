@@ -78,7 +78,7 @@
     if (canKeepOriginalBlob(blob, settings)) return blob;
     if (blob?.type === 'image/gif') return blob;
     const outputFormat = settings.format === 'original' ? blob.type : (settings.format === 'jpg' ? 'image/jpeg' : `image/${settings.format}`);
-    if (!['image/jpeg', 'image/png', 'image/webp', 'image/bmp'].includes(outputFormat)) return blob;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(outputFormat)) throw new Error(`The browser cannot safely resize or recompress ${outputFormat || 'this image'} while preserving its original format.`);
 
     const checkCancelled = () => {
       if (options.shouldCancel?.()) {
