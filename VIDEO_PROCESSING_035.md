@@ -32,3 +32,23 @@ node --check manager.js
 node --check shared/ugoira-processing.js
 node tests/architecture-033-smoke.js
 ```
+
+
+## Next implementation target — unified media profiles
+
+The next slice should make image and video processing settings parallel rather than treating Original as an unconditional pass-through.
+
+- Output format is independent from constraints. Image output: Original/JPG/PNG/WebP. Planned video output: Original/MP4/WebM/GIF.
+- Original means preserve the source container/format. If limits are enabled, the media may still be resized or re-encoded while retaining its original format.
+- A per-media-type "Disable limits" checkbox overrides maximum width, maximum height and maximum output size. It must not disable an explicitly selected format conversion.
+- Queue tasks must snapshot both image and video settings when they are enqueued.
+- GIF animation and video audio must be preserved whenever the selected output format supports them. Converting video to GIF necessarily discards audio.
+- MP4 output and GIF encoding require a real encoder/muxer pipeline. Do not expose controls that imply conversion works until the local, on-demand encoder assets are present and tested. Do not silently fall back to saving an incorrectly named file.
+
+### Current implementation status
+
+- Image settings now allow dimension/size constraints with Original selected. Original file bytes are retained when the source already satisfies the constraints.
+- Disabling image limits zeroes only the constraints; selected output-format conversion remains active.
+- When the target file size cannot be controlled through encoder quality (PNG and Original), the current browser-based image pipeline progressively reduces dimensions as a best-effort fallback.
+- Animated GIFs remain untouched to preserve animation; their constraints are not yet processed by the image canvas pipeline.
+- Universal video format conversion and video constraints are not implemented yet. Ordinary video downloads and Ugoira's existing WebM path remain unchanged.
