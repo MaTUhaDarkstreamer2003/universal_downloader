@@ -309,7 +309,12 @@
           await zipWriter.addFile(name,sourceBlob);
           successful.push({item,historyStarted,entryName:name});
         } catch(error) {
-          if(error?.queueZipWrite) throw error;
+          if(error?.queueZipWrite) {
+            const latest=await getTaskNow(item.id).catch(()=>null);
+            if(latest?.status==='processing')await patchTask(item.id,{status:runnerStopRequested?'queued':'failed',progress:0,downloadId:null,error:runnerStopRequested?null:String(error?.message||error)});
+            if(historyStarted&&!runnerStopRequested)await finishHistory(item,false,zipEntryName(item,includeRoot),String(error?.message||error));
+            throw error;
+          }
           const latest=await getTaskNow(item.id).catch(()=>null);
           if(latest?.status==='cancelled'||latest?.status==='paused') {
             if(latest.status==='cancelled'&&historyStarted)await finishHistory(item,false,item.filename,(queueUiLabels[language]||queueUiLabels.en).cancelled);
