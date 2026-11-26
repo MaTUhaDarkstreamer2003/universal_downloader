@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const maxImageWidthInput = document.getElementById('maxImageWidth');
   const maxImageHeightInput = document.getElementById('maxImageHeight');
   const maxImageFileSizeInput = document.getElementById('maxImageFileSize');
+  const disableImageLimitsInput = document.getElementById('disableImageLimits');
   const settingsBtn = document.getElementById('settingsBtn');
   const managerBtn = document.getElementById('managerBtn');
   const queueSelectedBtn = document.getElementById('queueSelectedBtn');
@@ -303,6 +304,10 @@ document.addEventListener('DOMContentLoaded', () => {
     updateBoardStats(analysisStats, allPins.length, allPins.length, downloadHistory.length > 0);
   });
   imageQualityInput?.addEventListener('input', updateImageProcessingControls);
+  disableImageLimitsInput?.addEventListener('change', async () => {
+    await saveSetting('disableImageLimits', disableImageLimitsInput.checked);
+    updateImageProcessingControls();
+  });
   maxImageFileSizeInput?.addEventListener('change', async () => {
     const settings = getImageProcessingSettings();
     maxImageFileSizeInput.value = String(settings.maxFileSizeMB);
@@ -1802,7 +1807,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function loadSettings() {
-    const defaults = { imageFormat: 'original', imageQuality: 92, maxImageWidth: 0, maxImageHeight: 0, maxImageFileSizeMB: 0, saveMode: 'folder', previewColumns: '3', filenamePattern: 'number', customFilenamePattern: '{n}', filenameSeparator: '_', language: 'auto', booruLimit: '500' };
+    const defaults = { imageFormat: 'original', imageQuality: 92, maxImageWidth: 0, maxImageHeight: 0, maxImageFileSizeMB: 0, disableImageLimits: false, saveMode: 'folder', previewColumns: '3', filenamePattern: 'number', customFilenamePattern: '{n}', filenameSeparator: '_', language: 'auto', booruLimit: '500' };
     return new Promise((resolve) => {
       chrome.storage.local.get(defaults, async (result) => {
         currentLanguage = result.language === 'auto' ? detectBrowserLanguage() : (LOCALES[result.language] ? result.language : 'en');
@@ -1833,11 +1838,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (languageSelect) languageSelect.value = result.language === 'auto' ? 'auto' : (LOCALES[result.language] ? result.language : 'auto');
         applyLocalization();
         if (imageFormatSelect) imageFormatSelect.value = ['original', 'jpg', 'png', 'webp'].includes(result.imageFormat) ? result.imageFormat : defaults.imageFormat;
-        const imageSettings = UDMediaProcessing.normalizeImageSettings({ format: result.imageFormat, quality: result.imageQuality, maxWidth: result.maxImageWidth, maxHeight: result.maxImageHeight, maxFileSizeMB: result.maxImageFileSizeMB });
+        const imageSettings = UDMediaProcessing.normalizeImageSettings({ format: result.imageFormat, quality: result.imageQuality, maxWidth: result.maxImageWidth, maxHeight: result.maxImageHeight, maxFileSizeMB: result.maxImageFileSizeMB, disableLimits: result.disableImageLimits === true });
         if (imageQualityInput) imageQualityInput.value = String(imageSettings.quality);
         if (maxImageWidthInput) maxImageWidthInput.value = String(imageSettings.maxWidth);
         if (maxImageHeightInput) maxImageHeightInput.value = String(imageSettings.maxHeight);
         if (maxImageFileSizeInput) maxImageFileSizeInput.value = String(imageSettings.maxFileSizeMB);
+        if (disableImageLimitsInput) disableImageLimitsInput.checked = imageSettings.disableLimits;
         updateImageProcessingControls();
         currentSaveMode = ['folder', 'zip'].includes(result.saveMode) ? result.saveMode : defaults.saveMode;
         updateSaveModeButtons();
@@ -1968,19 +1974,20 @@ document.addEventListener('DOMContentLoaded', () => {
       quality: imageQualityInput?.value,
       maxWidth: maxImageWidthInput?.value,
       maxHeight: maxImageHeightInput?.value,
-      maxFileSizeMB: maxImageFileSizeInput?.value
+      maxFileSizeMB: maxImageFileSizeInput?.value,
+      disableLimits: disableImageLimitsInput?.checked === true
     });
   }
 
   function updateImageProcessingControls() {
     const settings = getImageProcessingSettings();
     if (imageQualityLabel) imageQualityLabel.textContent = t('imageQualityLabel', { value: settings.quality });
-    const isOriginal = settings.format === 'original';
-    const qualityDisabled = isOriginal || settings.format === 'png';
-    if (imageQualityInput) imageQualityInput.disabled = qualityDisabled;
-    if (maxImageWidthInput) maxImageWidthInput.disabled = isOriginal;
-    if (maxImageHeightInput) maxImageHeightInput.disabled = isOriginal;
-    if (maxImageFileSizeInput) maxImageFileSizeInput.disabled = false;
+    const limitsDisabled = settings.disableLimits;
+    const qualityDisabled = settings.format === 'png';
+    if (imageQualityInput) imageQualityInput.disabled = qualityDisabled || limitsDisabled;
+    if (maxImageWidthInput) maxImageWidthInput.disabled = limitsDisabled;
+    if (maxImageHeightInput) maxImageHeightInput.disabled = limitsDisabled;
+    if (maxImageFileSizeInput) maxImageFileSizeInput.disabled = limitsDisabled;
   }
 
   function getDownloadMedia(pin, imageSettings = null) {
@@ -2157,7 +2164,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return renderUgoiraToWebM(pin, job);
     }
     const imageSettings = job?.mediaSettings?.image || getImageProcessingSettings();
-    if (pin.type === 'video' || getExtension(pin?.url, pin?.type) === 'gif' || imageSettings.format === 'original') {
+    if (pin.type === 'video' || getExtension(pin?.url, pin?.type) === 'gif' || (imageSettings.format === 'original' && imageSettings.disableLimits)) {
       return fetchMediaBlobWithRetry(pin.url, pin.type, 3, job);
     }
     const source = await fetchMediaBlobWithRetry(pin.url, 'image', 3, job);
