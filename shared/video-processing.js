@@ -33,7 +33,7 @@ async function convertVideoBlob(blob,input,options={}){
   const audioRate=128000,quality=s.quality/100;
   let videoRate=Math.max(64000,Math.min(18000000,size.width*size.height*5*quality));
   if(target)videoRate=Math.max(64000,Math.min(videoRate,target*8/duration*.88-audioRate));
-  recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:videoRate,audioBitsPerSecond:audioRate}),chunks=[];
+  const chunks=[];recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:videoRate,audioBitsPerSecond:audioRate});
   const done=new Promise((resolve,reject)=>{recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};recorder.onerror=e=>reject(e.error||new Error('Video encoder failed.'));recorder.onstop=resolve;});
   let last=0;
   const draw=()=>{if(options.shouldCancel?.()){if(recorder.state!=='inactive')recorder.stop();return;}if(video.readyState>=2)ctx.drawImage(video,0,0,size.width,size.height);const progress=video.duration?video.currentTime/video.duration:0;if(options.onProgress&&progress-last>=.025){last=progress;Promise.resolve(options.onProgress(progress)).catch(error=>console.warn('[Universal Video] Progress update failed:',error));}if(!video.ended)raf=requestAnimationFrame(draw);};
