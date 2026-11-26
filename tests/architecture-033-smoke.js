@@ -13,8 +13,10 @@ assert.ok(!manifest.permissions.includes('tabs'), 'Manager tab reuse should not 
 assert.ok(!manifest.permissions.includes('alarms'), 'No unused alarms permission should be requested');
 assert.ok(fs.existsSync(path.join(root, 'manager.html')));
 assert.ok(fs.existsSync(path.join(root, 'queue.html')), 'The dedicated queue page must exist');
+assert.ok(fs.readFileSync(path.join(root, 'queue.html'), 'utf8').includes('shared/ugoira-processing.js'), 'Queue page must load the Ugoira processor');
 assert.ok(fs.existsSync(path.join(root, 'manager.js')));
 assert.ok(fs.existsSync(path.join(root, 'shared/media-processing.js')));
+assert.ok(fs.existsSync(path.join(root, 'shared/ugoira-processing.js')));
 assert.ok(fs.readFileSync(path.join(root, 'popup.html'), 'utf8').includes('maxImageFileSize'));
 assert.ok(fs.readFileSync(path.join(root, 'popup.js'), 'utf8').includes('maxFileSizeMB'));
 assert.ok(fs.readFileSync(path.join(root, 'manager.js'), 'utf8').includes('maxFileSizeMB'));
@@ -23,6 +25,11 @@ const mediaProcessing = fs.readFileSync(path.join(root, 'shared/media-processing
 const mediaContext = {};
 vm.runInNewContext(mediaProcessing, mediaContext, { filename: 'shared/media-processing.js' });
 const mediaApi = mediaContext.UDMediaProcessing;
+const ugoiraSource = fs.readFileSync(path.join(root, 'shared/ugoira-processing.js'), 'utf8');
+const ugoiraContext = {};
+vm.runInNewContext(ugoiraSource, ugoiraContext, { filename: 'shared/ugoira-processing.js' });
+assert.equal(typeof ugoiraContext.UDUgoira?.renderToWebM, 'function', 'Shared Ugoira WebM processor must be exposed');
+
 assert.ok(mediaApi, 'Shared media processing API must be exposed');
 assert.equal(mediaApi.canKeepOriginalBlob({ type: 'image/jpeg' }, { format: 'jpg', quality: 100 }), true,
   'A JPEG at 100% with no resize should not be needlessly recompressed');
@@ -174,6 +181,7 @@ assert.ok(popupJs.includes('const batchId = `queue-'), 'Enqueued tasks must reta
 assert.ok(popupJs.includes('await getStartingNumber(numberingPath)'), 'Queue filenames must continue existing per-folder numbering');
 assert.ok(popupJs.indexOf('updateSelectionInfo();') > popupJs.indexOf('let analysisInProgress = false;'), 'Selection UI must not run before popup state initialization');
 assert.ok(managerJs.includes("window.showSaveFilePicker"), 'ZIP queue execution must use a user-selected output file');
+assert.ok(managerJs.includes('UDUgoira.renderToWebM'), 'Queue runner must convert Pixiv Ugoira into WebM');
 assert.ok(managerJs.includes("function buildQueueZipWriter"), 'ZIP queue execution must stream archive data to disk');
 assert.ok(managerJs.includes("async function waitForBrowserDownload"), 'Folder queue execution must track browser download completion');
 assert.ok(managerJs.includes("historyAction('markHistoryResult'"), 'Queue execution must record success and failure in local history');

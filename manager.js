@@ -121,7 +121,7 @@
   }
   async function fetchTaskBlob(item) {
     const media = item.media || {url:item.url,type:item.type || 'image'};
-    if (media.mediaKind === 'ugoira') throw new Error((queueUiLabels[language] || queueUiLabels.en).unsupportedUgoira);
+
     const settings = mediaSettingsFor(item);
     const ext = getFileExtension(media.url);
     const shouldConvert = media.type !== 'video' && ext !== 'gif' && settings.format !== 'original';
@@ -137,6 +137,20 @@
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const source = await response.blob();
       if (!source.size) throw new Error('Empty media response.');
+      if (media.mediaKind === 'ugoira') {
+        if (!globalThis.UDUgoira?.renderToWebM) throw new Error('Ugoira processing module is not loaded.');
+        let lastProgress = 0;
+        return await globalThis.UDUgoira.renderToWebM(media, source, {
+          shouldCancel:() => controller.signal.aborted,
+          onProgress:async fraction => {
+            const progress = Math.min(94, Math.floor(Math.max(0, fraction) * 90));
+            if (progress >= lastProgress + 5) {
+              lastProgress = progress;
+              await patchTask(item.id, {progress});
+            }
+          }
+        });
+      }
       return await globalThis.UDMediaProcessing.convertImageBlob(source, settings, {shouldCancel:() => controller.signal.aborted});
     } finally {
       activeControllers.delete(item.id);
