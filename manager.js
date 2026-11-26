@@ -165,8 +165,8 @@
     const settings = mediaSettingsFor(item);
     const ext = getFileExtension(media.url);
     const videoSettings=globalThis.UDVideoProcessing?.normalizeVideoSettings(item.settingsSnapshot?.video||{})||{format:'original',disableLimits:false,maxWidth:0,maxHeight:0,maxFileSizeMB:0};
-    const isVideo=media.type==='video'&&media.mediaKind!=='ugoira';
     const isGif=ext==='gif'&&media.mediaKind!=='ugoira';
+    const isVideo=media.type==='video'&&!isGif&&media.mediaKind!=='ugoira';
     const hasVideoLimits=!videoSettings.disableLimits&&(videoSettings.maxWidth>0||videoSettings.maxHeight>0||videoSettings.maxFileSizeMB>0);
     const shouldProcessVideo=isVideo&&(videoSettings.format!=='original'||hasVideoLimits);
     const shouldProcessGif=isGif&&(videoSettings.format!=='original'||hasVideoLimits);
