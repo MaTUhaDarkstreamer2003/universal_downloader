@@ -5,7 +5,8 @@
     format: 'original',
     quality: 92,
     maxWidth: 0,
-    maxHeight: 0
+    maxHeight: 0,
+    maxFileSizeMB: 0
   });
 
   function normalizeImageSettings(input = {}) {
@@ -15,11 +16,13 @@
     const qualityValue = Number(input.quality);
     const widthValue = Number(input.maxWidth);
     const heightValue = Number(input.maxHeight);
+    const maxFileSizeValue = Number(input.maxFileSizeMB);
     return {
       format,
       quality: Number.isFinite(qualityValue) ? Math.min(100, Math.max(10, Math.round(qualityValue))) : DEFAULTS.quality,
       maxWidth: Number.isFinite(widthValue) ? Math.min(16384, Math.max(0, Math.round(widthValue))) : DEFAULTS.maxWidth,
-      maxHeight: Number.isFinite(heightValue) ? Math.min(16384, Math.max(0, Math.round(heightValue))) : DEFAULTS.maxHeight
+      maxHeight: Number.isFinite(heightValue) ? Math.min(16384, Math.max(0, Math.round(heightValue))) : DEFAULTS.maxHeight,
+      maxFileSizeMB: Number.isFinite(maxFileSizeValue) ? Math.min(1000, Math.max(0, Math.round(maxFileSizeValue * 10) / 10)) : DEFAULTS.maxFileSizeMB
     };
   }
 
@@ -39,9 +42,32 @@
   function canKeepOriginalBlob(blob, settings) {
     const normalized = normalizeImageSettings(settings);
     if (normalized.maxWidth > 0 || normalized.maxHeight > 0) return false;
+    if (normalized.maxFileSizeMB > 0 && normalized.format !== 'png' && blob?.size > normalized.maxFileSizeMB * 1024 * 1024) return false;
     const mimeByFormat = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
     if (blob?.type !== mimeByFormat[normalized.format]) return false;
     return normalized.format === 'png' || normalized.quality === 100;
+  }
+
+  async function encodeWithinTargetSize(encodeAtQuality, initialQuality, targetBytes) {
+    const first = await encodeAtQuality(initialQuality);
+    if (!targetBytes || first.size <= targetBytes || initialQuality <= 10) return first;
+
+    let low = 10;
+    let high = initialQuality - 1;
+    let bestUnderLimit = null;
+    for (let attempt = 0; low <= high && attempt < 8; attempt++) {
+      const quality = Math.floor((low + high) / 2);
+      const candidate = await encodeAtQuality(quality);
+      if (candidate.size <= targetBytes) {
+        bestUnderLimit = candidate;
+        low = quality + 1;
+      } else {
+        high = quality - 1;
+      }
+    }
+
+    if (bestUnderLimit) return bestUnderLimit;
+    return await encodeAtQuality(10);
   }
 
   async function convertImageBlob(blob, inputSettings, options = {}) {
@@ -76,8 +102,8 @@
       context.drawImage(bitmap, 0, 0, dimensions.width, dimensions.height);
 
       const mime = settings.format === 'jpg' ? 'image/jpeg' : `image/${settings.format}`;
-      const quality = settings.format === 'png' ? undefined : settings.quality / 100;
-      const converted = await new Promise((resolve, reject) => {
+      const encodeAtQuality = (qualityValue) => new Promise((resolve, reject) => {
+        const quality = settings.format === 'png' ? undefined : qualityValue / 100;
         canvas.toBlob((result) => {
           if (!result || !result.size) {
             reject(new Error(`The browser could not create ${settings.format.toUpperCase()}.`));
@@ -88,6 +114,12 @@
           }
         }, mime, quality);
       });
+      const targetBytes = ['jpg', 'webp'].includes(settings.format) && settings.maxFileSizeMB > 0
+        ? settings.maxFileSizeMB * 1024 * 1024
+        : 0;
+      const converted = targetBytes
+        ? await encodeWithinTargetSize(encodeAtQuality, settings.quality, targetBytes)
+        : await encodeAtQuality(settings.quality);
       checkCancelled();
       return converted;
     } finally {
@@ -100,6 +132,7 @@
     normalizeImageSettings,
     calculateOutputDimensions,
     canKeepOriginalBlob,
+    encodeWithinTargetSize,
     convertImageBlob
   });
 })(globalThis);
