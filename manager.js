@@ -450,7 +450,6 @@
   }
   async function refresh() {
     const list = $('queueList');
-    list.innerHTML = '<div class="empty">…</div>';
     const response = await send({action:'getDownloadQueue'});
     if (!response.success) {
       queueLoaded = false;
@@ -467,6 +466,15 @@
     $('queuedCount').textContent = groups.filter(group => group.counts.queued || group.counts.paused).length;
     $('doneCount').textContent = groups.filter(group => group.counts.completed && group.counts.completed === group.tasks.length).length;
     $('failedCount').textContent = groups.filter(group => group.counts.failed).length;
+    const overallUnits = items.reduce((sum, item) => {
+      const terminal = ['completed','failed','cancelled'].includes(item.status);
+      return sum + (terminal ? 100 : Math.max(0, Math.min(100, Number(item.progress) || 0)));
+    }, 0);
+    const overallProgress = items.length ? Math.round(overallUnits / items.length) : 0;
+    const finishedTasks = items.filter(item => ['completed','failed','cancelled'].includes(item.status)).length;
+    $('overallProgressBar').style.width = overallProgress + '%';
+    $('overallProgressTrack').setAttribute('aria-valuenow', String(overallProgress));
+    $('overallProgressText').textContent = items.length ? finishedTasks + ' / ' + items.length + ' · ' + overallProgress + '%' : '0 / 0 · 0%';
     if (!groups.length) {
       list.innerHTML = '<div class="empty">' + escapeHtml(tr('empty')) + '<br>' + escapeHtml(tr('emptyHint')) + '</div>';
       return;
@@ -525,12 +533,17 @@
       if (action === 'cancel') return ['processing','paused','queued'].includes(task.status);
       return false;
     });
-    const messageAction = action === 'remove' ? 'removeDownloadQueueItem' : action + 'DownloadQueueItem';
     const errors = [];
-    for (const task of eligible) {
-      const response = await send({action:messageAction,id:task.id});
+    if (action === 'remove') {
+      const response = await send({action:'removeDownloadQueueItems',ids:eligible.map(task => task.id)});
       if (!response.success) errors.push(response.error || 'Action failed.');
-      if (response.success && ['pause','cancel'].includes(action)) activeControllers.get(task.id)?.abort();
+    } else {
+      const messageAction = action + 'DownloadQueueItem';
+      for (const task of eligible) {
+        const response = await send({action:messageAction,id:task.id});
+        if (!response.success) errors.push(response.error || 'Action failed.');
+        if (response.success && ['pause','cancel'].includes(action)) activeControllers.get(task.id)?.abort();
+      }
     }
     if (errors.length) $('managerNotice').textContent = errors[0];
     await refresh();
