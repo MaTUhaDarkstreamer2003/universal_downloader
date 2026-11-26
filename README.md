@@ -135,7 +135,7 @@ Universal Downloader предназначен для поиска и пакет�
 
 - Скачивание исходного видео без перекодирования.
 - Сохранение оригинального GIF.
-- GIF → WebM.
+- GIF ↔ WebM/MP4 (when browser APIs support the required decoder and encoder).
 - Видео → WebM и MP4, если это поддерживается браузером и выбранным кодеком.
 - Настройки качества/битрейта, разрешения и целевого веса для видео. Вес — best-effort, с повторными попытками на меньшем битрейте.
 - Оценить FFmpeg WebAssembly для более широкой поддержки кодеков; загружать тяжёлый модуль только по запросу.
@@ -234,4 +234,4 @@ Universal Downloader предназначен для поиска и пакет�
 
 ### Video processing (initial native-browser support)
 
-Video settings are independent from image settings and include output format, quality, maximum dimensions, maximum file size, and a disable-limits toggle. Direct jobs and queue tasks snapshot these settings. WebM conversion uses the browser's MediaRecorder; MP4 output is offered only if the browser supports it. GIF conversion is disabled pending a packaged encoder; original GIF downloads are preserved. Video size is an estimated bitrate target with up to three lower-bitrate retries, and may still exceed the requested target.
+Video settings are independent from image settings and include output format, quality, maximum dimensions, maximum file size, and a disable-limits toggle. Direct jobs and queue tasks snapshot these settings. WebM conversion uses the browser's MediaRecorder; MP4 output is offered only if the browser supports it. Video-to-GIF uses a built-in 256-color palette and drops audio; GIF-to-MP4/WebM uses ImageDecoder and MediaRecorder when available. Original GIFs remain byte-preserving when no limits are active. Video size is an estimated bitrate target with up to three lower-bitrate retries, and may still exceed the requested target.
