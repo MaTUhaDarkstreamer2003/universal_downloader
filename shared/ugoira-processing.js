@@ -88,7 +88,16 @@
     if (!context) throw new Error('Could not create a canvas for Ugoira.');
     const mime = pickWebmMimeType();
     if (!mime) throw new Error('This browser does not support WebM recording.');
-    const stream = canvas.captureStream(60);
+    // Prefer explicit per-frame capture: a 60 FPS stream can miss very short
+    // Pixiv frame delays when several frames are drawn between capture ticks.
+    let stream = canvas.captureStream(0);
+    let videoTrack = stream.getVideoTracks()[0];
+    let manualFrameCapture = typeof videoTrack?.requestFrame === 'function';
+    if (!manualFrameCapture) {
+      stream.getTracks().forEach(track => track.stop());
+      stream = canvas.captureStream(60);
+      videoTrack = stream.getVideoTracks()[0];
+    }
     let recorder;
     try { recorder = new MediaRecorder(stream, { mimeType:mime, videoBitsPerSecond:Math.min(16_000_000, Math.max(6_000_000, width * height * 4)) }); }
     catch (error) { stream.getTracks().forEach(track => track.stop()); throw error; }
@@ -106,6 +115,7 @@
         throwIfCancelled(options);
         const bitmap = await createImageBitmap(frames[i].blob);
         try { context.drawImage(bitmap, 0, 0, width, height); } finally { bitmap.close(); }
+        if (manualFrameCapture) videoTrack.requestFrame();
         await waitFrameDelay(frames[i].delay, options);
         if (typeof options.onProgress === 'function') await options.onProgress((i + 1) / frames.length);
       }
