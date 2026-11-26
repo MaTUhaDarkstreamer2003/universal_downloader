@@ -307,6 +307,13 @@ async function addDownloadQueueItems(items) {
   const added = [];
   for (const input of (Array.isArray(items) ? items : []).slice(0, 5000)) {
     if (!input || (input.url && (typeof input.url !== 'string' || !/^https?:\/\//i.test(input.url))) || (!input.url && !input.filename)) continue;
+    const snapshotKey = JSON.stringify(input.settingsSnapshot || {});
+    const duplicate = current.some(existing =>
+      ['queued', 'processing', 'paused'].includes(existing.status) &&
+      existing.url === input.url &&
+      JSON.stringify(existing.settingsSnapshot || {}) === snapshotKey
+    );
+    if (duplicate) continue;
     const now = Date.now();
     const item = {
       id: makeQueueId(),
