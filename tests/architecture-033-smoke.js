@@ -12,6 +12,7 @@ assert.ok(manifest.permissions.includes('storage'));
 assert.ok(!manifest.permissions.includes('tabs'), 'Manager tab reuse should not request broad tabs permission');
 assert.ok(!manifest.permissions.includes('alarms'), 'No unused alarms permission should be requested');
 assert.ok(fs.existsSync(path.join(root, 'manager.html')));
+assert.ok(fs.existsSync(path.join(root, 'queue.html')), 'The dedicated queue page must exist');
 assert.ok(fs.existsSync(path.join(root, 'manager.js')));
 assert.ok(fs.existsSync(path.join(root, 'shared/media-processing.js')));
 
@@ -50,6 +51,8 @@ for (const action of ['getDownloadQueue', 'addDownloadQueueItems', 'updateDownlo
   assert.ok(background.includes("'" + action + "'"), 'Missing background queue action: ' + action);
 }
 assert.ok(background.includes("const DOWNLOAD_QUEUE_KEY = 'udDownloadQueueV1'"));
+assert.ok(background.includes('settingsSnapshot: input.settingsSnapshot'), 'Queue tasks must persist their settings snapshot');
+assert.ok(background.includes('media: input.media'), 'Queue tasks must persist serializable media metadata');
 assert.ok(background.includes('chrome.storage.local.get'));
 assert.ok(background.includes('chrome.storage.local.set'));
 assert.ok(background.includes('downloadQueueChanged'));
@@ -92,7 +95,8 @@ assert.ok(managerJs.includes('escapeHtml'));
 
 for (const file of ['popup.html', 'sidepanel.html']) {
   const html = fs.readFileSync(path.join(root, file), 'utf8');
-  assert.ok(html.includes('id="managerBtn"'), file + ' must expose the manager entry point');
+  assert.ok(html.includes('id="managerBtn"'), file + ' must expose the queue entry point');
+  assert.ok(html.includes('id="queueSelectedBtn"'), file + ' must expose add-selected-to-queue action');
   assert.ok(html.includes('data-i18n-title="managerTooltip"'), file + ' must localize the manager tooltip');
   assert.ok(html.includes('id="imageQuality"'), file + ' must expose image quality settings');
   assert.ok(/id="imageQuality"[^>]*type="range"[^>]*min="10"[^>]*max="100"/.test(html), file + ' image quality slider must start at 10%');
@@ -112,7 +116,9 @@ assert.ok(popupJs.includes("t('retryWaiting', {delay})"), 'Retry wait text must 
 assert.ok(popupJs.includes("en: 'Waiting {delay} ms...'"), 'Retry wait text must have an English translation');
 assert.ok(popupJs.includes("getExtension(pin?.url, pin?.type) === 'gif'"), 'Animated GIFs must bypass canvas conversion');
 assert.ok(popupJs.includes("video: { mode: 'passthrough' }"));
-assert.ok(popupJs.includes("chrome.runtime.getURL('manager.html')"));
+assert.ok(popupJs.includes("chrome.runtime.getURL('queue.html')"));
+assert.ok(popupJs.includes("action: 'addDownloadQueueItems'"));
+assert.ok(popupJs.includes('settingsSnapshot: { image: imageSettings'), 'Enqueued tasks must capture image settings and save mode');
 assert.ok(popupJs.includes("chrome.runtime.getContexts({ contextTypes: ['TAB'], documentUrls: [managerUrl] })"));
 assert.ok(popupJs.includes("chrome.tabs.update(existingTab.tabId, { active: true })"));
 assert.ok(popupJs.includes("chrome.windows.update(existingTab.windowId, { focused: true })"));
