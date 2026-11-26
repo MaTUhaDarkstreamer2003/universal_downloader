@@ -405,6 +405,131 @@
     return result;
   }
 
+  async function convertGifBlob(blob, inputSettings, options = {}) {
+    const settings = normalizeVideoSettings(inputSettings);
+    throwIfCancelled(options);
+
+    const hasLimits = settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0;
+    if (settings.format === 'original' && !hasLimits) return blob;
+    if (settings.format === 'gif' && !hasLimits) return blob;
+    if (settings.format === 'original' || settings.format === 'gif') {
+      throw new Error('Resizing or recompressing an original GIF is not available yet. Choose MP4 or WebM, or disable limits.');
+    }
+    if (typeof ImageDecoder !== 'function') {
+      throw new Error('This browser does not support animated GIF decoding (ImageDecoder).');
+    }
+
+    const decoder = new ImageDecoder({ data: await blob.arrayBuffer(), type: 'image/gif' });
+    let stream = null;
+    let recorder = null;
+
+    try {
+      await decoder.tracks.ready;
+      if (decoder.completed) await decoder.completed;
+      const selectedTrack = decoder.tracks.selectedTrack;
+      const frameCount = Math.max(1, Number(selectedTrack?.frameCount) || 0);
+      if (!frameCount) throw new Error('The GIF decoder did not report any animation frames.');
+
+      const delays = [];
+      let totalDuration = 0;
+      let sourceWidth = 0;
+      let sourceHeight = 0;
+
+      for (let index = 0; index < frameCount; index++) {
+        throwIfCancelled(options);
+        const decoded = await decoder.decode({ frameIndex: index });
+        const frame = decoded.image;
+        sourceWidth ||= frame.displayWidth || frame.codedWidth;
+        sourceHeight ||= frame.displayHeight || frame.codedHeight;
+        const delay = Math.max(20, (Number(frame.duration) || 100000) / 1000);
+        delays.push(delay);
+        totalDuration += delay;
+        frame.close();
+      }
+
+      const outputSize = calculateOutputDimensions(sourceWidth, sourceHeight, settings);
+      const canvas = document.createElement('canvas');
+      canvas.width = outputSize.width;
+      canvas.height = outputSize.height;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Could not create GIF-to-video conversion canvas.');
+
+      const mime = supportedMime(settings.format);
+      if (!mime) {
+        throw new Error(settings.format === 'mp4'
+          ? 'MP4 encoding is not supported by this browser. Choose WebM or Original.'
+          : 'WebM encoding is not supported by this browser.');
+      }
+
+      const durationSeconds = Math.max(0.1, totalDuration / 1000);
+      const bitrates = estimateBitrates(settings, durationSeconds, outputSize.width, outputSize.height);
+      const manualCapture = typeof HTMLCanvasElement !== 'undefined'
+        && typeof canvas.captureStream === 'function';
+      stream = canvas.captureStream(manualCapture ? 0 : 30);
+      const videoTrack = stream.getVideoTracks()[0];
+      const requestFrame = typeof videoTrack?.requestFrame === 'function'
+        ? () => videoTrack.requestFrame()
+        : null;
+
+      recorder = new MediaRecorder(stream, {
+        mimeType: mime,
+        videoBitsPerSecond: bitrates.video,
+        audioBitsPerSecond: 0
+      });
+      const chunks = [];
+      const recordingDone = new Promise((resolve, reject) => {
+        recorder.ondataavailable = event => {
+          if (event.data?.size) chunks.push(event.data);
+        };
+        recorder.onerror = event => reject(event.error || new Error('GIF-to-video encoder failed.'));
+        recorder.onstop = resolve;
+      });
+
+      recorder.start(1000);
+      try {
+        for (let index = 0; index < frameCount; index++) {
+          throwIfCancelled(options);
+          const decoded = await decoder.decode({ frameIndex: index });
+          context.clearRect(0, 0, canvas.width, canvas.height);
+          context.drawImage(decoded.image, 0, 0, canvas.width, canvas.height);
+          decoded.image.close();
+          requestFrame?.();
+          if (options.onProgress) {
+            Promise.resolve(options.onProgress((index + 1) / frameCount)).catch(error => {
+              console.warn('[Universal Video] GIF-to-video progress update failed:', error);
+            });
+          }
+          await new Promise(resolve => setTimeout(resolve, delays[index]));
+        }
+        if (recorder.state !== 'inactive') recorder.stop();
+        await recordingDone;
+        throwIfCancelled(options);
+      } catch (error) {
+        if (recorder.state !== 'inactive') {
+          try { recorder.stop(); } catch {}
+        }
+        throw error;
+      }
+
+      const result = new Blob(chunks, { type: mime.split(';')[0] });
+      if (!result.size) throw new Error('GIF-to-video encoder produced an empty file.');
+      if (bitrates.targetBytes > 0 && result.size > bitrates.targetBytes) {
+        console.warn('[Universal Video] GIF-to-video output exceeded the target size.');
+      }
+      return result;
+    } finally {
+      try { decoder.close(); } catch {}
+      if (recorder && recorder.state !== 'inactive') {
+        try { recorder.stop(); } catch {}
+      }
+      if (stream) {
+        for (const track of stream.getTracks()) {
+          try { track.stop(); } catch {}
+        }
+      }
+    }
+  }
+
   async function convertVideoBlob(blob, inputSettings, options = {}) {
     const settings = normalizeVideoSettings(inputSettings);
     throwIfCancelled(options);
@@ -506,6 +631,7 @@
     supportedMime,
     encodeGifLzw,
     encodeVideoAsGif,
+    convertGifBlob,
     convertVideoBlob
   });
 })();
