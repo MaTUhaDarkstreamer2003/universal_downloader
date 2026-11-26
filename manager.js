@@ -163,13 +163,14 @@
     }));
   }
   async function waitForBrowserDownload(id) {
-    while (true) {
+    while (!runnerStopRequested) {
       const download = await getBrowserDownload(id);
       if (!download) throw new Error('Browser download disappeared.');
       if (download.state === 'complete') return download;
       if (download.state === 'interrupted') throw new Error('Browser download interrupted: ' + (download.error || 'unknown error'));
       await wait(400);
     }
+    return null;
   }
   async function processFolderTask(item) {
     activeRunnerIds.add(item.id);
@@ -195,7 +196,11 @@
       if (blob) { objectUrl = URL.createObjectURL(blob); url = objectUrl; }
       const downloadId = await startBrowserDownload(url,item.filename,false);
       await patchTask(item.id,{status:'processing',downloadId,progress:0});
-      await waitForBrowserDownload(downloadId);
+      const handedOff = await getTaskNow(item.id);
+      if (handedOff?.status === 'paused') await send({action:'pauseDownloadQueueItem',id:item.id});
+      if (handedOff?.status === 'cancelled') await send({action:'cancelDownloadQueueItem',id:item.id});
+      const browserResult = await waitForBrowserDownload(downloadId);
+      if (!browserResult) return;
       await patchTask(item.id,{status:'completed',progress:100,error:null});
       await finishHistory(item,true,item.filename,null);
     } catch (error) {
