@@ -2015,16 +2015,16 @@ document.addEventListener('DOMContentLoaded', () => {
     if (pin?.mediaKind === 'ugoira') {
       return { ...pin, variant: 'webm' };
     }
-    if (pin.type === 'video') {
-      const v=UDVideoProcessing.normalizeVideoSettings(videoSettings||getVideoProcessingSettings());
-      const hasVideoProcessing=v.format!=='original'||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0;
-      const variant=[v.format,hasVideoProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
-      return {...pin,variant};
-    }
     if (getExtension(pin?.url, pin?.type) === 'gif') {
       const v=UDVideoProcessing.normalizeVideoSettings(videoSettings||getVideoProcessingSettings());
       const hasGifProcessing=v.format!=='original'||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0;
       const variant=[v.format,hasGifProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
+      return {...pin,variant};
+    }
+    if (pin.type === 'video') {
+      const v=UDVideoProcessing.normalizeVideoSettings(videoSettings||getVideoProcessingSettings());
+      const hasVideoProcessing=v.format!=='original'||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0;
+      const variant=[v.format,hasVideoProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
       return {...pin,variant};
     }
 
@@ -2164,11 +2164,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function getExtensionForDownload(pin, imageSettings = null, videoSettings = null) {
     if (pin?.mediaKind === 'ugoira') return 'webm';
-    if (pin.type === 'video') {const v=UDVideoProcessing.normalizeVideoSettings(videoSettings||getVideoProcessingSettings());return v.format==='original'?getExtension(pin.url,'video'):v.format;}
     if (getExtension(pin?.url, pin?.type) === 'gif') {
       const v=UDVideoProcessing.normalizeVideoSettings(videoSettings||getVideoProcessingSettings());
       return v.format==='original'?'gif':v.format;
     }
+    if (pin.type === 'video') {const v=UDVideoProcessing.normalizeVideoSettings(videoSettings||getVideoProcessingSettings());return v.format==='original'?getExtension(pin.url,'video'):v.format;}
     const format = UDMediaProcessing.normalizeImageSettings(imageSettings || getImageProcessingSettings()).format;
     if (format === 'jpg' || format === 'png' || format === 'webp') return format;
     return getExtension(pin.url, pin.type);
@@ -2194,8 +2194,8 @@ document.addEventListener('DOMContentLoaded', () => {
       return renderUgoiraToWebM(pin, job);
     }
     const videoSettings=job?.mediaSettings?.video||getVideoProcessingSettings();
-    if(pin.type==='video'){const source=await fetchMediaBlobWithRetry(pin.url,'video',3,job);return UDVideoProcessing.convertVideoBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});}
     if(getExtension(pin?.url,pin?.type)==='gif'){const source=await fetchMediaBlobWithRetry(pin.url,'image',3,job);return UDVideoProcessing.convertGifBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});}
+    if(pin.type==='video'){const source=await fetchMediaBlobWithRetry(pin.url,'video',3,job);return UDVideoProcessing.convertVideoBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});}
     const imageSettings = job?.mediaSettings?.image || getImageProcessingSettings();
     if (imageSettings.format === 'original' && imageSettings.disableLimits) {
       return fetchMediaBlobWithRetry(pin.url, pin.type, 3, job);
