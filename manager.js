@@ -99,11 +99,11 @@
     let variant = 'original';
     if (media.mediaKind === 'ugoira') variant = 'webm';
     else if (media.type === 'video') variant = 'mp4';
-    else if (getFileExtension(media.url) !== 'gif' && settings.format !== 'original') {
+    else if (getFileExtension(media.url) !== 'gif' && (settings.format !== 'original' || (!settings.disableLimits && (settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0)))) {
       variant = settings.format;
       const customQuality = settings.format !== 'png' && settings.quality !== 92;
       if (customQuality || settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0) {
-        variant = [settings.format, customQuality ? 'q' + settings.quality : '', settings.maxWidth ? 'w' + settings.maxWidth : '', settings.maxHeight ? 'h' + settings.maxHeight : '', settings.maxFileSizeMB > 0 && settings.format !== 'png' ? 's' + settings.maxFileSizeMB + 'mb' : ''].filter(Boolean).join('_');
+        variant = [settings.format, customQuality ? 'q' + settings.quality : '', settings.maxWidth ? 'w' + settings.maxWidth : '', settings.maxHeight ? 'h' + settings.maxHeight : '', settings.maxFileSizeMB > 0 ? 's' + settings.maxFileSizeMB + 'mb' : ''].filter(Boolean).join('_');
       }
     }
     return {...media, sourceSite:item.sourceSite || media.sourceSite || '', variant};
