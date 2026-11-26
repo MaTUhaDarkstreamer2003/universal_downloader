@@ -414,10 +414,22 @@ async function controlDownloadQueueItem(id, action) {
     if (download.state !== 'in_progress' || download.paused) throw new Error('This download cannot be paused.');
     await runDownloadApi('pause', task.downloadId);
     task.status = 'paused';
-  } else if (action === 'resume' || action === 'retry') {
+  } else if (action === 'retry') {
     const resumable = (download.state === 'in_progress' && download.paused) ||
       (download.state === 'interrupted' && download.canResume);
-    if (!resumable) throw new Error('The browser cannot resume this download. Start it again from the queue.');
+    if (resumable) {
+      await runDownloadApi('resume', task.downloadId);
+      task.status = 'processing';
+    } else {
+      task.status = 'queued';
+      task.downloadId = null;
+      task.progress = 0;
+      task.attempts = 0;
+    }
+    task.error = null;
+  } else if (action === 'resume') {
+    const resumable = download.state === 'in_progress' && download.paused;
+    if (!resumable) throw new Error('The browser cannot resume this download.');
     await runDownloadApi('resume', task.downloadId);
     task.status = 'processing';
     task.error = null;
