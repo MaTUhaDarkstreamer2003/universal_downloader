@@ -167,22 +167,28 @@
     return Uint8Array.from(output);
   }
 
-  function makeGifPalette() {
+  function makeGifPalette(preserveTransparency = false) {
     const palette = new Uint8Array(256 * 3);
-    for (let index = 0; index < 256; index++) {
-      palette[index * 3] = Math.round(((index >> 5) & 7) * 255 / 7);
-      palette[index * 3 + 1] = Math.round(((index >> 2) & 7) * 255 / 7);
-      palette[index * 3 + 2] = Math.round((index & 3) * 255 / 3);
+    for (let index = preserveTransparency ? 1 : 0; index < 256; index++) {
+      const colorIndex = preserveTransparency ? index - 1 : index;
+      palette[index * 3] = Math.round(((colorIndex >> 5) & 7) * 255 / 7);
+      palette[index * 3 + 1] = Math.round(((colorIndex >> 2) & 7) * 255 / 7);
+      palette[index * 3 + 2] = Math.round((colorIndex & 3) * 255 / 3);
     }
     return palette;
   }
 
-  function quantizeGifFrame(rgba) {
+  function quantizeGifFrame(rgba, preserveTransparency = false) {
     const indexed = new Uint8Array(rgba.length / 4);
     for (let source = 0, target = 0; source < rgba.length; source += 4, target++) {
-      indexed[target] = ((rgba[source] >> 5) << 5)
+      if (preserveTransparency && rgba[source + 3] < 128) {
+        indexed[target] = 0;
+        continue;
+      }
+      const colorIndex = ((rgba[source] >> 5) << 5)
         | ((rgba[source + 1] >> 5) << 2)
         | (rgba[source + 2] >> 6);
+      indexed[target] = preserveTransparency ? Math.min(254, colorIndex) + 1 : colorIndex;
     }
     return indexed;
   }
@@ -443,7 +449,7 @@
       canvas.height = outputSize.height;
       const context = canvas.getContext('2d');
       if (!context) throw new Error('Could not create animated GIF processing canvas.');
-      const palette = makeGifPalette();
+      const palette = makeGifPalette(true);
       let stride = Math.max(1, Math.ceil(frameCount / 1200), Math.ceil((85 - settings.quality) / 20));
       let bestResult = null;
 
@@ -472,11 +478,11 @@
           context.drawImage(decoded.image, 0, 0, canvas.width, canvas.height);
           decoded.image.close();
           const rgba = context.getImageData(0, 0, canvas.width, canvas.height).data;
-          const compressed = encodeGifLzw(quantizeGifFrame(rgba));
+          const compressed = encodeGifLzw(quantizeGifFrame(rgba, true));
           const delayMs = delays.slice(index, Math.min(frameCount, index + stride)).reduce((sum, value) => sum + value, 0);
           const delayCentiseconds = Math.max(2, Math.min(65535, Math.round(delayMs / 10)));
 
-          output.push(0x21, 0xF9, 4, 0);
+          output.push(0x21, 0xF9, 4, 0x01);
           writeGifWord(output, delayCentiseconds);
           output.push(0, 0);
           output.push(0x2C);
