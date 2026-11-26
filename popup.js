@@ -2017,7 +2017,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (getExtension(pin?.url, pin?.type) === 'gif') {
       const v=UDVideoProcessing.normalizeVideoSettings(videoSettings||getVideoProcessingSettings());
-      const hasGifProcessing=v.format!=='original'||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0;
+      const hasGifProcessing=(v.format!=='original'&&v.format!=='gif')||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0;
       const variant=[v.format,hasGifProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
       return {...pin,variant};
     }
@@ -2448,7 +2448,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const videoSettings=job?.mediaSettings?.video||getVideoProcessingSettings();
           const directOriginalVideo=pin.type==='video'&&getExtension(pin?.url,pin?.type)!=='gif'&&pin.mediaKind!=='ugoira'&&videoSettings.format==='original'&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
           const isGif=getExtension(pin?.url,pin?.type)==='gif';
-          const directOriginalGif=isGif&&videoSettings.format==='original'&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
+          const directOriginalGif=isGif&&(videoSettings.format==='original'||videoSettings.format==='gif')&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
           const directOriginalImage=pin.type!=='video'&&!isGif&&(job?.mediaSettings?.image?.format||getImageFormat())==='original'&&!(job?.mediaSettings?.image?.maxWidth||job?.mediaSettings?.image?.maxHeight||job?.mediaSettings?.image?.maxFileSizeMB);
           if (!isPixiv && (directOriginalVideo||directOriginalGif||directOriginalImage)) {
             await downloadFileWithRetry(pin.url, filename, 3, job, managerTask);
