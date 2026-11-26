@@ -2183,10 +2183,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function prepareMediaBlob(pin, job) {
-    if(pin.type==='video'){const v=job?.mediaSettings?.video||getVideoProcessingSettings();const source=await fetchMediaBlobWithRetry(pin.url,'video',3,job);return UDVideoProcessing.convertVideoBlob(source,v,{shouldCancel:()=>Boolean(job?.cancelled)});}
     if (pin?.mediaKind === 'ugoira') {
       return renderUgoiraToWebM(pin, job);
     }
+    if(pin.type==='video'){const v=job?.mediaSettings?.video||getVideoProcessingSettings();const source=await fetchMediaBlobWithRetry(pin.url,'video',3,job);return UDVideoProcessing.convertVideoBlob(source,v,{shouldCancel:()=>Boolean(job?.cancelled)});}
     const imageSettings = job?.mediaSettings?.image || getImageProcessingSettings();
     if (pin.type === 'video' || getExtension(pin?.url, pin?.type) === 'gif' || (imageSettings.format === 'original' && imageSettings.disableLimits)) {
       return fetchMediaBlobWithRetry(pin.url, pin.type, 3, job);
