@@ -14,9 +14,9 @@ async function convertVideoBlob(blob,input,options={}){
  const s=normalizeVideoSettings(input);check(options);
  if(s.disableLimits&&s.format==='original')return blob;
  if(s.format==='gif')throw new Error('GIF encoding is not available in this build yet. Original GIF files are kept unchanged.');
- let url=URL.createObjectURL(blob),video=document.createElement('video'),stream=null,recorder=null,raf=0;
+ let url=URL.createObjectURL(blob),video=document.createElement('video'),stream=null,sourceStream=null,recorder=null,raf=0;
  try{
-  video.preload='auto';video.muted=true;video.playsInline=true;video.src=url;
+  video.preload='auto';video.muted=false;video.playsInline=true;video.src=url;
   await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(new Error('Timed out reading video metadata.')),20000);video.onloadedmetadata=()=>{clearTimeout(t);resolve();};video.onerror=()=>{clearTimeout(t);reject(new Error('The browser cannot decode this video format.'));};video.load();});
   check(options);
   const meta={width:video.videoWidth,height:video.videoHeight};
@@ -26,7 +26,7 @@ async function convertVideoBlob(blob,input,options={}){
   if(!mime)throw new Error(outputFormat==='mp4'?'MP4 encoding is not supported by this browser. Choose WebM or Original.':'The browser cannot encode this original video container.');
   const size=dimensions(meta.width,meta.height,s),canvas=document.createElement('canvas');canvas.width=size.width;canvas.height=size.height;
   const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Could not create video processing canvas.');
-  stream=canvas.captureStream(30);let sourceStream=null;
+  stream=canvas.captureStream(30);
   try{sourceStream=video.captureStream?.()||video.mozCaptureStream?.();}catch{}
   if(sourceStream)for(const track of sourceStream.getAudioTracks())stream.addTrack(track);
   const duration=Math.max(0.1,video.duration||1),target=s.maxFileSizeMB>0?s.maxFileSizeMB*1048576:0;
@@ -43,7 +43,7 @@ async function convertVideoBlob(blob,input,options={}){
   const result=new Blob(chunks,{type:mime.split(';')[0]});if(!result.size)throw new Error('Video encoder produced an empty file.');
   if(target&&result.size>target)console.warn('[Universal Video] Target size exceeded; browser bitrate is approximate.');
   return result;
- }finally{try{video.pause();}catch{}if(recorder&&recorder.state!=='inactive'){try{recorder.stop();}catch{}}if(stream)for(const track of stream.getTracks())try{track.stop();}catch{}URL.revokeObjectURL(url);}
+ }finally{cancelAnimationFrame(raf);try{video.pause();}catch{}if(sourceStream)for(const track of sourceStream.getTracks())try{track.stop();}catch{}if(recorder&&recorder.state!=='inactive'){try{recorder.stop();}catch{}}if(stream)for(const track of stream.getTracks())try{track.stop();}catch{}URL.revokeObjectURL(url);}
 }
 globalThis.UDVideoProcessing=Object.freeze({DEFAULTS,normalizeVideoSettings,dimensions,needsProcessing,supportedMime,convertVideoBlob});
 })();
