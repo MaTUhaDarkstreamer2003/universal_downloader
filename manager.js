@@ -343,7 +343,7 @@
           }
           const latest=await getTaskNow(item.id).catch(()=>null);
           if(latest?.status==='cancelled'||latest?.status==='paused') {
-            if(latest.status==='cancelled'&&historyStarted)await finishHistory(item,false,item.filename,(queueUiLabels[language]||queueUiLabels.en).cancelled);
+            if(latest.status==='cancelled'&&historyStarted)await finishHistory(item,false,zipEntryName(item,includeRoot),(queueUiLabels[language]||queueUiLabels.en).cancelled);
           } else if(runnerStopRequested) {
             if(latest?.status==='processing')await patchTask(item.id,{status:'queued',progress:0,downloadId:null});
           } else {
