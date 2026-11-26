@@ -198,7 +198,11 @@
       await patchTask(item.id,{status:'processing',downloadId,progress:0});
       const handedOff = await getTaskNow(item.id);
       if (handedOff?.status === 'paused') await send({action:'pauseDownloadQueueItem',id:item.id});
-      if (handedOff?.status === 'cancelled') await send({action:'cancelDownloadQueueItem',id:item.id});
+      if (handedOff?.status === 'cancelled') {
+        await send({action:'cancelDownloadQueueItem',id:item.id});
+        if (historyStarted) await finishHistory(item,false,item.filename,(queueUiLabels[language] || queueUiLabels.en).cancelled);
+        return;
+      }
       const browserResult = await waitForBrowserDownload(downloadId);
       if (!browserResult) return;
       await patchTask(item.id,{status:'completed',progress:100,error:null});
