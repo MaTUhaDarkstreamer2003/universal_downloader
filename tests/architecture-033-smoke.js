@@ -47,12 +47,16 @@ assert.deepEqual(
 
 const background = fs.readFileSync(path.join(root, 'background.js'), 'utf8');
 new vm.Script(background, { filename: 'background.js' });
-for (const action of ['getDownloadQueue', 'addDownloadQueueItems', 'updateDownloadQueueItem', 'removeDownloadQueueItem', 'clearFinishedDownloadQueue']) {
+for (const action of ['getDownloadQueue', 'addDownloadQueueItems', 'updateDownloadQueueItem', 'removeDownloadQueueItem', 'removeDownloadQueueItems', 'clearFinishedDownloadQueue']) {
   assert.ok(background.includes("'" + action + "'"), 'Missing background queue action: ' + action);
 }
 assert.ok(background.includes("const DOWNLOAD_QUEUE_KEY = 'udDownloadQueueV1'"));
 assert.ok(background.includes('settingsSnapshot: input.settingsSnapshot'), 'Queue tasks must persist their settings snapshot');
 assert.ok(background.includes('media: input.media'), 'Queue tasks must persist serializable media metadata');
+assert.ok(background.includes('const pendingUrls = new Set('), 'Active queue tasks must prevent duplicate media URLs');
+assert.ok(background.includes('normalizeQueueUrl(input.url)'), 'Duplicate checks must normalize URLs and ignore fragments');
+assert.ok(background.includes('duplicateCount++'), 'Queue additions must report skipped duplicates');
+assert.ok(background.includes("['queued','completed','failed','cancelled'].includes(item.status)"), 'Batch removal must only remove non-active tasks');
 assert.ok(background.includes('chrome.storage.local.get'));
 assert.ok(background.includes('chrome.storage.local.set'));
 assert.ok(background.includes('downloadQueueChanged'));
@@ -83,6 +87,8 @@ assert.ok(managerHtml.includes('<script src="manager.js"></script>'));
 assert.ok(managerJs.includes("action:'getDownloadQueue'"));
 assert.ok(managerJs.includes("action:'clearFinishedDownloadQueue'"));
 assert.ok(managerJs.includes('function groupQueueItems(items)'), 'Queue UI must group media by selection batch');
+assert.ok(managerJs.includes("overallProgressBar').style.width"), 'Queue UI must render an overall progress bar');
+assert.ok(managerJs.includes("action:'removeDownloadQueueItems'"), 'Removing a batch must use one bulk background action');
 assert.ok(managerJs.includes('data-batch-action="pause"'), 'Grouped queue entries must expose batch pause controls');
 assert.ok(managerJs.includes("async function processFolderTask(item)"), 'Queue runner must execute folder-mode tasks');
 assert.ok(managerJs.includes("async function processZipTasks(tasks, pickerPromise)"), 'Queue runner must execute ZIP-mode tasks');
