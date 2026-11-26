@@ -505,6 +505,7 @@
     needsProcessing,
     supportedMime,
     encodeGifLzw,
+    encodeVideoAsGif,
     convertVideoBlob
   });
 })();
