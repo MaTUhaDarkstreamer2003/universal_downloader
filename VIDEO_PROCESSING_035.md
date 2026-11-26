@@ -25,7 +25,8 @@
 - Animated GIF input is still preserved unchanged. Its animation is not processed by the static-image canvas pipeline.
 
 ## Current limitations / next work
-- Video-to-GIF conversion is available using a built-in 3-3-2 color palette. The GIF smoothness control changes frame rate; width, height, and best-effort file-size constraints apply. Audio is necessarily discarded in GIF output. Original GIF downloads remain unchanged, and GIF-to-video conversion is not implemented yet.
+- Video-to-GIF conversion is available using a built-in 3-3-2 color palette. The GIF smoothness control changes frame rate; width, height, and best-effort file-size constraints apply. Audio is necessarily discarded in GIF output.
+- GIF-to-MP4/WebM conversion uses the browser's ImageDecoder and MediaRecorder when both are available. Original GIFs remain byte-preserving when no limits are active; with limits, they are re-encoded as GIF while preserving animation timing approximately.
 - Generic video conversion is browser-native and therefore limited to formats/codecs exposed by MediaRecorder. A packaged FFmpeg/WebAssembly build would broaden codec support, but the core is large and its licensing must be reviewed before bundling.
 - Video size targets remain best-effort; an extremely small target may be impossible without reducing dimensions or quality beyond acceptable levels.
 - Edge runtime testing is still required. Static smoke checks do not replace real media tests, especially audio preservation, cancellation, and large-file behavior.
