@@ -13,6 +13,7 @@
     pt:{start:'▶ Iniciar fila',stop:'⏹ Parar',running:'Fila em execução…',idle:'Não há tarefas pendentes.',zipName:'midias_na_fila',cancelled:'Tarefa cancelada',unsupportedUgoira:'As tarefas Ugoira ainda não podem ser iniciadas pela fila. Baixe-as pelo painel da extensão.'}
   };
   let queueCache = [];
+  let queueLoaded = false;
   let runnerActive = false;
   let runnerStopRequested = false;
   let activeRunnerIds = new Set();
@@ -375,6 +376,7 @@
   }
   async function runQueue(pickerPromise) {
     if(runnerActive)return;
+    if(!queueLoaded)return;
     runnerActive=true;runnerStopRequested=false;
     $('startQueueBtn').disabled=true;$('stopQueueBtn').disabled=false;
     $('managerNotice').textContent=(queueUiLabels[language]||queueUiLabels.en).running;
@@ -393,13 +395,13 @@
     } catch(error) {
       $('managerNotice').textContent=String(error?.message||error);
     } finally {
-      runnerActive=false;$('startQueueBtn').disabled=false;$('stopQueueBtn').disabled=true;
+      runnerActive=false;$('startQueueBtn').disabled=!queueLoaded;$('stopQueueBtn').disabled=true;
       const response=await send({action:'releaseQueueRunner',ids:Array.from(activeRunnerIds)});
       await refresh();
     }
   }
   function startQueueFromClick() {
-    if(runnerActive)return;
+    if(runnerActive||!queueLoaded)return;
     const zipTasks=queueCache.filter(item=>item.status==='queued'&&item.saveMode==='zip');
     let pickerPromise=null;
     if(zipTasks.length&&window.showSaveFilePicker){
@@ -423,9 +425,13 @@
     list.innerHTML = '<div class="empty">…</div>';
     const response = await send({action:'getDownloadQueue'});
     if (!response.success) {
+      queueLoaded = false;
+      $('startQueueBtn').disabled = true;
       list.innerHTML = '<div class="empty">' + escapeHtml(tr('loadError')) + '<br><small>' + escapeHtml(response.error || '') + '</small></div>';
       return;
     }
+    queueLoaded = true;
+    if (!runnerActive) $('startQueueBtn').disabled = false;
     const items = Array.isArray(response.items) ? response.items : [];
     queueCache = items;
     $('totalCount').textContent = items.length;
