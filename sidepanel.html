@@ -244,6 +244,7 @@
         <option value="png" data-i18n="png">PNG</option>
         <option value="webp" data-i18n="webp">WebP</option>
       </select>
+      <label style="display:flex;align-items:center;gap:6px;font-weight:500"><input id="disableImageLimits" type="checkbox" style="width:auto;margin:0"> Отключить ограничения</label>
       <label for="imageQuality" id="imageQualityLabel">Качество JPEG/WebP: 92%</label>
       <div class="range-wrap">
         <input id="imageQuality" class="preview-range" type="range" min="10" max="100" step="1" value="92">
@@ -262,9 +263,9 @@
       <div class="file-size-limit-setting">
         <label for="maxImageFileSize" data-i18n="imageMaxFileSize">Макс. размер файла в МБ (0 — без лимита)</label>
         <input id="maxImageFileSize" class="settings-input" type="number" min="0" max="1000" step="0.1" value="0">
-        <div class="settings-help" data-i18n="imageFileSizeHelp">Целевой размер для JPG/WebP. Для «Оригинал» и PNG настройка не применяется.</div>
+        <div class="settings-help" data-i18n="imageFileSizeHelp">Целевой размер: если качество не регулируется, расширение может уменьшить разрешение.</div>
       </div>
-      <div class="settings-help" data-i18n="imageProcessingHelp">Ограничения применяются только при конвертации. Пропорции сохраняются; оригинал не изменяется.</div>
+      <div class="settings-help" data-i18n="imageProcessingHelp">Ограничения действуют и для «Оригинал»: формат сохраняется, но при необходимости файл обрабатывается.</div>
     </div>
 
     <div class="settings-section">
