@@ -52,3 +52,15 @@ The next slice should make image and video processing settings parallel rather t
 - When the target file size cannot be controlled through encoder quality (PNG and Original), the current browser-based image pipeline progressively reduces dimensions as a best-effort fallback.
 - Animated GIFs remain untouched to preserve animation; their constraints are not yet processed by the image canvas pipeline.
 - Universal video format conversion and video constraints are not implemented yet. Ordinary video downloads and Ugoira's existing WebM path remain unchanged.
+
+
+## Unified video settings — initial browser-native slice
+
+- Added separate video settings: Original / MP4 / WebM / GIF, quality, maximum width, maximum height, maximum file size, and a disable-limits checkbox.
+- Settings are stored locally and copied into each newly created queue task. Changing settings later does not change an existing queue task.
+- The direct folder and ZIP workflows and the standalone queue now share the same video processing module.
+- Original with no active constraints is a byte-preserving pass-through. Original with constraints attempts to re-encode into the same container when the browser supports it.
+- WebM encoding uses MediaRecorder and captures source audio tracks when available. The maximum file size is an estimated bitrate target, not a hard guarantee.
+- MP4 is selectable only when the current browser reports a supported MediaRecorder MP4 encoder.
+- GIF output is currently disabled in the UI; original GIF downloads remain unchanged. A packaged encoder is still needed for reliable GIF output and broader MP4 compatibility.
+- When a browser cannot encode the requested source/container, the task fails with a clear error rather than saving a differently encoded file under a misleading extension.
