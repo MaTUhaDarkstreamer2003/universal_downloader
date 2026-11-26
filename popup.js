@@ -1972,7 +1972,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function getVideoProcessingSettings(){return UDVideoProcessing.normalizeVideoSettings({format:videoFormatSelect?.value,quality:videoQualityInput?.value,maxWidth:maxVideoWidthInput?.value,maxHeight:maxVideoHeightInput?.value,maxFileSizeMB:maxVideoFileSizeInput?.value,disableLimits:disableVideoLimitsInput?.checked===true});}
-  function updateVideoProcessingControls(){const s=getVideoProcessingSettings();if(videoQualityLabel)videoQualityLabel.textContent=t('videoQualityLabel',{value:s.quality});for(const e of [maxVideoWidthInput,maxVideoHeightInput,maxVideoFileSizeInput])if(e)e.disabled=s.disableLimits;const mp4=videoFormatSelect?.querySelector('option[value="mp4"]');if(mp4){mp4.disabled=!UDVideoProcessing.supportedMime('mp4');mp4.title=mp4.disabled?'MP4 encoding is unavailable in this browser':'';}}
+  function updateVideoProcessingControls(){const s=getVideoProcessingSettings();if(videoQualityLabel)videoQualityLabel.textContent=t('videoQualityLabel',{value:s.quality});for(const e of [maxVideoWidthInput,maxVideoHeightInput,maxVideoFileSizeInput])if(e)e.disabled=s.disableLimits;const mp4=videoFormatSelect?.querySelector('option[value="mp4"]');if(mp4){mp4.disabled=!UDVideoProcessing.supportedMime('mp4');mp4.title=mp4.disabled?'MP4 encoding is unavailable in this browser':'';}const gif=videoFormatSelect?.querySelector('option[value="gif"]');if(gif){gif.disabled=true;gif.title='GIF encoding is not available in this build yet';}}
   function getImageFormat() {
     return imageFormatSelect?.value || 'original';
   }
@@ -2004,7 +2004,9 @@ document.addEventListener('DOMContentLoaded', () => {
       return { ...pin, variant: 'webm' };
     }
     if (pin.type === 'video') {
-      return { ...pin, variant: 'mp4' };
+      const v=getVideoProcessingSettings();
+      const variant=[v.format,v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
+      return {...pin,variant};
     }
     if (getExtension(pin?.url, pin?.type) === 'gif') {
       return { ...pin, variant: 'original' };
