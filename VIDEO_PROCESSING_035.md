@@ -51,7 +51,7 @@ The next slice should make image and video processing settings parallel rather t
 - Disabling image limits zeroes only the constraints; selected output-format conversion remains active.
 - When the target file size cannot be controlled through encoder quality (PNG and Original), the current browser-based image pipeline progressively reduces dimensions as a best-effort fallback.
 - Animated GIFs remain untouched to preserve animation; their constraints are not yet processed by the image canvas pipeline.
-- Universal video format conversion and video constraints are not implemented yet. Ordinary video downloads and Ugoira's existing WebM path remain unchanged.
+- Ordinary video processing now has a browser-native MediaRecorder path for WebM and for MP4 only when the browser exposes an MP4 encoder. Video dimensions and best-effort file-size limits are applied in direct and queue workflows. GIF conversion and broad codec compatibility remain unimplemented.
 
 
 ## Unified video settings — initial browser-native slice
