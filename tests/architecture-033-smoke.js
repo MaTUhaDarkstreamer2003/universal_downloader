@@ -31,6 +31,8 @@ vm.runInNewContext(ugoiraSource, ugoiraContext, { filename: 'shared/ugoira-proce
 assert.equal(typeof ugoiraContext.UDUgoira?.renderToWebM, 'function', 'Shared Ugoira WebM processor must be exposed');
 
 assert.ok(mediaApi, 'Shared media processing API must be exposed');
+assert.deepEqual(JSON.parse(JSON.stringify(mediaApi.normalizeImageSettings({format:'original',maxWidth:1200,maxHeight:800,maxFileSizeMB:2,disableLimits:true}))), {format:'original',disableLimits:true,quality:92,maxWidth:0,maxHeight:0,maxFileSizeMB:0}, 'Disable limits must override every image constraint');
+assert.equal(mediaApi.canKeepOriginalBlob({type:'image/jpeg',size:2*1024*1024},{format:'original',maxFileSizeMB:1}), false, 'Original format must still process an image that exceeds its size limit');
 assert.equal(mediaApi.canKeepOriginalBlob({ type: 'image/jpeg' }, { format: 'jpg', quality: 100 }), true,
   'A JPEG at 100% with no resize should not be needlessly recompressed');
 assert.equal(mediaApi.canKeepOriginalBlob({ type: 'image/jpeg' }, { format: 'jpg', quality: 100, maxWidth: 1200 }), false,
@@ -160,6 +162,7 @@ for (const file of ['popup.html', 'sidepanel.html']) {
   assert.ok(/id="imageQuality"[^>]*type="range"[^>]*min="10"[^>]*max="100"/.test(html), file + ' image quality slider must start at 10%');
   assert.ok(html.includes('<div class="range-labels"><span>10%</span><span>100%</span></div>'), file + ' image quality slider labels must show 10%–100%');
   assert.ok(html.includes('id="maxImageWidth"') && html.includes('id="maxImageHeight"'), file + ' must expose image dimension limits');
+  assert.ok(html.includes('id="disableImageLimits"'), file + ' must expose disable-limits checkbox');
   assert.ok(html.includes('shared/media-processing.js'), file + ' must load the shared image processing pipeline');
 }
 const popupJs = fs.readFileSync(path.join(root, 'popup.js'), 'utf8');
@@ -168,6 +171,7 @@ assert.ok(popupJs.includes("getElementById('managerBtn')"));
 assert.ok(popupJs.includes("saveSetting('imageQuality', settings.quality)"));
 assert.ok(popupJs.includes("saveSetting('maxImageWidth', settings.maxWidth)"));
 assert.ok(popupJs.includes("saveSetting('maxImageHeight', settings.maxHeight)"));
+assert.ok(popupJs.includes("saveSetting('disableImageLimits', disableImageLimitsInput.checked)"));
 assert.ok(popupJs.includes('UDMediaProcessing.convertImageBlob'));
 assert.ok(mediaProcessing.includes('Math.max(10, Math.round(qualityValue))'), 'JPEG/WebP quality must support values down to 10%');
 assert.ok(popupJs.includes("t('retryWaiting', {delay})"), 'Retry wait text must use localization');
