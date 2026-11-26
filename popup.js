@@ -1984,7 +1984,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (imageQualityLabel) imageQualityLabel.textContent = t('imageQualityLabel', { value: settings.quality });
     const limitsDisabled = settings.disableLimits;
     const qualityDisabled = settings.format === 'png';
-    if (imageQualityInput) imageQualityInput.disabled = qualityDisabled || limitsDisabled;
+    if (imageQualityInput) imageQualityInput.disabled = qualityDisabled;
     if (maxImageWidthInput) maxImageWidthInput.disabled = limitsDisabled;
     if (maxImageHeightInput) maxImageHeightInput.disabled = limitsDisabled;
     if (maxImageFileSizeInput) maxImageFileSizeInput.disabled = limitsDisabled;
