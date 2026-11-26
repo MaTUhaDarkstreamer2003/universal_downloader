@@ -182,6 +182,10 @@ assert.ok(popupJs.includes('await getStartingNumber(numberingPath)'), 'Queue fil
 assert.ok(popupJs.indexOf('updateSelectionInfo();') > popupJs.indexOf('let analysisInProgress = false;'), 'Selection UI must not run before popup state initialization');
 assert.ok(managerJs.includes("window.showSaveFilePicker"), 'ZIP queue execution must use a user-selected output file');
 assert.ok(managerJs.includes('UDUgoira.renderToWebM'), 'Queue runner must convert Pixiv Ugoira into WebM');
+assert.ok(managerJs.includes('fetchPixivOriginal'), 'Folder queue must fetch Pixiv originals as blobs instead of handing the remote URL to the browser');
+assert.ok(managerJs.includes('validatePixivImageBlob'), 'Queue must reject Pixiv HTML/error responses instead of saving them as image files');
+assert.ok(managerJs.includes('fetchQueueSourceBlob(media'), 'Queue ZIP and folder paths must share the safe media fetch helper');
+
 assert.ok(managerJs.includes("media.mediaKind === 'ugoira' ||"), 'Ugoira conversion must run even though Ugoira is classified as video');
 assert.ok(managerJs.includes("function buildQueueZipWriter"), 'ZIP queue execution must stream archive data to disk');
 assert.ok(managerJs.includes("async function waitForBrowserDownload"), 'Folder queue execution must track browser download completion');

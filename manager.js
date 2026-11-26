@@ -119,24 +119,51 @@
     const response = await send({action, media, ...(payload || {})});
     if (!response.success) throw new Error(response.error || 'Could not update download history.');
   }
+  function isPixivImageMedia(media) {
+    if (!media || media.mediaKind === 'ugoira' || media.type === 'video') return false;
+    try { return /(^|\.)pximg\.net$/i.test(new URL(media.url).hostname); }
+    catch { return false; }
+  }
+  async function validatePixivImageBlob(blob, response) {
+    const contentType = String(response?.headers?.get('content-type') || blob?.type || '').toLowerCase();
+    if (contentType.includes('text/html') || contentType.includes('application/xhtml')) {
+      throw new Error('Pixiv вернул HTML вместо изображения (возможно, отказ в доступе). Файл не будет сохранён.');
+    }
+    if (contentType.startsWith('image/')) return;
+    const b = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+    const jpeg = b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+    const png = b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
+    const gif = b.length >= 6 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46;
+    const webp = b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50;
+    const avif = b.length >= 12 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70 && ['avif','avis'].includes(String.fromCharCode(...b.slice(8, 12)));
+    if (!jpeg && !png && !gif && !webp && !avif) {
+      throw new Error('Pixiv вернул неизвестный формат вместо изображения. Ответ не будет сохранён.');
+    }
+  }
+  async function fetchQueueSourceBlob(media, signal) {
+    let response = await fetch(media.url, {credentials:'omit',cache:'no-store',signal});
+    if (!response.ok && (response.status === 403 || response.status === 404) && media.url.includes('pximg.net/img-original/')) {
+      const alternate = media.url.endsWith('.jpg') ? '.png' : (media.url.endsWith('.png') ? '.jpg' : '');
+      if (alternate) response = await fetch(media.url.replace(/\.[a-z]+$/i, alternate), {credentials:'omit',cache:'no-store',signal});
+    }
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const source = await response.blob();
+    if (!source.size) throw new Error('Empty media response.');
+    if (isPixivImageMedia(media)) await validatePixivImageBlob(source, response);
+    return source;
+  }
   async function fetchTaskBlob(item) {
     const media = item.media || {url:item.url,type:item.type || 'image'};
-
     const settings = mediaSettingsFor(item);
     const ext = getFileExtension(media.url);
     const shouldConvert = media.mediaKind === 'ugoira' || (media.type !== 'video' && ext !== 'gif' && settings.format !== 'original');
-    if (!shouldConvert) return null;
+    const fetchPixivOriginal = isPixivImageMedia(media);
+    if (!shouldConvert && !fetchPixivOriginal) return null;
     const controller = new AbortController();
     activeControllers.set(item.id, controller);
     try {
-      let response = await fetch(media.url, {credentials:'omit',cache:'no-store',signal:controller.signal});
-      if (!response.ok && (response.status === 403 || response.status === 404) && media.url.includes('pximg.net/img-original/')) {
-        const alternate = media.url.endsWith('.jpg') ? '.png' : (media.url.endsWith('.png') ? '.jpg' : '');
-        if (alternate) response = await fetch(media.url.replace(/\.[a-z]+$/i, alternate), {credentials:'omit',cache:'no-store',signal:controller.signal});
-      }
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      const source = await response.blob();
-      if (!source.size) throw new Error('Empty media response.');
+      const source = await fetchQueueSourceBlob(media, controller.signal);
+      if (!shouldConvert) return source;
       if (media.mediaKind === 'ugoira') {
         if (!globalThis.UDUgoira?.renderToWebM) throw new Error('Ugoira processing module is not loaded.');
         let lastProgress = 0;
@@ -332,7 +359,7 @@
           let sourceBlob=blob;
           if(!sourceBlob){
             const controller=new AbortController();activeControllers.set(item.id,controller);
-            try{const response=await fetch(item.url,{credentials:'omit',cache:'no-store',signal:controller.signal});if(!response.ok)throw new Error('HTTP '+response.status);sourceBlob=await response.blob();}
+            try{sourceBlob=await fetchQueueSourceBlob(item.media || {url:item.url,type:item.type || 'image'},controller.signal);}
             finally{activeControllers.delete(item.id);}
           }
           if(!sourceBlob?.size)throw new Error('Empty media response.');
