@@ -308,11 +308,12 @@ document.addEventListener('DOMContentLoaded', () => {
   imageQualityInput?.addEventListener('input', updateImageProcessingControls);
   videoQualityInput?.addEventListener('input',updateVideoProcessingControls);
   videoFormatSelect?.addEventListener('change',async()=>{await saveSetting('videoFormat',videoFormatSelect.value);updateVideoProcessingControls();updateGalleryDownloadedState();});
-  disableVideoLimitsInput?.addEventListener('change',async()=>{await saveSetting('disableVideoLimits',disableVideoLimitsInput.checked);updateVideoProcessingControls();});
+  disableVideoLimitsInput?.addEventListener('change',async()=>{await saveSetting('disableVideoLimits',disableVideoLimitsInput.checked);updateVideoProcessingControls();updateGalleryDownloadedState();});
   for(const [el,key] of [[maxVideoWidthInput,'maxVideoWidth'],[maxVideoHeightInput,'maxVideoHeight'],[maxVideoFileSizeInput,'maxVideoFileSizeMB'],[videoQualityInput,'videoQuality']])el?.addEventListener('change',async()=>{const s=getVideoProcessingSettings();const v=key==='maxVideoWidth'?s.maxWidth:key==='maxVideoHeight'?s.maxHeight:key==='maxVideoFileSizeMB'?s.maxFileSizeMB:s.quality;el.value=String(v);await saveSetting(key,v);updateVideoProcessingControls();updateGalleryDownloadedState();});
   disableImageLimitsInput?.addEventListener('change', async () => {
     await saveSetting('disableImageLimits', disableImageLimitsInput.checked);
     updateImageProcessingControls();
+    updateGalleryDownloadedState();
   });
   maxImageFileSizeInput?.addEventListener('change', async () => {
     const settings = getImageProcessingSettings();
