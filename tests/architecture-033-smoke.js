@@ -28,6 +28,8 @@ assert.ok(fs.readFileSync(path.join(root, 'popup.html'), 'utf8').includes('maxIm
 assert.ok(fs.readFileSync(path.join(root, 'popup.js'), 'utf8').includes('maxFileSizeMB'));
 assert.ok(fs.readFileSync(path.join(root, 'manager.js'), 'utf8').includes('maxFileSizeMB'));
 assert.ok(fs.readFileSync(path.join(root, 'manager.js'), 'utf8').includes('UDVideoProcessing.convertVideoBlob'), 'Queue must process videos through the shared video processor');
+assert.ok(fs.readFileSync(path.join(root, 'manager.js'), 'utf8').includes('shouldProcessGif'), 'Queue must apply video profiles to animated GIF inputs');
+assert.ok(fs.readFileSync(path.join(root, 'popup.js'), 'utf8').includes('UDVideoProcessing.convertGifBlob'), 'Direct downloads must apply video profiles to animated GIF inputs');
 assert.ok(fs.readFileSync(path.join(root, 'popup.js'), 'utf8').includes('settingsSnapshot: { image: imageSettings, video: getVideoProcessingSettings()'), 'Queue tasks must snapshot video settings');
 
 const mediaProcessing = fs.readFileSync(path.join(root, 'shared/media-processing.js'), 'utf8');
@@ -40,6 +42,8 @@ vm.runInNewContext(videoProcessing, videoContext, { filename: 'shared/video-proc
 const videoApi = videoContext.UDVideoProcessing;
 assert.ok(videoApi, 'Shared video processing API must be exposed');
 assert.equal(typeof videoApi.encodeVideoAsGif, 'function', 'Shared video processor must expose video-to-GIF conversion');
+assert.equal(typeof videoApi.encodeDecodedGifAsGif, 'function', 'Shared video processor must resize/re-encode animated GIFs');
+assert.equal(typeof videoApi.convertGifBlob, 'function', 'Shared video processor must expose GIF-to-video conversion');
 assert.ok(videoApi.encodeGifLzw(Uint8Array.from({length:4096}, (_, index) => (index * 73 + (index >> 3)) & 255)).length > 0, 'GIF LZW encoder must produce compressed frame data');
 assert.deepEqual(JSON.parse(JSON.stringify(videoApi.normalizeVideoSettings({format:'original',maxWidth:1280,maxHeight:720,maxFileSizeMB:5,disableLimits:true}))), {format:'original',disableLimits:true,quality:85,maxWidth:0,maxHeight:0,maxFileSizeMB:0}, 'Video disable-limits must clear every video cap');
 assert.deepEqual(JSON.parse(JSON.stringify(videoApi.dimensions(3840,2160,{maxWidth:1280,maxHeight:720}))), {width:1280,height:720}, 'Video resizing must preserve aspect ratio');
