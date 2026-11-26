@@ -32,6 +32,18 @@ assert.equal(mediaApi.canKeepOriginalBlob({ type: 'image/png' }, { format: 'png'
   'A PNG should not be needlessly re-encoded when no resize is requested');
 assert.equal(mediaApi.canKeepOriginalBlob({ type: 'image/webp' }, { format: 'webp', quality: 90 }), false,
   'Lossy WebP quality changes must still be encoded');
+assert.equal(mediaApi.canKeepOriginalBlob(
+  { type: 'image/jpeg', size: 2 * 1024 * 1024 },
+  { format: 'jpg', quality: 100, maxFileSizeMB: 1 }
+), false, 'An oversized image must be re-encoded when a target size is set');
+assert.equal(mediaApi.canKeepOriginalBlob(
+  { type: 'image/jpeg', size: 512 * 1024 },
+  { format: 'jpg', quality: 100, maxFileSizeMB: 1 }
+), true, 'An image already under the target size should keep its original bytes');
+assert.equal(mediaApi.canKeepOriginalBlob(
+  { type: 'image/png', size: 2 * 1024 * 1024 },
+  { format: 'png', quality: 100, maxFileSizeMB: 1 }
+), true, 'PNG target-size compression is ignored rather than needlessly re-encoding PNG');
 
 assert.deepEqual(
   JSON.parse(JSON.stringify(mediaApi.normalizeImageSettings({ format: 'webp', quality: 120, maxWidth: -5, maxHeight: 20000 }))),
