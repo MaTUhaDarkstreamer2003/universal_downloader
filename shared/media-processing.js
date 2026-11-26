@@ -44,7 +44,7 @@
 
   function canKeepOriginalBlob(blob, settings) {
     const normalized = normalizeImageSettings(settings);
-    if (normalized.disableLimits || normalized.maxWidth > 0 || normalized.maxHeight > 0) return false;
+    if (normalized.maxWidth > 0 || normalized.maxHeight > 0) return false;
     if (normalized.maxFileSizeMB > 0 && blob?.size > normalized.maxFileSizeMB * 1024 * 1024) return false;
     const mimeByFormat = { original: blob?.type, jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
     if (!blob?.type?.startsWith('image/') || blob.type !== mimeByFormat[normalized.format]) return false;
@@ -75,7 +75,7 @@
 
   async function convertImageBlob(blob, inputSettings, options = {}) {
     const settings = normalizeImageSettings(inputSettings);
-    if (settings.disableLimits || canKeepOriginalBlob(blob, settings)) return blob;
+    if (canKeepOriginalBlob(blob, settings)) return blob;
     if (blob?.type === 'image/gif') return blob;
     const outputFormat = settings.format === 'original' ? blob.type : (settings.format === 'jpg' ? 'image/jpeg' : `image/${settings.format}`);
     if (!['image/jpeg', 'image/png', 'image/webp', 'image/bmp'].includes(outputFormat)) return blob;
@@ -131,6 +131,7 @@
         checkCancelled();
         dimensions = { width: Math.max(1, Math.round(canvas.width * 0.85)), height: Math.max(1, Math.round(canvas.height * 0.85)) };
         canvas.width = dimensions.width; canvas.height = dimensions.height;
+        if (mime === 'image/jpeg') { context.fillStyle = '#fff'; context.fillRect(0, 0, canvas.width, canvas.height); }
         context.drawImage(bitmap, 0, 0, dimensions.width, dimensions.height);
         converted = await encodeAtQuality(settings.quality);
       }
