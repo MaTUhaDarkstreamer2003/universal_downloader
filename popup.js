@@ -18,8 +18,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const unselectVideosBtn = document.getElementById('unselectVideosBtn');
   const unselectImagesBtn = document.getElementById('unselectImagesBtn');
   const imageFormatSelect = document.getElementById('imageFormat');
+  const imageQualityInput = document.getElementById('imageQuality');
+  const imageQualityLabel = document.getElementById('imageQualityLabel');
+  const maxImageWidthInput = document.getElementById('maxImageWidth');
+  const maxImageHeightInput = document.getElementById('maxImageHeight');
+  const maxImageFileSizeInput = document.getElementById('maxImageFileSize');
   const settingsBtn = document.getElementById('settingsBtn');
   const managerBtn = document.getElementById('managerBtn');
+  const queueSelectedBtn = document.getElementById('queueSelectedBtn');
   const backFromSettingsBtn = document.getElementById('backFromSettingsBtn');
   const mainView = document.getElementById('mainView');
   const welcomeView = document.getElementById('welcomeView');
@@ -84,7 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentPageUrl = '';
 
   const LOCALES = {
-    ru: {managerTooltip:"Менеджер загрузок",
+    ru: {queueSelected:'➕ Добавить выбранное в очередь',queueAdded:'Добавлено: {count}; пропущено дублей: {duplicates}',managerTooltip:"Очередь загрузок",
       appTitle:'📥 Universal Downloader',settings:'⚙️ Настройки',readyTitle:'Готово к работе',welcomeText:'Откройте поддерживаемую страницу и нажмите «Сканировать».<br>Переходы по сайту не запускают анализ автоматически.',scan:'🔍 Сканировать',boardLabel:'Доска: ',profileLabel:'Профиль: ',detecting:'Определяем...',analyzingBoard:'⏳ Анализируем доску...',selectAll:'Выбрать все',clearSelection:'Снять выбор',onlyNew:'Только новые',removeVideos:'Снять видео',removeImages:'Снять картинки',refresh:'↻ Обновить',media:'Медиа',selectedZero:'Выбрано: 0 / 0',saveAs:'Сохранить как:',folder:'📁 Папка',zip:'📦 ZIP',folderArchiveName:'Имя папки / архива:',autoBoardName:'авто (имя доски)',downloadSelected:'⬇ Скачать выбранное',stop:'⏹ Стоп',retryFailed:'↻ Повторить неудачные',profileBoards:'Доски профиля',analyzeSelectedBoards:'📥 Загрузить выбранные доски',profileHint:'Выберите одну или несколько досок. После анализа медиа из них появятся в общей галерее, где можно снять отдельные элементы перед скачиванием.',back:'← Назад',imageDownload:'Скачивание изображений',imageFormatLabel:'Формат изображений (видео всегда MP4)',original:'Оригинал',filenameLabel:'Имя файла',nameNumber:'00001',nameNumberTitle:'00001 — Название',nameTitleNumber:'Название — 00001',nameTitle:'Название',nameId:'ID',nameCustom:'Настроить вручную',customTemplatePlaceholder:'Например: {n} — {title}',customHelp:'В поле «Шаблон» можно писать любой свой текст. Например, добавить слово <b>помидор</b> — оно будет в имени каждого файла. Можно использовать: <b>{n}</b> — номер, <b>{title}</b> — название, <b>{id}</b> — ID пина, <b>{ext}</b> — расширение. Всё остальное останется в имени каждого файла.',boardSections:'Разделы доски',sectionHelp:'Каждый раздел сохраняется в отдельную папку внутри доски. Пины без раздела остаются в корне доски.',language:'🌐 Язык',languageLabel:'Язык интерфейса',languageAuto:'Автоматически',languageHelp:'«Автоматически» использует язык браузера. Если перевод недоступен, используется English.',gallery:'Галерея',previewColumns:'Превью в ряд: ',downloadHistory:'История скачиваний',clearBoardHistory:'🗑️ Очистить историю этой доски',clearAllHistory:'💣 Очистить историю всех досок',historyHelp:'Очистка истории не удаляет уже скачанные файлы с диска.', booruDepth: '🔍 Ограничение медиа при сканировании', booruLimitLabel: 'Максимум медиа для анализа', booruLimit200: '200 медиа', booruLimit500: '500 медиа (Оптимально)', booruLimit1000: '1000 медиа', booruLimit5000: '5000 медиа (Глубокий поиск)', booruLimitUnlimited: 'Без лимита (⚠️ ест много RAM!)', booruHelp: 'Применяется к Pinterest и Booru-сайтам. Ограничивает количество медиа, собираемых при сканировании.', rule34ApiTitle: '🔑 Rule34 API', rule34ApiKeyLabel: 'API Key', rule34UserIdLabel: 'User ID', rule34ApiHelp: 'Необязательно. Укажите ключ и ID из настроек аккаунта Rule34. Данные хранятся локально в расширении. С API сканирование до 1000 постов выполняется одним запросом; без ключа остаётся медленный HTML-режим.',
       namesStructure:'📁 Имена и структура',builderHelp:'Соберите имя из готовых элементов:',tokenNumber:'Номер',tokenTitle:'Название',tokenPinId:'ID пина',separatorLabel:'Разделитель',separatorSpace:'Пробел',separatorNone:'Без разделителя',templateLabel:'Шаблон:',exampleLabel:'Пример:',resetTemplate:'↺ Сбросить шаблон',templateCodeLabel:'Код:',mainHint:'Статистика и галерея загружаются автоматически при открытии панели. История хранится локально; неудачные и остановленные загрузки можно повторить.',profileLoadError:'Не удалось получить список досок профиля.',
       analysisElapsed:'⏱️ Анализ: {time}',stoppingAnalysis:'⏹ Останавливаем анализ...',analysisStopped:'⏹ Анализ остановлен. Нажмите «Продолжить», чтобы запустить его снова.',profileAnalyzing:'🔍 Анализируем {done}/{total} досок...',foundMedia:'Найдено медиа: {count}',imagesCount:'Картинок: {count}',videosCount:'Видео: {count}',downloadedTotal:'Скачано всего: {count}',selectedSummary:'Выбрано: {selected} / {total}',analysisDone:'✅ Анализ завершён за {time}. Выбрано {selected} из {total}',historyFormatHelp:'Скачивание одного и того же медиа в разных форматах считается отдельными загрузками в истории.',profileRefreshing:'🔍 Обновляем список досок...',profileLoading:'⏳ Загружаем доски...',profileFound:'Найдено досок: {count}. Выберите нужные и нажмите «Загрузить выбранные доски».',profileListLoading:'Загрузка списка досок…',profilePinCount:'{count} пинов',profileNoPinCount:'Количество пинов неизвестно',profileHeader:'Профиль: {name} · {count} досок',profileDone:'✅ Анализ профиля завершён за {time}. Выбрано {selected} из {total}',profileReady:'✅ Готово: {count} досок, {media} уникальных медиа.',selectBoardWarning:'⚠️ Выберите хотя бы одну доску.',selectMediaWarning:'⚠️ Выберите хотя бы одно медиа.',stopButton:'⏹ Стоп',continueButton:'▶ Продолжить',stopLoading:'⏳ Остановка...',starting:'⏳ Запуск...',secondUnit:'с',minuteUnit:'мин',restoredBoard:'↩️ Восстановлен результат анализа. Выбрано {selected} из {total}',restoredProfile:'↩️ Восстановлен результат анализа профиля. Выбрано {selected} из {total}',
@@ -108,7 +114,7 @@ document.addEventListener('DOMContentLoaded', () => {
       downloadTimeout: 'таймаут загрузки {time} с',
       lostDownload: 'Chrome потерял загрузку.'
     },
-    en: {managerTooltip:"Download Manager",
+    en: {queueSelected:'➕ Add selected to queue',queueAdded:'Added: {count}; duplicates skipped: {duplicates}',managerTooltip:"Download Queue",
       appTitle:'📥 Universal Downloader',settings:'⚙️ Settings',readyTitle:'Ready to go',welcomeText:'Open a supported page and click “Scan”.<br>Browsing the site does not start analysis automatically.',scan:'🔍 Scan',boardLabel:'Board: ',profileLabel:'Profile: ',detecting:'Detecting...',analyzingBoard:'⏳ Analyzing board...',selectAll:'Select all',clearSelection:'Clear selection',onlyNew:'New only',removeVideos:'Remove videos',removeImages:'Remove images',refresh:'↻ Refresh',media:'Media',selectedZero:'Selected: 0 / 0',saveAs:'Save as:',folder:'📁 Folder',zip:'📦 ZIP',folderArchiveName:'Folder / archive name:',autoBoardName:'auto (board name)',downloadSelected:'⬇ Download selected',stop:'⏹ Stop',retryFailed:'↻ Retry failed',profileBoards:'Profile boards',analyzeSelectedBoards:'📥 Download selected boards',profileHint:'Select one or more boards. After analysis, their media will appear in the gallery for individual selection.',back:'← Back',imageDownload:'Image downloads',imageFormatLabel:'Image format (video is always MP4)',original:'Original',filenameLabel:'File name',nameNumber:'00001',nameNumberTitle:'00001 — Title',nameTitleNumber:'Title — 00001',nameTitle:'Title',nameId:'ID',nameCustom:'Customize manually',customTemplatePlaceholder:'For example: {n} — {title}',customHelp:'In the “Template” field, you can write any text you want. For example, add <b>tomato</b> and it will appear in every file name. You can use: <b>{n}</b> — number, <b>{title}</b> — title, <b>{id}</b> — pin ID, <b>{ext}</b> — extension. Any other text stays in every file name.',boardSections:'Board sections',sectionHelp:'Each section is saved in its own folder inside the board. Pins without a section stay in the board root.',language:'🌐 Language',languageLabel:'Interface language',languageAuto:'Automatic',languageHelp:'“Automatic” uses your browser language. English is used if a translation is unavailable.',gallery:'Gallery',previewColumns:'Previews per row: ',downloadHistory:'Download history',clearBoardHistory:'🗑️ Clear this board’s history',clearAllHistory:'💣 Clear all history',historyHelp:'Clearing history does not delete files already saved to disk.', booruDepth: '🔍 Scan media limit', booruLimitLabel: 'Maximum media to scan', booruLimit200: '200 media', booruLimit500: '500 media (Optimal)', booruLimit1000: '1000 media', booruLimit5000: '5000 media (Deep search)', booruLimitUnlimited: 'Unlimited (⚠️ uses high RAM!)', booruHelp: 'Applies to Pinterest and Booru sites. Limits how many media items are collected during a scan.', rule34ApiTitle: '🔑 Rule34 API', rule34ApiKeyLabel: 'API Key', rule34UserIdLabel: 'User ID', rule34ApiHelp: 'Optional. Enter the key and ID from your Rule34 account settings. They are stored locally in the extension. With the API, up to 1000 posts are scanned in one request; without credentials, the slower HTML mode is used.',
       namesStructure:'📁 Names and structure',builderHelp:'Build a name from ready-made elements:',tokenNumber:'Number',tokenTitle:'Title',tokenPinId:'Pin ID',separatorLabel:'Separator',separatorSpace:'Space',separatorNone:'No separator',templateLabel:'Template:',exampleLabel:'Example:',resetTemplate:'↺ Reset template',templateCodeLabel:'Code:',mainHint:'Statistics and the gallery load automatically when the panel opens. History is stored locally; failed and stopped downloads can be retried.',profileLoadError:'Could not get the profile board list.',
       analysisElapsed:'⏱️ Analysis: {time}',stoppingAnalysis:'⏹ Stopping analysis...',analysisStopped:'⏹ Analysis stopped. Click “Continue” to run it again.',profileAnalyzing:'🔍 Analyzing {done}/{total} boards...',foundMedia:'Media found: {count}',imagesCount:'Images: {count}',videosCount:'Videos: {count}',downloadedTotal:'Downloaded: {count}',selectedSummary:'Selected: {selected} / {total}',analysisDone:'✅ Analysis completed in {time}. Selected {selected} of {total}',historyFormatHelp:'Downloading the same media in different formats is recorded as separate downloads in history.',profileRefreshing:'🔍 Refreshing board list...',profileLoading:'⏳ Loading boards...',profileFound:'Boards found: {count}. Select the ones you need and click “Download selected boards”.',profileListLoading:'Loading board list…',profilePinCount:'{count} pins',profileNoPinCount:'Pin count unknown',profileHeader:'Profile: {name} · {count} boards',profileDone:'✅ Profile analysis completed in {time}. Selected {selected} of {total}',profileReady:'✅ Ready: {count} boards, {media} unique media.',selectBoardWarning:'⚠️ Select at least one board.',selectMediaWarning:'⚠️ Select at least one media item.',stopButton:'⏹ Stop',continueButton:'▶ Continue',stopLoading:'⏳ Stopping...',starting:'⏳ Starting...',secondUnit:'s',minuteUnit:'min',restoredBoard:'↩️ Analysis result restored. Selected {selected} of {total}',restoredProfile:'↩️ Profile analysis result restored. Selected {selected} of {total}',
@@ -132,28 +138,28 @@ document.addEventListener('DOMContentLoaded', () => {
       downloadTimeout: 'download timeout {time} s',
       lostDownload: 'Chrome lost the download.'
     },
-    de: {managerTooltip:"Download-Manager",
+    de: {queueSelected:'➕ Auswahl zur Warteschlange hinzufügen',queueAdded:'Hinzugefügt: {count}; Duplikate übersprungen: {duplicates}',managerTooltip:"Download-Warteschlange",
       appTitle:'📌 Universal Downloader',settings:'⚙️ Einstellungen',readyTitle:'Bereit',welcomeText:'Öffne eine Seite und klicke auf „Scannen“.',scan:'🔍 Scannen',boardLabel:'Board: ',profileLabel:'Profil: ',detecting:'Erkennen…',analyzingBoard:'⏳ Board wird analysiert…',selectAll:'Alle auswählen',clearSelection:'Auswahl aufheben',onlyNew:'Nur neue',removeVideos:'Videos abwählen',removeImages:'Bilder abwählen',refresh:'↻ Aktualisieren',media:'Medien',selectedZero:'Ausgewählt: 0 / 0',saveAs:'Speichern als:',folder:'📁 Ordner',zip:'📦 ZIP',folderArchiveName:'Ordner-/Archivname:',autoBoardName:'automatisch (Boardname)',downloadSelected:'⬇ Auswahl herunterladen',stop:'⏹ Stopp',retryFailed:'↻ Fehlgeschlagene wiederholen',profileBoards:'Profil-Boards',analyzeSelectedBoards:'📥 Ausgewählte Boards laden',profileHint:'Wähle ein oder mehrere Boards aus. Die gefundenen Medien erscheinen anschließend in der Galerie.',back:'← Zurück',imageDownload:'Bild-Downloads',imageFormatLabel:'Bildformat (Videos immer MP4)',original:'Original',filenameLabel:'Dateiname',nameNumber:'00001',nameNumberTitle:'00001 — Titel',nameTitleNumber:'Titel — 00001',nameTitle:'Titel',nameId:'ID',nameCustom:'Benutzerdefiniert',customTemplatePlaceholder:'Zum Beispiel: {n} — {title}',boardSections:'Board-Abschnitte',sectionHelp:'Jeder Abschnitt wird in einem eigenen Ordner gespeichert.',language:'🌐 Sprache',languageLabel:'Oberflächensprache',languageAuto:'Automatisch',languageHelp:'Automatisch verwendet die Browsersprache. Nicht verfügbare Übersetzungen werden auf Englisch angezeigt.',gallery:'Galerie',previewColumns:'Vorschaubilder pro Zeile: ',downloadHistory:'Download-Verlauf',clearBoardHistory:'🗑️ Verlauf dieses Boards löschen',clearAllHistory:'💣 Gesamten Verlauf löschen',historyHelp:'Das Löschen des Verlaufs entfernt keine bereits gespeicherten Dateien.',booruDepth:'🔍 Booru-Suchtiefe',booruLimitLabel:'Maximale Anzahl Dateien',booruLimit200:'200 Medien',booruLimit500:'500 Medien (empfohlen)',booruLimit1000:'1000 Medien',booruLimit5000:'5000 Medien (Tiefensuche)',booruLimitUnlimited:'Unbegrenzt (⚠️ hoher RAM-Verbrauch)',namesStructure:'📁 Namen und Struktur',builderHelp:'Dateinamen aus Bausteinen erstellen:',tokenNumber:'Nummer',tokenTitle:'Titel',tokenPinId:'Pin-ID',separatorLabel:'Trennzeichen',separatorSpace:'Leerzeichen',separatorNone:'Kein Trennzeichen',templateLabel:'Vorlage:',exampleLabel:'Beispiel:',resetTemplate:'↺ Vorlage zurücksetzen',mainHint:'Der Verlauf wird lokal gespeichert. Fehlgeschlagene und angehaltene Downloads können fortgesetzt werden.',profileLoadError:'Profil-Boards konnten nicht geladen werden.',analysisElapsed:'⏱️ Analyse: {time}',stoppingAnalysis:'⏹ Analyse wird angehalten…',analysisStopped:'⏹ Analyse angehalten. Klicke auf „Fortsetzen“, um erneut zu starten.',profileAnalyzing:'🔍 Analysiere {done}/{total} Boards…',foundMedia:'Gefundene Medien: {count}',imagesCount:'Bilder: {count}',videosCount:'Videos: {count}',downloadedTotal:'Insgesamt heruntergeladen: {count}',selectedSummary:'Ausgewählt: {selected} / {total}',analysisDone:'✅ Analyse in {time} abgeschlossen. {selected} von {total} ausgewählt',profileLoading:'⏳ Boards werden geladen…',profileFound:'Boards gefunden: {count}. Wähle die gewünschten Boards aus.',profilePinCount:'{count} Pins',profileNoPinCount:'Pin-Anzahl unbekannt',profileHeader:'Profil: {name} · {count} Boards',selectBoardWarning:'⚠️ Wähle mindestens ein Board aus.',selectMediaWarning:'⚠️ Wähle mindestens ein Medium aus.',stopButton:'⏹ Stopp',continueButton:'▶ Fortsetzen',secondUnit:'s',minuteUnit:'Min.',downloadSuccess:'✅ Fertig! Erfolgreich: {successful}/{total}',retryProgress:'↻ Wiederhole {count} fehlgeschlagene Downloads…'
     },
-    fr: {managerTooltip:"Gestionnaire de téléchargements",
+    fr: {queueSelected:'➕ Ajouter la sélection à la file',queueAdded:'Ajoutés : {count} ; doublons ignorés : {duplicates}',managerTooltip:"File de téléchargements",
       appTitle:'📌 Universal Downloader',settings:'⚙️ Paramètres',readyTitle:'Prêt',welcomeText:'Ouvrez une page et cliquez sur « Analyser ».',scan:'🔍 Analyser',boardLabel:'Tableau : ',profileLabel:'Profil : ',detecting:'Détection…',analyzingBoard:'⏳ Analyse du tableau…',selectAll:'Tout sélectionner',clearSelection:'Tout désélectionner',onlyNew:'Nouveaux uniquement',removeVideos:'Désélectionner les vidéos',removeImages:'Désélectionner les images',refresh:'↻ Actualiser',media:'Médias',selectedZero:'Sélectionnés : 0 / 0',saveAs:'Enregistrer sous :',folder:'📁 Dossier',zip:'📦 ZIP',folderArchiveName:'Nom du dossier / archive :',autoBoardName:'auto (nom du tableau)',downloadSelected:'⬇ Télécharger la sélection',stop:'⏹ Arrêter',retryFailed:'↻ Réessayer les échecs',profileBoards:'Tableaux du profil',analyzeSelectedBoards:'📥 Télécharger les tableaux sélectionnés',profileHint:'Sélectionnez un ou plusieurs tableaux. Les médias trouvés apparaîtront ensuite dans la galerie.',back:'← Retour',imageDownload:'Téléchargement des images',imageFormatLabel:'Format des images (vidéos toujours en MP4)',original:'Original',filenameLabel:'Nom du fichier',nameNumber:'00001',nameNumberTitle:'00001 — Titre',nameTitleNumber:'Titre — 00001',nameTitle:'Titre',nameId:'ID',nameCustom:'Personnalisé',customTemplatePlaceholder:'Par exemple : {n} — {title}',boardSections:'Sections du tableau',sectionHelp:'Chaque section est enregistrée dans son propre dossier.',language:'🌐 Langue',languageLabel:'Langue de l’interface',languageAuto:'Automatique',languageHelp:'Le mode automatique utilise la langue du navigateur. Les traductions indisponibles utilisent l’anglais.',gallery:'Galerie',previewColumns:'Aperçus par ligne : ',downloadHistory:'Historique des téléchargements',clearBoardHistory:'🗑️ Effacer l’historique de ce tableau',clearAllHistory:'💣 Effacer tout l’historique',historyHelp:'Effacer l’historique ne supprime pas les fichiers déjà enregistrés.',booruDepth:'🔍 Profondeur de recherche Booru',booruLimitLabel:'Nombre maximal de fichiers',booruLimit200:'200 médias',booruLimit500:'500 médias (optimal)',booruLimit1000:'1000 médias',booruLimit5000:'5000 médias (recherche approfondie)',booruLimitUnlimited:'Illimité (⚠️ forte utilisation de RAM)',namesStructure:'📁 Noms et structure',builderHelp:'Composez un nom avec les éléments disponibles :',tokenNumber:'Numéro',tokenTitle:'Titre',tokenPinId:'ID du Pin',separatorLabel:'Séparateur',separatorSpace:'Espace',separatorNone:'Aucun séparateur',templateLabel:'Modèle :',exampleLabel:'Exemple :',resetTemplate:'↺ Réinitialiser le modèle',mainHint:'L’historique est stocké localement. Les téléchargements échoués ou interrompus peuvent être relancés.',profileLoadError:'Impossible de récupérer les tableaux du profil.',analysisElapsed:'⏱️ Analyse : {time}',stoppingAnalysis:'⏹ Arrêt de l’analyse…',analysisStopped:'⏹ Analyse arrêtée. Cliquez sur « Continuer » pour reprendre.',profileAnalyzing:'🔍 Analyse de {done}/{total} tableaux…',foundMedia:'Médias trouvés : {count}',imagesCount:'Images : {count}',videosCount:'Vidéos : {count}',downloadedTotal:'Total téléchargé : {count}',selectedSummary:'Sélectionnés : {selected} / {total}',analysisDone:'✅ Analyse terminée en {time}. {selected} sur {total} sélectionnés',profileLoading:'⏳ Chargement des tableaux…',profileFound:'Tableaux trouvés : {count}. Sélectionnez ceux souhaités.',profilePinCount:'{count} épingles',profileNoPinCount:'Nombre d’épingles inconnu',profileHeader:'Profil : {name} · {count} tableaux',selectBoardWarning:'⚠️ Sélectionnez au moins un tableau.',selectMediaWarning:'⚠️ Sélectionnez au moins un média.',stopButton:'⏹ Arrêter',continueButton:'▶ Continuer',secondUnit:'s',minuteUnit:'min',downloadSuccess:'✅ Terminé ! Réussis : {successful}/{total}',retryProgress:'↻ Nouvelle tentative pour {count} échecs…'
     },
-    es: {managerTooltip:"Gestor de descargas",
+    es: {queueSelected:'➕ Añadir selección a la cola',queueAdded:'Añadidos: {count}; duplicados omitidos: {duplicates}',managerTooltip:"Cola de descargas",
       appTitle:'📌 Universal Downloader',settings:'⚙️ Ajustes',readyTitle:'Listo',welcomeText:'Abre una página y pulsa «Escanear».',scan:'🔍 Escanear',boardLabel:'Tablero: ',profileLabel:'Perfil: ',detecting:'Detectando…',analyzingBoard:'⏳ Analizando tablero…',selectAll:'Seleccionar todo',clearSelection:'Quitar selección',onlyNew:'Solo nuevos',removeVideos:'Deseleccionar vídeos',removeImages:'Deseleccionar imágenes',refresh:'↻ Actualizar',media:'Multimedia',selectedZero:'Seleccionados: 0 / 0',saveAs:'Guardar como:',folder:'📁 Carpeta',zip:'📦 ZIP',folderArchiveName:'Nombre de carpeta / archivo:',autoBoardName:'auto (nombre del tablero)',downloadSelected:'⬇ Descargar selección',stop:'⏹ Detener',retryFailed:'↻ Reintentar fallidos',profileBoards:'Tableros del perfil',analyzeSelectedBoards:'📥 Descargar tableros seleccionados',profileHint:'Selecciona uno o varios tableros. Los archivos encontrados aparecerán después en la galería.',back:'← Atrás',imageDownload:'Descarga de imágenes',imageFormatLabel:'Formato de imagen (vídeo siempre MP4)',original:'Original',filenameLabel:'Nombre del archivo',nameNumber:'00001',nameNumberTitle:'00001 — Título',nameTitleNumber:'Título — 00001',nameTitle:'Título',nameId:'ID',nameCustom:'Personalizado',customTemplatePlaceholder:'Por ejemplo: {n} — {title}',boardSections:'Secciones del tablero',sectionHelp:'Cada sección se guarda en su propia carpeta.',language:'🌐 Idioma',languageLabel:'Idioma de la interfaz',languageAuto:'Automático',languageHelp:'El modo automático usa el idioma del navegador. Si falta una traducción, se usa inglés.',gallery:'Galería',previewColumns:'Vistas previas por fila: ',downloadHistory:'Historial de descargas',clearBoardHistory:'🗑️ Borrar el historial de este tablero',clearAllHistory:'💣 Borrar todo el historial',historyHelp:'Borrar el historial no elimina los archivos guardados.',booruDepth:'🔍 Profundidad de búsqueda Booru',booruLimitLabel:'Máximo de archivos',booruLimit200:'200 archivos',booruLimit500:'500 archivos (óptimo)',booruLimit1000:'1000 archivos',booruLimit5000:'5000 archivos (búsqueda profunda)',booruLimitUnlimited:'Sin límite (⚠️ usa mucha RAM)',namesStructure:'📁 Nombres y estructura',builderHelp:'Crea un nombre con estos elementos:',tokenNumber:'Número',tokenTitle:'Título',tokenPinId:'ID del Pin',separatorLabel:'Separador',separatorSpace:'Espacio',separatorNone:'Sin separador',templateLabel:'Plantilla:',exampleLabel:'Ejemplo:',resetTemplate:'↺ Restablecer plantilla',mainHint:'El historial se guarda localmente. Puedes reintentar las descargas fallidas o detenidas.',profileLoadError:'No se pudo obtener la lista de tableros del perfil.',analysisElapsed:'⏱️ Análisis: {time}',stoppingAnalysis:'⏹ Deteniendo análisis…',analysisStopped:'⏹ Análisis detenido. Pulsa «Continuar» para reanudar.',profileAnalyzing:'🔍 Analizando {done}/{total} tableros…',foundMedia:'Archivos encontrados: {count}',imagesCount:'Imágenes: {count}',videosCount:'Vídeos: {count}',downloadedTotal:'Descargados en total: {count}',selectedSummary:'Seleccionados: {selected} / {total}',analysisDone:'✅ Análisis terminado en {time}. Seleccionados {selected} de {total}',profileLoading:'⏳ Cargando tableros…',profileFound:'Tableros encontrados: {count}. Selecciona los que necesites.',profilePinCount:'{count} pines',profileNoPinCount:'Número de pines desconocido',profileHeader:'Perfil: {name} · {count} tableros',selectBoardWarning:'⚠️ Selecciona al menos un tablero.',selectMediaWarning:'⚠️ Selecciona al menos un archivo.',stopButton:'⏹ Detener',continueButton:'▶ Continuar',secondUnit:'s',minuteUnit:'min',downloadSuccess:'✅ ¡Listo! Correctos: {successful}/{total}',retryProgress:'↻ Reintentando {count} fallidos…'
     },
-    ja: {managerTooltip:"ダウンロードマネージャー",
+    ja: {queueSelected:'➕ 選択項目をキューに追加',queueAdded:'追加: {count}、重複をスキップ: {duplicates}',managerTooltip:"ダウンロードキュー",
       appTitle:'📌 Universal Downloader',settings:'⚙️ 設定',readyTitle:'準備完了',welcomeText:'ページを開いて「スキャン」をクリックしてください。',scan:'🔍 スキャン',boardLabel:'ボード: ',profileLabel:'プロフィール: ',detecting:'確認中…',analyzingBoard:'⏳ ボードを解析中…',selectAll:'すべて選択',clearSelection:'選択を解除',onlyNew:'新規のみ',removeVideos:'動画の選択を解除',removeImages:'画像の選択を解除',refresh:'↻ 更新',media:'メディア',selectedZero:'選択済み: 0 / 0',saveAs:'保存形式:',folder:'📁 フォルダー',zip:'📦 ZIP',folderArchiveName:'フォルダー / アーカイブ名:',autoBoardName:'自動（ボード名）',downloadSelected:'⬇ 選択項目をダウンロード',stop:'⏹ 停止',retryFailed:'↻ 失敗分を再試行',profileBoards:'プロフィールのボード',analyzeSelectedBoards:'📥 選択したボードを取得',profileHint:'ボードを選択してください。検出されたメディアはギャラリーに表示されます。',back:'← 戻る',imageDownload:'画像のダウンロード',imageFormatLabel:'画像形式（動画は常に MP4）',original:'オリジナル',filenameLabel:'ファイル名',nameNumber:'00001',nameNumberTitle:'00001 — タイトル',nameTitleNumber:'タイトル — 00001',nameTitle:'タイトル',nameId:'ID',nameCustom:'カスタム',customTemplatePlaceholder:'例: {n} — {title}',boardSections:'ボードのセクション',sectionHelp:'各セクションは個別のフォルダーに保存されます。',language:'🌐 言語',languageLabel:'インターフェース言語',languageAuto:'自動',languageHelp:'自動ではブラウザーの言語を使用します。翻訳がない場合は英語になります。',gallery:'ギャラリー',previewColumns:'1行あたりのプレビュー数: ',downloadHistory:'ダウンロード履歴',clearBoardHistory:'🗑️ このボードの履歴を削除',clearAllHistory:'💣 すべての履歴を削除',historyHelp:'履歴を消去しても保存済みファイルは削除されません。',booruDepth:'🔍 Booru検索範囲',booruLimitLabel:'読み込むファイルの最大数',booruLimit200:'メディア 200 件',booruLimit500:'メディア 500 件（推奨）',booruLimit1000:'メディア 1000 件',booruLimit5000:'メディア 5000 件（詳細検索）',booruLimitUnlimited:'無制限（⚠️ RAMを大量に使用）',namesStructure:'📁 名前と構成',builderHelp:'要素を組み合わせて名前を作成:',tokenNumber:'番号',tokenTitle:'タイトル',tokenPinId:'Pin ID',separatorLabel:'区切り文字',separatorSpace:'スペース',separatorNone:'区切りなし',templateLabel:'テンプレート:',exampleLabel:'例:',resetTemplate:'↺ テンプレートをリセット',mainHint:'履歴はローカルに保存されます。失敗または停止したダウンロードは再試行できます。',profileLoadError:'プロフィールのボード一覧を取得できませんでした。',analysisElapsed:'⏱️ 解析時間: {time}',stoppingAnalysis:'⏹ 解析を停止中…',analysisStopped:'⏹ 解析を停止しました。「続行」をクリックすると再開します。',profileAnalyzing:'🔍 {done}/{total} 件のボードを解析中…',foundMedia:'検出したメディア: {count}',imagesCount:'画像: {count}',videosCount:'動画: {count}',downloadedTotal:'ダウンロード合計: {count}',selectedSummary:'選択済み: {selected} / {total}',analysisDone:'✅ {time} で解析完了。{total} 件中 {selected} 件を選択',profileLoading:'⏳ ボードを読み込み中…',profileFound:'ボードが {count} 件見つかりました。選択してください。',profilePinCount:'ピン {count} 件',profileNoPinCount:'ピン数不明',profileHeader:'プロフィール: {name} · ボード {count} 件',selectBoardWarning:'⚠️ ボードを1つ以上選択してください。',selectMediaWarning:'⚠️ メディアを1つ以上選択してください。',stopButton:'⏹ 停止',continueButton:'▶ 続行',secondUnit:'秒',minuteUnit:'分',downloadSuccess:'✅ 完了！成功: {successful}/{total}',retryProgress:'↻ 失敗した {count} 件を再試行中…'
     },
-    zh: {managerTooltip:"下载管理器",
+    zh: {queueSelected:'➕ 将所选项目加入队列',queueAdded:'已添加：{count}；跳过重复项：{duplicates}',managerTooltip:"下载队列",
       appTitle:'📌 Universal Downloader',settings:'⚙️ 设置',readyTitle:'准备就绪',welcomeText:'打开页面并点击“扫描”。',scan:'🔍 扫描',boardLabel:'画板：',profileLabel:'个人主页：',detecting:'正在识别…',analyzingBoard:'⏳ 正在分析画板…',selectAll:'全选',clearSelection:'取消选择',onlyNew:'仅新内容',removeVideos:'取消选择视频',removeImages:'取消选择图片',refresh:'↻ 刷新',media:'媒体',selectedZero:'已选择：0 / 0',saveAs:'保存为：',folder:'📁 文件夹',zip:'📦 ZIP',folderArchiveName:'文件夹 / 压缩包名称：',autoBoardName:'自动（画板名称）',downloadSelected:'⬇ 下载所选内容',stop:'⏹ 停止',retryFailed:'↻ 重试失败项',profileBoards:'主页画板',analyzeSelectedBoards:'📥 下载所选画板',profileHint:'选择一个或多个画板。扫描到的媒体随后会显示在图库中。',back:'← 返回',imageDownload:'图片下载',imageFormatLabel:'图片格式（视频始终为 MP4）',original:'原始格式',filenameLabel:'文件名',nameNumber:'00001',nameNumberTitle:'00001 — 标题',nameTitleNumber:'标题 — 00001',nameTitle:'标题',nameId:'ID',nameCustom:'自定义',customTemplatePlaceholder:'例如：{n} — {title}',boardSections:'画板分区',sectionHelp:'每个分区都会保存到单独的文件夹。',language:'🌐 语言',languageLabel:'界面语言',languageAuto:'自动',languageHelp:'自动模式使用浏览器语言。没有对应翻译时将使用英语。',gallery:'图库',previewColumns:'每行预览数：',downloadHistory:'下载历史',clearBoardHistory:'🗑️ 清除此画板的历史',clearAllHistory:'💣 清除全部历史',historyHelp:'清除历史不会删除已保存到磁盘的文件。',booruDepth:'🔍 Booru 搜索深度',booruLimitLabel:'最大加载文件数',booruLimit200:'200 个媒体',booruLimit500:'500 个媒体（推荐）',booruLimit1000:'1000 个媒体',booruLimit5000:'5000 个媒体（深度搜索）',booruLimitUnlimited:'不限（⚠️ 占用大量内存）',namesStructure:'📁 文件名与结构',builderHelp:'使用以下元素组合文件名：',tokenNumber:'编号',tokenTitle:'标题',tokenPinId:'Pin ID',separatorLabel:'分隔符',separatorSpace:'空格',separatorNone:'无分隔符',templateLabel:'模板：',exampleLabel:'示例：',resetTemplate:'↺ 重置模板',mainHint:'历史记录保存在本地。失败或已停止的下载可以重试。',profileLoadError:'无法获取主页画板列表。',analysisElapsed:'⏱️ 分析用时：{time}',stoppingAnalysis:'⏹ 正在停止分析…',analysisStopped:'⏹ 分析已停止。点击“继续”可重新开始。',profileAnalyzing:'🔍 正在分析画板 {done}/{total}…',foundMedia:'找到媒体：{count}',imagesCount:'图片：{count}',videosCount:'视频：{count}',downloadedTotal:'累计下载：{count}',selectedSummary:'已选择：{selected} / {total}',analysisDone:'✅ 分析完成，用时 {time}。已选择 {selected}/{total}',profileLoading:'⏳ 正在加载画板…',profileFound:'找到 {count} 个画板。请选择需要的画板。',profilePinCount:'{count} 个 Pin',profileNoPinCount:'Pin 数量未知',profileHeader:'主页：{name} · {count} 个画板',selectBoardWarning:'⚠️ 请至少选择一个画板。',selectMediaWarning:'⚠️ 请至少选择一项媒体。',stopButton:'⏹ 停止',continueButton:'▶ 继续',secondUnit:'秒',minuteUnit:'分钟',downloadSuccess:'✅ 完成！成功 {successful}/{total}',retryProgress:'↻ 正在重试 {count} 个失败项…'
     },
-    ko: {managerTooltip:"다운로드 관리자",
+    ko: {queueSelected:'➕ 선택 항목을 대기열에 추가',queueAdded:'추가됨: {count}; 중복 건너뜀: {duplicates}',managerTooltip:"다운로드 대기열",
       appTitle:'📌 Universal Downloader',settings:'⚙️ 설정',readyTitle:'준비 완료',welcomeText:'페이지를 열고 “스캔”을 클릭하세요.',scan:'🔍 스캔',boardLabel:'보드: ',profileLabel:'프로필: ',detecting:'확인 중…',analyzingBoard:'⏳ 보드 분석 중…',selectAll:'모두 선택',clearSelection:'선택 해제',onlyNew:'새 항목만',removeVideos:'동영상 선택 해제',removeImages:'이미지 선택 해제',refresh:'↻ 새로고침',media:'미디어',selectedZero:'선택됨: 0 / 0',saveAs:'저장 형식:',folder:'📁 폴더',zip:'📦 ZIP',folderArchiveName:'폴더 / 압축 파일 이름:',autoBoardName:'자동 (보드 이름)',downloadSelected:'⬇ 선택 항목 다운로드',stop:'⏹ 중지',retryFailed:'↻ 실패 항목 재시도',profileBoards:'프로필 보드',analyzeSelectedBoards:'📥 선택한 보드 다운로드',profileHint:'하나 이상의 보드를 선택하세요. 검색된 미디어는 갤러리에 표시됩니다.',back:'← 뒤로',imageDownload:'이미지 다운로드',imageFormatLabel:'이미지 형식 (동영상은 항상 MP4)',original:'원본',filenameLabel:'파일 이름',nameNumber:'00001',nameNumberTitle:'00001 — 제목',nameTitleNumber:'제목 — 00001',nameTitle:'제목',nameId:'ID',nameCustom:'사용자 지정',customTemplatePlaceholder:'예: {n} — {title}',boardSections:'보드 섹션',sectionHelp:'각 섹션은 별도의 폴더에 저장됩니다.',language:'🌐 언어',languageLabel:'인터페이스 언어',languageAuto:'자동',languageHelp:'자동 모드는 브라우저 언어를 사용합니다. 번역이 없으면 영어가 표시됩니다.',gallery:'갤러리',previewColumns:'한 줄당 미리보기: ',downloadHistory:'다운로드 기록',clearBoardHistory:'🗑️ 이 보드의 기록 삭제',clearAllHistory:'💣 모든 기록 삭제',historyHelp:'기록을 지워도 이미 저장된 파일은 삭제되지 않습니다.',booruDepth:'🔍 Booru 검색 범위',booruLimitLabel:'최대 파일 수',booruLimit200:'미디어 200개',booruLimit500:'미디어 500개 (권장)',booruLimit1000:'미디어 1000개',booruLimit5000:'미디어 5000개 (심층 검색)',booruLimitUnlimited:'무제한 (⚠️ RAM 많이 사용)',namesStructure:'📁 이름 및 구조',builderHelp:'요소를 조합해 파일 이름 만들기:',tokenNumber:'번호',tokenTitle:'제목',tokenPinId:'Pin ID',separatorLabel:'구분자',separatorSpace:'공백',separatorNone:'구분자 없음',templateLabel:'템플릿:',exampleLabel:'예시:',resetTemplate:'↺ 템플릿 초기화',mainHint:'기록은 로컬에 저장됩니다. 실패하거나 중지된 다운로드를 다시 시도할 수 있습니다.',profileLoadError:'프로필 보드 목록을 가져오지 못했습니다.',analysisElapsed:'⏱️ 분석: {time}',stoppingAnalysis:'⏹ 분석 중지 중…',analysisStopped:'⏹ 분석이 중지되었습니다. “계속”을 눌러 다시 시작하세요.',profileAnalyzing:'🔍 보드 분석 중 {done}/{total}…',foundMedia:'찾은 미디어: {count}',imagesCount:'이미지: {count}',videosCount:'동영상: {count}',downloadedTotal:'총 다운로드: {count}',selectedSummary:'선택됨: {selected} / {total}',analysisDone:'✅ {time} 만에 분석 완료. {total}개 중 {selected}개 선택',profileLoading:'⏳ 보드 불러오는 중…',profileFound:'보드 {count}개를 찾았습니다. 필요한 항목을 선택하세요.',profilePinCount:'핀 {count}개',profileNoPinCount:'핀 개수 알 수 없음',profileHeader:'프로필: {name} · 보드 {count}개',selectBoardWarning:'⚠️ 보드를 하나 이상 선택하세요.',selectMediaWarning:'⚠️ 미디어를 하나 이상 선택하세요.',stopButton:'⏹ 중지',continueButton:'▶ 계속',secondUnit:'초',minuteUnit:'분',downloadSuccess:'✅ 완료! 성공 {successful}/{total}',retryProgress:'↻ 실패한 {count}개 재시도 중…'
     },
-    pl: {managerTooltip:"Menedżer pobierania",
+    pl: {queueSelected:'➕ Dodaj wybrane do kolejki',queueAdded:'Dodano: {count}; pominięte duplikaty: {duplicates}',managerTooltip:"Kolejka pobierania",
       appTitle:'📌 Universal Downloader',settings:'⚙️ Ustawienia',readyTitle:'Gotowe',welcomeText:'Otwórz stronę i kliknij „Skanuj”.',scan:'🔍 Skanuj',boardLabel:'Tablica: ',profileLabel:'Profil: ',detecting:'Wykrywanie…',analyzingBoard:'⏳ Analizowanie tablicy…',selectAll:'Zaznacz wszystko',clearSelection:'Wyczyść zaznaczenie',onlyNew:'Tylko nowe',removeVideos:'Odznacz filmy',removeImages:'Odznacz obrazy',refresh:'↻ Odśwież',media:'Media',selectedZero:'Wybrano: 0 / 0',saveAs:'Zapisz jako:',folder:'📁 Folder',zip:'📦 ZIP',folderArchiveName:'Nazwa folderu / archiwum:',autoBoardName:'auto (nazwa tablicy)',downloadSelected:'⬇ Pobierz zaznaczone',stop:'⏹ Zatrzymaj',retryFailed:'↻ Ponów nieudane',profileBoards:'Tablice profilu',analyzeSelectedBoards:'📥 Pobierz wybrane tablice',profileHint:'Wybierz jedną lub więcej tablic. Znalezione multimedia pojawią się w galerii.',back:'← Wstecz',imageDownload:'Pobieranie obrazów',imageFormatLabel:'Format obrazów (wideo zawsze MP4)',original:'Oryginał',filenameLabel:'Nazwa pliku',nameNumber:'00001',nameNumberTitle:'00001 — Tytuł',nameTitleNumber:'Tytuł — 00001',nameTitle:'Tytuł',nameId:'ID',nameCustom:'Własny',customTemplatePlaceholder:'Na przykład: {n} — {title}',boardSections:'Sekcje tablicy',sectionHelp:'Każda sekcja jest zapisywana we własnym folderze.',language:'🌐 Język',languageLabel:'Język interfejsu',languageAuto:'Automatycznie',languageHelp:'Tryb automatyczny używa języka przeglądarki. Brakujące tłumaczenia są wyświetlane po angielsku.',gallery:'Galeria',previewColumns:'Podglądy w wierszu: ',downloadHistory:'Historia pobierania',clearBoardHistory:'🗑️ Wyczyść historię tej tablicy',clearAllHistory:'💣 Wyczyść całą historię',historyHelp:'Wyczyszczenie historii nie usuwa zapisanych plików.',booruDepth:'🔍 Głębokość wyszukiwania Booru',booruLimitLabel:'Maksymalna liczba plików',booruLimit200:'200 multimediów',booruLimit500:'500 multimediów (optymalnie)',booruLimit1000:'1000 multimediów',booruLimit5000:'5000 multimediów (głębokie wyszukiwanie)',booruLimitUnlimited:'Bez limitu (⚠️ duże zużycie RAM)',namesStructure:'📁 Nazwy i struktura',builderHelp:'Zbuduj nazwę z gotowych elementów:',tokenNumber:'Numer',tokenTitle:'Tytuł',tokenPinId:'ID Pina',separatorLabel:'Separator',separatorSpace:'Spacja',separatorNone:'Bez separatora',templateLabel:'Szablon:',exampleLabel:'Przykład:',resetTemplate:'↺ Resetuj szablon',mainHint:'Historia jest przechowywana lokalnie. Nieudane i zatrzymane pobieranie można ponowić.',profileLoadError:'Nie udało się pobrać listy tablic profilu.',analysisElapsed:'⏱️ Analiza: {time}',stoppingAnalysis:'⏹ Zatrzymywanie analizy…',analysisStopped:'⏹ Analiza zatrzymana. Kliknij „Kontynuuj”, aby wznowić.',profileAnalyzing:'🔍 Analizowanie {done}/{total} tablic…',foundMedia:'Znalezione multimedia: {count}',imagesCount:'Obrazy: {count}',videosCount:'Filmy: {count}',downloadedTotal:'Pobrano łącznie: {count}',selectedSummary:'Wybrano: {selected} / {total}',analysisDone:'✅ Analiza zakończona w {time}. Wybrano {selected} z {total}',profileLoading:'⏳ Ładowanie tablic…',profileFound:'Znaleziono tablice: {count}. Wybierz potrzebne.',profilePinCount:'{count} Pinów',profileNoPinCount:'Liczba Pinów nieznana',profileHeader:'Profil: {name} · tablice: {count}',selectBoardWarning:'⚠️ Wybierz co najmniej jedną tablicę.',selectMediaWarning:'⚠️ Wybierz co najmniej jedno medium.',stopButton:'⏹ Zatrzymaj',continueButton:'▶ Kontynuuj',secondUnit:'s',minuteUnit:'min',downloadSuccess:'✅ Gotowe! Sukces: {successful}/{total}',retryProgress:'↻ Ponawianie {count} nieudanych…'
     },
-    pt: {managerTooltip:"Gestor de downloads",
+    pt: {queueSelected:'➕ Adicionar seleção à fila',queueAdded:'Adicionados: {count}; duplicados ignorados: {duplicates}',managerTooltip:"Fila de downloads",
       appTitle:'📌 Universal Downloader',settings:'⚙️ Configurações',readyTitle:'Pronto',welcomeText:'Abra uma página e clique em “Digitalizar”.',scan:'🔍 Digitalizar',boardLabel:'Pasta: ',profileLabel:'Perfil: ',detecting:'Identificando…',analyzingBoard:'⏳ Analisando pasta…',selectAll:'Selecionar tudo',clearSelection:'Limpar seleção',onlyNew:'Somente novos',removeVideos:'Desmarcar vídeos',removeImages:'Desmarcar imagens',refresh:'↻ Atualizar',media:'Mídia',selectedZero:'Selecionados: 0 / 0',saveAs:'Salvar como:',folder:'📁 Pasta',zip:'📦 ZIP',folderArchiveName:'Nome da pasta / arquivo:',autoBoardName:'automático (nome da pasta)',downloadSelected:'⬇ Baixar selecionados',stop:'⏹ Parar',retryFailed:'↻ Tentar novamente os que falharam',profileBoards:'Pastas do perfil',analyzeSelectedBoards:'📥 Baixar pastas selecionadas',profileHint:'Selecione uma ou mais pastas. As mídias encontradas aparecerão na galeria.',back:'← Voltar',imageDownload:'Downloads de imagens',imageFormatLabel:'Formato das imagens (vídeo sempre MP4)',original:'Original',filenameLabel:'Nome do arquivo',nameNumber:'00001',nameNumberTitle:'00001 — Título',nameTitleNumber:'Título — 00001',nameTitle:'Título',nameId:'ID',nameCustom:'Personalizado',customTemplatePlaceholder:'Por exemplo: {n} — {title}',boardSections:'Seções da pasta',sectionHelp:'Cada seção é salva em sua própria pasta.',language:'🌐 Idioma',languageLabel:'Idioma da interface',languageAuto:'Automático',languageHelp:'O modo automático usa o idioma do navegador. Traduções indisponíveis aparecem em inglês.',gallery:'Galeria',previewColumns:'Pré-visualizações por linha: ',downloadHistory:'Histórico de downloads',clearBoardHistory:'🗑️ Limpar histórico desta pasta',clearAllHistory:'💣 Limpar todo o histórico',historyHelp:'Limpar o histórico não remove arquivos já salvos.',booruDepth:'🔍 Profundidade da busca Booru',booruLimitLabel:'Número máximo de arquivos',booruLimit200:'200 mídias',booruLimit500:'500 mídias (ideal)',booruLimit1000:'1000 mídias',booruLimit5000:'5000 mídias (busca profunda)',booruLimitUnlimited:'Sem limite (⚠️ alto uso de RAM)',namesStructure:'📁 Nomes e estrutura',builderHelp:'Monte um nome usando os elementos:',tokenNumber:'Número',tokenTitle:'Título',tokenPinId:'ID do Pin',separatorLabel:'Separador',separatorSpace:'Espaço',separatorNone:'Sem separador',templateLabel:'Modelo:',exampleLabel:'Exemplo:',resetTemplate:'↺ Redefinir modelo',mainHint:'O histórico é armazenado localmente. Downloads com falha ou interrompidos podem ser repetidos.',profileLoadError:'Não foi possível obter a lista de pastas do perfil.',analysisElapsed:'⏱️ Análise: {time}',stoppingAnalysis:'⏹ Parando análise…',analysisStopped:'⏹ Análise parada. Clique em “Continuar” para retomar.',profileAnalyzing:'🔍 Analisando {done}/{total} pastas…',foundMedia:'Mídias encontradas: {count}',imagesCount:'Imagens: {count}',videosCount:'Vídeos: {count}',downloadedTotal:'Total baixado: {count}',selectedSummary:'Selecionados: {selected} / {total}',analysisDone:'✅ Análise concluída em {time}. Selecionados {selected} de {total}',profileLoading:'⏳ Carregando pastas…',profileFound:'Pastas encontradas: {count}. Selecione as desejadas.',profilePinCount:'{count} Pins',profileNoPinCount:'Quantidade de Pins desconhecida',profileHeader:'Perfil: {name} · {count} pastas',selectBoardWarning:'⚠️ Selecione pelo menos uma pasta.',selectMediaWarning:'⚠️ Selecione pelo menos uma mídia.',stopButton:'⏹ Parar',continueButton:'▶ Continuar',secondUnit:'s',minuteUnit:'min',downloadSuccess:'✅ Concluído! Sucesso: {successful}/{total}',retryProgress:'↻ Tentando novamente {count} falhas…'
 
     }
@@ -167,6 +173,36 @@ document.addEventListener('DOMContentLoaded', () => {
   Object.assign(LOCALES.ko, {"customHelp":"‘템플릿’ 입력란에는 원하는 문구를 입력할 수 있습니다. 예를 들어 <b>토마토</b>를 추가하면 모든 파일 이름에 포함됩니다. 사용 가능한 항목: <b>{n}</b> — 번호, <b>{title}</b> — 제목, <b>{id}</b> — 핀 ID, <b>{ext}</b> — 확장자. 그 밖의 텍스트도 파일 이름에 그대로 유지됩니다.","booruHelp":"Danbooru, Gelbooru, Rule34 및 유사 사이트에서 태그로 검색할 때 적용됩니다.","rule34ApiTitle":"🔑 Rule34 API","rule34ApiKeyLabel":"API 키","rule34UserIdLabel":"사용자 ID","rule34ApiHelp":"선택 사항입니다. Rule34 계정 설정의 키와 ID를 입력하세요. 정보는 확장 프로그램에 로컬로 저장됩니다. API를 사용하면 요청당 최대 1000개 게시물을 가져오며, 인증 정보가 없으면 더 느린 HTML 모드를 사용합니다.","templateCodeLabel":"템플릿:","historyFormatHelp":"같은 미디어를 서로 다른 형식으로 다운로드하면 기록에 별도의 다운로드로 저장됩니다.","profileRefreshing":"🔍 보드 목록 새로 고치는 중...","profileListLoading":"보드 목록 불러오는 중…","profileDone":"✅ 프로필 분석 완료: {time}. 선택됨 {selected}/{total}","profileReady":"✅ 준비 완료: 보드 {count}개, 중복 없는 미디어 {media}개.","stopLoading":"⏳ 중지하는 중...","starting":"⏳ 시작하는 중...","restoredBoard":"↩️ 분석 결과를 복원했습니다. 선택됨 {selected}/{total}","restoredProfile":"↩️ 프로필 분석 결과를 복원했습니다. 선택됨 {selected}/{total}","downloadingZip":"⬇ 미디어 다운로드 중: {completed}/{total}","downloadedZip":"⬇ 다운로드 완료: {completed}/{total}","creatingZip":"📦 ZIP 생성 중 ({count}개 파일)...","downloadingFolder":"⬇ 다운로드 중: {completed}/{total}","downloadFailedSuffix":" · ❌ 실패: {failed}","stoppedRemaining":"⏹ 중지됨. 남은 항목: {remaining}. ‘계속’을 누르세요.","stoppedAllSaved":"⏹ 중지됨. 선택한 미디어가 모두 이미 저장되었습니다.","retryDonePartial":"⚠️ 재시도 완료: {successful}/{total}","retryDoneSuccess":"✅ 재시도 완료: {successful}/{total}","stoppingDownloads":"⏹ 현재 다운로드를 중지하는 중...","resumeDownload":"▶ 다운로드 재개: 미디어 {count}개...","startDownload":"⏳ 미디어 {count}개 다운로드 중...","retryLog":"↻ 재시도 {attempt}/{max}","noDownloadsError":"Chrome에서 다운로드 ID를 반환하지 않았습니다.","downloadInterrupted":"다운로드가 중단되었습니다","downloadTimeout":"다운로드 시간 초과 ({time}초)","lostDownload":"Chrome에서 다운로드 작업을 찾을 수 없습니다."});
   Object.assign(LOCALES.pl, {"customHelp":"W polu „Szablon” możesz wpisać dowolny tekst. Na przykład dodaj <b>pomidor</b>, aby pojawiał się w każdej nazwie pliku. Dostępne znaczniki: <b>{n}</b> — numer, <b>{title}</b> — tytuł, <b>{id}</b> — ID pina, <b>{ext}</b> — rozszerzenie. Pozostały tekst również pozostanie w nazwie pliku.","booruHelp":"Dotyczy wyszukiwania tagów w serwisach Danbooru, Gelbooru, Rule34 i podobnych.","rule34ApiTitle":"🔑 API Rule34","rule34ApiKeyLabel":"Klucz API","rule34UserIdLabel":"ID użytkownika","rule34ApiHelp":"Opcjonalne. Wpisz klucz i ID z ustawień konta Rule34. Są przechowywane lokalnie w rozszerzeniu. API pobiera do 1000 postów w jednym żądaniu; bez danych logowania używany jest wolniejszy tryb HTML.","templateCodeLabel":"Szablon:","historyFormatHelp":"Pobranie tych samych mediów w różnych formatach jest zapisywane w historii jako osobne pobrania.","profileRefreshing":"🔍 Odświeżanie listy tablic...","profileListLoading":"Wczytywanie listy tablic…","profileDone":"✅ Analiza profilu zakończona w {time}. Wybrano {selected} z {total}","profileReady":"✅ Gotowe: {count} tablic, {media} unikalnych mediów.","stopLoading":"⏳ Zatrzymywanie...","starting":"⏳ Uruchamianie...","restoredBoard":"↩️ Przywrócono wynik analizy. Wybrano {selected} z {total}","restoredProfile":"↩️ Przywrócono wynik analizy profilu. Wybrano {selected} z {total}","downloadingZip":"⬇ Pobieranie mediów: {completed}/{total}","downloadedZip":"⬇ Pobrano: {completed}/{total}","creatingZip":"📦 Tworzenie ZIP ({count} plików)...","downloadingFolder":"⬇ Pobieranie: {completed}/{total}","downloadFailedSuffix":" · ❌ Błędy: {failed}","stoppedRemaining":"⏹ Zatrzymano. Pozostało: {remaining}. Kliknij „Wznów”.","stoppedAllSaved":"⏹ Zatrzymano. Wszystkie wybrane media są już zapisane.","retryDonePartial":"⚠️ Ponowna próba zakończona: {successful}/{total}","retryDoneSuccess":"✅ Ponowna próba zakończona: {successful}/{total}","stoppingDownloads":"⏹ Zatrzymywanie bieżących pobrań...","resumeDownload":"▶ Wznawianie pobierania: {count} mediów...","startDownload":"⏳ Pobieranie {count} mediów...","retryLog":"↻ Ponowna próba {attempt}/{max}","noDownloadsError":"Chrome nie zwrócił identyfikatora pobierania.","downloadInterrupted":"pobieranie przerwane","downloadTimeout":"przekroczono limit czasu pobierania ({time} s)","lostDownload":"Chrome utracił zadanie pobierania."});
   Object.assign(LOCALES.pt, {"customHelp":"No campo «Modelo», pode escrever qualquer texto. Por exemplo, adicione <b>tomate</b> para o incluir em todos os nomes de ficheiro. Pode usar: <b>{n}</b> — número, <b>{title}</b> — título, <b>{id}</b> — ID do pin, <b>{ext}</b> — extensão. Qualquer outro texto também permanece no nome do ficheiro.","booruHelp":"Aplica-se ao Danbooru, Gelbooru, Rule34 e sites semelhantes durante pesquisas por etiquetas.","rule34ApiTitle":"🔑 API do Rule34","rule34ApiKeyLabel":"Chave API","rule34UserIdLabel":"ID de utilizador","rule34ApiHelp":"Opcional. Introduza a chave e o ID das definições da sua conta Rule34. São guardados localmente na extensão. A API obtém até 1000 publicações por pedido; sem credenciais, é utilizado o modo HTML, mais lento.","templateCodeLabel":"Modelo:","historyFormatHelp":"O mesmo conteúdo descarregado em formatos diferentes é registado como transferências separadas no histórico.","profileRefreshing":"🔍 A atualizar a lista de pastas...","profileListLoading":"A carregar a lista de pastas…","profileDone":"✅ Análise do perfil concluída em {time}. Selecionados: {selected} de {total}","profileReady":"✅ Pronto: {count} pastas, {media} ficheiros únicos.","stopLoading":"⏳ A parar...","starting":"⏳ A iniciar...","restoredBoard":"↩️ Resultado da análise restaurado. Selecionados: {selected} de {total}","restoredProfile":"↩️ Resultado da análise do perfil restaurado. Selecionados: {selected} de {total}","downloadingZip":"⬇ A transferir conteúdos: {completed}/{total}","downloadedZip":"⬇ Transferidos: {completed}/{total}","creatingZip":"📦 A criar ZIP ({count} ficheiros)...","downloadingFolder":"⬇ A transferir: {completed}/{total}","downloadFailedSuffix":" · ❌ Falhas: {failed}","stoppedRemaining":"⏹ Parado. Restantes: {remaining}. Clique em «Continuar».","stoppedAllSaved":"⏹ Parado. Todos os conteúdos selecionados já foram guardados.","retryDonePartial":"⚠️ Nova tentativa concluída: {successful}/{total}","retryDoneSuccess":"✅ Nova tentativa concluída: {successful}/{total}","stoppingDownloads":"⏹ A parar as transferências atuais...","resumeDownload":"▶ A retomar a transferência: {count} ficheiros...","startDownload":"⏳ A transferir {count} ficheiros...","retryLog":"↻ Nova tentativa {attempt}/{max}","noDownloadsError":"O Chrome não devolveu um ID de transferência.","downloadInterrupted":"transferência interrompida","downloadTimeout":"tempo limite da transferência excedido ({time} s)","lostDownload":"O Chrome perdeu a transferência."});
+
+  const IMAGE_PROCESSING_LABELS = {
+    ru: { imageQualityLabel: 'Качество JPEG/WebP: {value}%', imageMaxWidth: 'Макс. ширина (0 — без лимита)', imageMaxHeight: 'Макс. высота (0 — без лимита)', imageMaxFileSize: 'Макс. размер файла в МБ (0 — без лимита)', imageFileSizeHelp: 'Целевой размер для JPG/WebP. Для «Оригинал» и PNG настройка не применяется.', imageProcessingHelp: 'Ограничения применяются только при конвертации. Пропорции сохраняются; оригинал не изменяется. Лимит размера — целевой для JPG/WebP.' },
+    en: { imageQualityLabel: 'JPEG/WebP quality: {value}%', imageMaxWidth: 'Max width (0 = unlimited)', imageMaxHeight: 'Max height (0 = unlimited)', imageMaxFileSize: 'Max file size in MB (0 = unlimited)', imageFileSizeHelp: 'Target size for JPG/WebP. Not applied to Original or PNG.', imageProcessingHelp: 'Limits apply only when converting. Aspect ratio is preserved; the original is never modified. File size is a target for JPG/WebP.' },
+    de: { imageQualityLabel: 'JPEG/WebP-Qualität: {value}%', imageMaxWidth: 'Max. Breite (0 = unbegrenzt)', imageMaxHeight: 'Max. Höhe (0 = unbegrenzt)', imageMaxFileSize: 'Max. Dateigröße in MB (0 = unbegrenzt)', imageFileSizeHelp: 'Zielgröße für JPG/WebP. Nicht für Original oder PNG.', imageProcessingHelp: 'Grenzen gelten nur bei der Konvertierung. Das Seitenverhältnis bleibt erhalten; das Original bleibt unverändert. Die Dateigröße ist ein Zielwert für JPG/WebP.' },
+    fr: { imageQualityLabel: 'Qualité JPEG/WebP : {value}%', imageMaxWidth: 'Largeur max. (0 = illimitée)', imageMaxHeight: 'Hauteur max. (0 = illimitée)', imageMaxFileSize: 'Taille max. en Mo (0 = illimitée)', imageFileSizeHelp: 'Taille cible pour JPG/WebP. Non utilisée avec Original ou PNG.', imageProcessingHelp: 'Les limites ne s’appliquent qu’à la conversion. Les proportions sont conservées ; l’original reste intact. La taille est une cible pour JPG/WebP.' },
+    es: { imageQualityLabel: 'Calidad JPEG/WebP: {value}%', imageMaxWidth: 'Ancho máximo (0 = sin límite)', imageMaxHeight: 'Alto máximo (0 = sin límite)', imageMaxFileSize: 'Tamaño máximo en MB (0 = sin límite)', imageFileSizeHelp: 'Tamaño objetivo para JPG/WebP. No se usa con Original o PNG.', imageProcessingHelp: 'Los límites solo se aplican al convertir. Se conserva la proporción; el original no se modifica. El tamaño es un objetivo para JPG/WebP.' },
+    ja: { imageQualityLabel: 'JPEG/WebP 品質：{value}%', imageMaxWidth: '最大幅（0 = 無制限）', imageMaxHeight: '最大高さ（0 = 無制限）', imageMaxFileSize: '最大ファイルサイズ MB（0 = 無制限）', imageFileSizeHelp: 'JPG/WebP の目標サイズ。Original と PNG では使用されません。', imageProcessingHelp: '制限は変換時のみ適用されます。縦横比を維持し、元のファイルは変更しません。ファイルサイズは JPG/WebP の目標値です。' },
+    zh: { imageQualityLabel: 'JPEG/WebP 质量：{value}%', imageMaxWidth: '最大宽度（0 = 不限）', imageMaxHeight: '最大高度（0 = 不限）', imageMaxFileSize: '最大文件大小 MB（0 = 不限）', imageFileSizeHelp: 'JPG/WebP 的目标大小。Original 和 PNG 不使用此设置。', imageProcessingHelp: '限制仅在转换时生效。保持宽高比，不会修改原始文件。文件大小是 JPG/WebP 的目标值。' },
+    ko: { imageQualityLabel: 'JPEG/WebP 품질: {value}%', imageMaxWidth: '최대 너비 (0 = 제한 없음)', imageMaxHeight: '최대 높이 (0 = 제한 없음)', imageMaxFileSize: '최대 파일 크기 MB (0 = 제한 없음)', imageFileSizeHelp: 'JPG/WebP 목표 크기입니다. Original 및 PNG에는 적용되지 않습니다.', imageProcessingHelp: '제한은 변환할 때만 적용됩니다. 가로세로 비율을 유지하며 원본은 변경하지 않습니다. 파일 크기는 JPG/WebP 목표값입니다.' },
+    pl: { imageQualityLabel: 'Jakość JPEG/WebP: {value}%', imageMaxWidth: 'Maks. szerokość (0 = bez limitu)', imageMaxHeight: 'Maks. wysokość (0 = bez limitu)', imageMaxFileSize: 'Maks. rozmiar pliku w MB (0 = bez limitu)', imageFileSizeHelp: 'Docelowy rozmiar dla JPG/WebP. Nie dotyczy Original ani PNG.', imageProcessingHelp: 'Limity dotyczą tylko konwersji. Proporcje są zachowane; oryginał pozostaje bez zmian. Rozmiar pliku to cel dla JPG/WebP.' },
+    pt: { imageQualityLabel: 'Qualidade JPEG/WebP: {value}%', imageMaxWidth: 'Largura máx. (0 = sem limite)', imageMaxHeight: 'Altura máx. (0 = sem limite)', imageMaxFileSize: 'Tamanho máx. do ficheiro em MB (0 = sem limite)', imageFileSizeHelp: 'Tamanho pretendido para JPG/WebP. Não se aplica a Original ou PNG.', imageProcessingHelp: 'Os limites só se aplicam à conversão. A proporção é mantida; o original não é alterado. O tamanho é um objetivo para JPG/WebP.' }
+  };
+  Object.entries(IMAGE_PROCESSING_LABELS).forEach(([language, labels]) => Object.assign(LOCALES[language], labels));
+
+  const RETRY_WAITING_LABELS = {
+    ru: 'Ожидание {delay} мс...',
+    en: 'Waiting {delay} ms...',
+    de: 'Warte {delay} ms...',
+    fr: 'Attente de {delay} ms...',
+    es: 'Esperando {delay} ms...',
+    ja: '{delay} ms 待機中...',
+    zh: '等待 {delay} 毫秒...',
+    ko: '{delay}ms 대기 중...',
+    pl: 'Oczekiwanie {delay} ms...',
+    pt: 'A aguardar {delay} ms...'
+  };
+  Object.entries(RETRY_WAITING_LABELS).forEach(([language, value]) => {
+    LOCALES[language].retryWaiting = value;
+  });
 
   const SUPPORTED_LANGS = Object.keys(LOCALES);
   
@@ -215,6 +251,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-i18n-aria-label]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAriaLabel)); });
     applyNamePresetLabels();
     updateFilenameBuilderPreview();
+    updateImageProcessingControls();
   }
   
   async function loadLanguageSetting() {
@@ -261,8 +298,36 @@ document.addEventListener('DOMContentLoaded', () => {
   
   imageFormatSelect?.addEventListener('change', async () => {
     await saveSetting('imageFormat', imageFormatSelect.value);
+    updateImageProcessingControls();
     updateGalleryDownloadedState();
     updateBoardStats(analysisStats, allPins.length, allPins.length, downloadHistory.length > 0);
+  });
+  imageQualityInput?.addEventListener('input', updateImageProcessingControls);
+  maxImageFileSizeInput?.addEventListener('change', async () => {
+    const settings = getImageProcessingSettings();
+    maxImageFileSizeInput.value = String(settings.maxFileSizeMB);
+    await saveSetting('maxImageFileSizeMB', settings.maxFileSizeMB);
+    updateImageProcessingControls();
+    updateGalleryDownloadedState();
+  });
+  imageQualityInput?.addEventListener('change', async () => {
+    const settings = getImageProcessingSettings();
+    imageQualityInput.value = String(settings.quality);
+    await saveSetting('imageQuality', settings.quality);
+    updateImageProcessingControls();
+    updateGalleryDownloadedState();
+  });
+  maxImageWidthInput?.addEventListener('change', async () => {
+    const settings = getImageProcessingSettings();
+    maxImageWidthInput.value = String(settings.maxWidth);
+    await saveSetting('maxImageWidth', settings.maxWidth);
+    updateGalleryDownloadedState();
+  });
+  maxImageHeightInput?.addEventListener('change', async () => {
+    const settings = getImageProcessingSettings();
+    maxImageHeightInput.value = String(settings.maxHeight);
+    await saveSetting('maxImageHeight', settings.maxHeight);
+    updateGalleryDownloadedState();
   });
   
   filenamePatternSelect?.addEventListener('change', async () => {
@@ -332,8 +397,8 @@ document.addEventListener('DOMContentLoaded', () => {
     applyPreviewColumns();
   });
 
-  managerBtn?.addEventListener('click', async () => {
-    const managerUrl = chrome.runtime.getURL('manager.html');
+  async function openQueuePage() {
+    const managerUrl = chrome.runtime.getURL('queue.html');
     try {
       const contexts = await chrome.runtime.getContexts({ contextTypes: ['TAB'], documentUrls: [managerUrl] });
       const existingTab = contexts.find(context => Number.isInteger(context.tabId));
@@ -346,6 +411,61 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (error) {
       console.error('[Universal] Could not open Download Manager:', error);
       chrome.tabs.create({ url: managerUrl });
+    }
+  }
+
+  managerBtn?.addEventListener('click', openQueuePage);
+
+  queueSelectedBtn?.addEventListener('click', async () => {
+    if (currentJob || analysisInProgress) return;
+    const selectedPins = getSelectedPins();
+    if (!selectedPins.length) {
+      if (statusDiv) { statusDiv.className = 'status error'; statusDiv.textContent = t('selectMediaWarning') || 'Select media first.'; }
+      return;
+    }
+    queueSelectedBtn.disabled = true;
+    try {
+      const imageSettings = getImageProcessingSettings();
+      const rootName = getSafeFolderName();
+      const filenamePattern = getFilenamePattern();
+      const saveMode = currentSaveMode;
+      const batchId = `queue-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      const folderIndices = new Map();
+      const startingNumbers = new Map();
+      const items = [];
+      for (const pin of selectedPins) {
+        const folderPath = getMediaFolderPath(rootName, pin).split('/').filter(Boolean).join('/');
+        const numberingPath = saveMode === 'zip' ? getMediaFolderPath('', pin).split('/').filter(Boolean).join('/') : folderPath;
+        if (!startingNumbers.has(numberingPath)) startingNumbers.set(numberingPath, await getStartingNumber(numberingPath));
+        const folderIndex = folderIndices.get(folderPath) || 0;
+        folderIndices.set(folderPath, folderIndex + 1);
+        const number = startingNumbers.get(numberingPath) + folderIndex;
+        const extension = getExtensionForDownload(pin, imageSettings);
+        const filename = `${folderPath}/${buildFilenameStem(pin, number)}.${extension}`;
+        let sourceSite = '';
+        try { sourceSite = new URL(pin.url).hostname; } catch {}
+        const media = {
+          url: pin.url, previewUrl: pin.previewUrl || '', type: pin.type || 'image',
+          title: pin.title || '', pinId: pin.pinId || '', id: pin.id || '',
+          boardName: pin.boardName || '', sectionName: pin.sectionName || '',
+          mediaKind: pin.mediaKind || '', ugoiraZipUrl: pin.ugoiraZipUrl || '',
+          ugoiraFrames: Array.isArray(pin.ugoiraFrames) ? pin.ugoiraFrames : []
+        };
+        items.push({
+          url: pin.url, filename, title: pin.title || '', type: pin.type || 'other', sourceSite,
+          saveMode, rootName, batchId, media,
+          settingsSnapshot: { image: imageSettings, filenamePattern, saveMode, rootName, pageMode: currentPageMode, pageUrl: currentPageUrl }
+        });
+      }
+      const response = await chrome.runtime.sendMessage({ action: 'addDownloadQueueItems', items });
+      if (!response?.success) throw new Error(response?.error || 'Could not add tasks to the queue.');
+      if (statusDiv) { statusDiv.className = 'status success'; statusDiv.textContent = t('queueAdded', { count: response.items?.length || 0, duplicates: response.duplicateCount || 0 }); }
+      saveCurrentPageState();
+    } catch (error) {
+      console.error('[Universal] Could not add selected media to queue:', error);
+      if (statusDiv) { statusDiv.className = 'status error'; statusDiv.textContent = '❌ ' + (error?.message || String(error)); }
+    } finally {
+      updateSelectionInfo();
     }
   });
 
@@ -453,6 +573,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (progressFill) progressFill.style.width = '0%';
     if (logDiv) logDiv.innerHTML = '';
     currentJob = createJob();
+    updateSelectionInfo();
 
     try {
       downloadHistory = await getDownloadHistory();
@@ -467,9 +588,10 @@ document.addEventListener('DOMContentLoaded', () => {
         successfulPins = await downloadToFolder(selectedPins, folderName, currentJob);
       }
 
-      const successfulKeys = new Set(successfulPins.map(downloadHistoryKey));
-      const failed = selectedPins.filter((pin) => !successfulKeys.has(downloadHistoryKey(pin))).length;
-      lastFailedPins = selectedPins.filter((pin) => !successfulKeys.has(downloadHistoryKey(pin)));
+      const batchImageSettings = currentJob?.mediaSettings?.image;
+      const successfulKeys = new Set(successfulPins.map(pin => downloadHistoryKey(pin, batchImageSettings)));
+      const failed = selectedPins.filter((pin) => !successfulKeys.has(downloadHistoryKey(pin, batchImageSettings))).length;
+      lastFailedPins = selectedPins.filter((pin) => !successfulKeys.has(downloadHistoryKey(pin, batchImageSettings)));
       downloadHistory = await getDownloadHistory();
 
       if (statusDiv) {
@@ -505,6 +627,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } finally {
       currentJob = null;
+      updateSelectionInfo();
       downloadBtn.disabled = allPins.length === 0;
       if (analyzeBtn) analyzeBtn.disabled = false;
       if (selectAllBtn) selectAllBtn.disabled = false;
@@ -593,6 +716,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (logDiv) logDiv.innerHTML = '';
     if (progressFill) progressFill.style.width = '0%';
     currentJob = createJob();
+    updateSelectionInfo();
 
     try {
       if (statusDiv) {
@@ -603,8 +727,9 @@ document.addEventListener('DOMContentLoaded', () => {
         ? await downloadAsZip(retryPins, lastFolderName, currentJob)
         : await downloadToFolder(retryPins, lastFolderName, currentJob);
 
-      const successfulKeys = new Set(successfulPins.map(downloadHistoryKey));
-      const failedPins = retryPins.filter((pin) => !successfulKeys.has(downloadHistoryKey(pin)));
+      const batchImageSettings = currentJob?.mediaSettings?.image;
+      const successfulKeys = new Set(successfulPins.map(pin => downloadHistoryKey(pin, batchImageSettings)));
+      const failedPins = retryPins.filter((pin) => !successfulKeys.has(downloadHistoryKey(pin, batchImageSettings)));
       lastFailedPins = failedPins;
       downloadHistory = await getDownloadHistory();
 
@@ -638,6 +763,7 @@ document.addEventListener('DOMContentLoaded', () => {
       retryBtn.hidden = lastFailedPins.length === 0;
     } finally {
       currentJob = null;
+      updateSelectionInfo();
       downloadBtn.disabled = allPins.length === 0;
       if (analyzeBtn) analyzeBtn.disabled = false;
       if (selectAllBtn) selectAllBtn.disabled = false;
@@ -757,6 +883,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (unselectVideosBtn) unselectVideosBtn.disabled = true;
         if (unselectImagesBtn) unselectImagesBtn.disabled = true;
       }
+      updateSelectionInfo();
     }
   }
 
@@ -878,6 +1005,7 @@ document.addEventListener('DOMContentLoaded', () => {
             stopBtn.textContent = t('stopButton') || '⏹ Стоп';
           }
       }
+      updateSelectionInfo();
     }
   }
 
@@ -1065,8 +1193,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateSelectionInfo() {
-    if (!selectionInfo) return;
-    selectionInfo.textContent = t('selectedSummary', { selected: getSelectedPins().length, total: allPins.length });
+    const selectedCount = getSelectedPins().length;
+    if (selectionInfo) selectionInfo.textContent = t('selectedSummary', { selected: selectedCount, total: allPins.length });
+    if (queueSelectedBtn) queueSelectedBtn.disabled = selectedCount === 0 || Boolean(currentJob) || analysisInProgress;
   }
 
   function updateBoardStats(stats, validCount, downloadCount, hasHistory) {
@@ -1673,7 +1802,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function loadSettings() {
-    const defaults = { imageFormat: 'original', saveMode: 'folder', previewColumns: '3', filenamePattern: 'number', customFilenamePattern: '{n}', filenameSeparator: '_', language: 'auto', booruLimit: '500' };
+    const defaults = { imageFormat: 'original', imageQuality: 92, maxImageWidth: 0, maxImageHeight: 0, maxImageFileSizeMB: 0, saveMode: 'folder', previewColumns: '3', filenamePattern: 'number', customFilenamePattern: '{n}', filenameSeparator: '_', language: 'auto', booruLimit: '500' };
     return new Promise((resolve) => {
       chrome.storage.local.get(defaults, async (result) => {
         currentLanguage = result.language === 'auto' ? detectBrowserLanguage() : (LOCALES[result.language] ? result.language : 'en');
@@ -1704,6 +1833,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (languageSelect) languageSelect.value = result.language === 'auto' ? 'auto' : (LOCALES[result.language] ? result.language : 'auto');
         applyLocalization();
         if (imageFormatSelect) imageFormatSelect.value = ['original', 'jpg', 'png', 'webp'].includes(result.imageFormat) ? result.imageFormat : defaults.imageFormat;
+        const imageSettings = UDMediaProcessing.normalizeImageSettings({ format: result.imageFormat, quality: result.imageQuality, maxWidth: result.maxImageWidth, maxHeight: result.maxImageHeight, maxFileSizeMB: result.maxImageFileSizeMB });
+        if (imageQualityInput) imageQualityInput.value = String(imageSettings.quality);
+        if (maxImageWidthInput) maxImageWidthInput.value = String(imageSettings.maxWidth);
+        if (maxImageHeightInput) maxImageHeightInput.value = String(imageSettings.maxHeight);
+        if (maxImageFileSizeInput) maxImageFileSizeInput.value = String(imageSettings.maxFileSizeMB);
+        updateImageProcessingControls();
         currentSaveMode = ['folder', 'zip'].includes(result.saveMode) ? result.saveMode : defaults.saveMode;
         updateSaveModeButtons();
         if (previewColumnsSelect) previewColumnsSelect.value = ['1', '2', '3', '4'].includes(String(result.previewColumns)) ? String(result.previewColumns) : defaults.previewColumns;
@@ -1827,20 +1962,49 @@ document.addEventListener('DOMContentLoaded', () => {
     return imageFormatSelect?.value || 'original';
   }
 
-  function getDownloadMedia(pin) {
+  function getImageProcessingSettings() {
+    return UDMediaProcessing.normalizeImageSettings({
+      format: getImageFormat(),
+      quality: imageQualityInput?.value,
+      maxWidth: maxImageWidthInput?.value,
+      maxHeight: maxImageHeightInput?.value,
+      maxFileSizeMB: maxImageFileSizeInput?.value
+    });
+  }
+
+  function updateImageProcessingControls() {
+    const settings = getImageProcessingSettings();
+    if (imageQualityLabel) imageQualityLabel.textContent = t('imageQualityLabel', { value: settings.quality });
+    const isOriginal = settings.format === 'original';
+    const qualityDisabled = isOriginal || settings.format === 'png';
+    if (imageQualityInput) imageQualityInput.disabled = qualityDisabled;
+    if (maxImageWidthInput) maxImageWidthInput.disabled = isOriginal;
+    if (maxImageHeightInput) maxImageHeightInput.disabled = isOriginal;
+    if (maxImageFileSizeInput) maxImageFileSizeInput.disabled = false;
+  }
+
+  function getDownloadMedia(pin, imageSettings = null) {
     if (pin?.mediaKind === 'ugoira') {
       return { ...pin, variant: 'webm' };
     }
     if (pin.type === 'video') {
       return { ...pin, variant: 'mp4' };
     }
+    if (getExtension(pin?.url, pin?.type) === 'gif') {
+      return { ...pin, variant: 'original' };
+    }
 
-    const format = getImageFormat();
-    return { ...pin, variant: format };
+    const settings = UDMediaProcessing.normalizeImageSettings(imageSettings || getImageProcessingSettings());
+    let variant = settings.format;
+    const customQuality = settings.format !== 'png' && settings.quality !== 92;
+    if (settings.format !== 'original' && (customQuality || settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0)) {
+      variant = [settings.format, customQuality ? `q${settings.quality}` : '', settings.maxWidth ? `w${settings.maxWidth}` : '', settings.maxHeight ? `h${settings.maxHeight}` : '', settings.maxFileSizeMB > 0 && settings.format !== 'png' ? `s${settings.maxFileSizeMB}mb` : ''].filter(Boolean).join('_');
+    }
+    return { ...pin, variant };
   }
 
-  function downloadHistoryKey(pin) {
-    return historyKey(getDownloadMedia(pin));
+  function downloadHistoryKey(pin, imageSettings = null) {
+    return historyKey(getDownloadMedia(pin, imageSettings));
   }
 
   function findSuccessfulHistoryForCurrentFormat(pin, historyMap) {
@@ -1964,10 +2128,11 @@ document.addEventListener('DOMContentLoaded', () => {
     return filename;
   }
 
-  function getExtensionForDownload(pin) {
+  function getExtensionForDownload(pin, imageSettings = null) {
     if (pin?.mediaKind === 'ugoira') return 'webm';
     if (pin.type === 'video') return 'mp4';
-    const format = getImageFormat();
+    if (getExtension(pin?.url, pin?.type) === 'gif') return 'gif';
+    const format = UDMediaProcessing.normalizeImageSettings(imageSettings || getImageProcessingSettings()).format;
     if (format === 'jpg' || format === 'png' || format === 'webp') return format;
     return getExtension(pin.url, pin.type);
   }
@@ -1991,11 +2156,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (pin?.mediaKind === 'ugoira') {
       return renderUgoiraToWebM(pin, job);
     }
-    if (pin.type === 'video' || getImageFormat() === 'original') {
+    const imageSettings = job?.mediaSettings?.image || getImageProcessingSettings();
+    if (pin.type === 'video' || getExtension(pin?.url, pin?.type) === 'gif' || imageSettings.format === 'original') {
       return fetchMediaBlobWithRetry(pin.url, pin.type, 3, job);
     }
     const source = await fetchMediaBlobWithRetry(pin.url, 'image', 3, job);
-    return convertImageBlob(source, getImageFormat());
+    return UDMediaProcessing.convertImageBlob(source, imageSettings, { shouldCancel: () => Boolean(job?.cancelled) });
   }
 
 
@@ -2203,34 +2369,6 @@ document.addEventListener('DOMContentLoaded', () => {
     return result;
   }
 
-  async function convertImageBlob(blob, format) {
-    if (!['jpg', 'png', 'webp'].includes(format)) return blob;
-    const bitmap = await createImageBitmap(blob);
-    try {
-      const canvas = document.createElement('canvas');
-      canvas.width = bitmap.width;
-      canvas.height = bitmap.height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Не удалось создать canvas для конвертации.');
-      if (format === 'jpg') {
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-      }
-      ctx.drawImage(bitmap, 0, 0);
-      const mime = format === 'jpg' ? 'image/jpeg' : `image/${format}`;
-      const quality = format === 'png' ? undefined : 0.92;
-      const result = await new Promise((resolve, reject) => {
-        canvas.toBlob((converted) => {
-          if (converted && converted.size) resolve(converted);
-          else reject(new Error(`Браузер не смог создать ${format.toUpperCase()}.`));
-        }, mime, quality);
-      });
-      return result;
-    } finally {
-      bitmap.close();
-    }
-  }
-
   async function downloadToFolder(pins, folderName, job) {
     const successful = [];
     const total = pins.length;
@@ -2252,8 +2390,8 @@ document.addEventListener('DOMContentLoaded', () => {
       async (pin, index) => {
         if (job.cancelled) throw cancelledError();
 
-        const outputMedia = getDownloadMedia(pin);
-        const ext = getExtensionForDownload(pin);
+        const outputMedia = getDownloadMedia(pin, job?.mediaSettings?.image);
+        const ext = getExtensionForDownload(pin, job?.mediaSettings?.image);
         const folderPath = getMediaFolderPath(folderName, pin);
         if (!startingNumbers.has(folderPath)) startingNumbers.set(folderPath, await getStartingNumber(folderPath));
         const number = startingNumbers.get(folderPath) + (pin.__downloadIndex ?? index);
@@ -2267,7 +2405,7 @@ document.addEventListener('DOMContentLoaded', () => {
           await markHistoryAttempt(outputMedia);
           
           const isPixiv = pin.url && pin.url.includes('pximg.net');
-          if (!isPixiv && (pin.type === 'video' || getImageFormat() === 'original')) {
+          if (!isPixiv && (pin.type === 'video' || (job?.mediaSettings?.image?.format || getImageFormat()) === 'original')) {
             await downloadFileWithRetry(pin.url, filename, 3, job, managerTask);
           } else {
             const blob = await prepareMediaBlob(pin, job);
@@ -2496,7 +2634,7 @@ document.addEventListener('DOMContentLoaded', () => {
         pins,
         3, // Lower concurrency to prevent memory spikes while streaming
         async (pin, index) => {
-          const outputMedia = getDownloadMedia(pin);
+          const outputMedia = getDownloadMedia(pin, job?.mediaSettings?.image);
           let blob = null;
           try {
             if (job.cancelled) throw cancelledError();
@@ -2515,7 +2653,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             const number = startingNumbers.get(folderKey) + (pin.__zipDownloadIndex ?? index);
             const stem = buildFilenameStem(pin, number);
-            const name = makeUniqueFilename(relativeFolder || '.', stem, getExtensionForDownload(pin), usedNames)
+            const name = makeUniqueFilename(relativeFolder || '.', stem, getExtensionForDownload(pin, job?.mediaSettings?.image), usedNames)
               .replace(/^\.\//, '');
 
             // Synchronize writes to the ZIP stream
@@ -2637,7 +2775,7 @@ document.addEventListener('DOMContentLoaded', () => {
         pins,
         5,
       async (pin, index) => {
-        const outputMedia = getDownloadMedia(pin);
+        const outputMedia = getDownloadMedia(pin, job?.mediaSettings?.image);
         try {
           if (job.cancelled) throw cancelledError();
           await markHistoryAttempt(outputMedia);
@@ -2650,7 +2788,7 @@ document.addEventListener('DOMContentLoaded', () => {
           }
           const number = startingNumbers.get(folderKey) + (pin.__zipDownloadIndex ?? index);
           const stem = buildFilenameStem(pin, number);
-          const name = makeUniqueFilename(relativeFolder || '.', stem, getExtensionForDownload(pin), usedNames)
+          const name = makeUniqueFilename(relativeFolder || '.', stem, getExtensionForDownload(pin, job?.mediaSettings?.image), usedNames)
             .replace(/^\.\//, '');
 
           files[index] = { name, blob, pin, outputMedia };
@@ -2700,7 +2838,8 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (err) {
       await updateManagerTask(managerTask, { status: job.cancelled ? 'cancelled' : 'failed', error: String(err?.message || err) });
       for (const pin of successful) {
-        const outputMedia = getDownloadMedia(pin);
+        const file = files.find((item) => item?.pin === pin);
+        const outputMedia = file?.outputMedia || getDownloadMedia(pin, job?.mediaSettings?.image);
         try { await markHistoryResult(outputMedia, false, { error: err.message || 'ZIP не был сохранён' }); } catch (hErr) {}
       }
       throw err;
@@ -2731,7 +2870,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const jitter = Math.random() * 0.5 + 0.8;
         const delay = Math.floor(700 * Math.pow(2, attempt - 1) * jitter);
         
-        addLog(`${t('retryLog', {attempt, max: attempts - 1})}: Ожидание ${delay}мс...`);
+        addLog(`${t('retryLog', {attempt, max: attempts - 1})}: ${t('retryWaiting', {delay})}`);
         await sleep(delay);
       }
     }
@@ -3006,7 +3145,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function createJob() { return { cancelled: false, downloadIds: new Set(), controllers: new Set() }; }
+  function createJob() { return { cancelled: false, downloadIds: new Set(), controllers: new Set(), mediaSettings: { image: getImageProcessingSettings(), video: { mode: 'passthrough' } } }; }
   function cancelledError() { const err = new Error('Операция остановлена.'); err.name = 'PBD_CANCELLED'; return err; }
   
   function updateProgress(completed, total, text) {

@@ -28,6 +28,20 @@
 - The manager page and background registry are in place. Existing folder downloads, ZIP archive hand-off and direct browser downloads now register records and update their status when the browser download completes, fails or is cancelled.
 - The manager still does not own scheduling, per-item retry/cancel, startup reconciliation or recovery of a pre-download fetch. Those remain later 0.33 slices.
 
+## 0.33.3 implementation status — image processing
+
+- Added a shared `shared/media-processing.js` pipeline used by both popup and side panel download flows.
+- Image formats: original, JPEG, PNG and WebP. Original remains byte-preserving and bypasses canvas processing.
+- JPEG/WebP quality is configurable from 10% to 100% (default 92%). PNG ignores the quality control.
+- Optional maximum width and height can be set independently; 0 means unlimited. Resizing never upscales and always preserves aspect ratio. The maximum accepted dimension is 16384 pixels.
+- JPEG output uses a white background for transparent source images. PNG/WebP retain alpha where supported by the source and browser encoder.
+- GIF files bypass canvas conversion and keep their original extension so conversion does not silently discard animation.
+- When the source already matches the requested JPEG/PNG/WebP format and no resize is requested, the pipeline avoids needless re-encoding (JPEG/WebP at 100%, PNG at any quality setting). This preserves the original bytes and prevents file-size inflation from an unnecessary canvas round-trip.
+- Image settings are captured when a download job starts, so one batch uses a consistent processing profile.
+- Download history distinguishes non-default quality/resize profiles so an image converted with different settings is not incorrectly marked as already downloaded.
+- Video and Pixiv Ugoira remain on their existing paths. The job contract records video as pass-through only; no video transcoding controls are exposed until an encoder is implemented.
+- Settings are stored locally in `chrome.storage.local`; no remote processing or upload is introduced.
+
 ## Validation
 
 - Run node tests/architecture-033-smoke.js from the repository root.
@@ -48,3 +62,12 @@
 - A task is only considered stale after two hours without an update. This deliberately generous timeout avoids prematurely failing long-running downloads or media processing.
 - If no browser download ID was ever registered, or the recorded browser download can no longer be found, the task is marked failed with an explanatory message instead of remaining in the active queue forever.
 - A browser download that still exists and is active is not failed solely because it is old.
+
+## 0.33.4 implementation status — browser download controls
+
+- The manager now exposes per-task pause, resume, cancel and remove actions for tasks that have a browser Downloads API ID.
+- Interrupted browser downloads expose Retry only when Chrome reports `canResume`; this action calls the browser resume API and does not start a new source fetch.
+- Controls are intentionally unavailable while a task is still in the extension's source-fetch/conversion stage. That work is still owned by the popup/side panel and cannot yet be safely cancelled from the standalone manager.
+- Completed, failed and cancelled task records can be removed individually; the existing clear-finished action remains available.
+- Pause/resume/cancel state is reconciled from browser download events, when the manager requests the queue, and on browser startup.
+- This slice does not yet provide an independent scheduler, restart of non-resumable source fetches, or guaranteed continuation of in-flight conversion after browser restart.

@@ -213,7 +213,7 @@ async function reconcileDownloadQueue() {
   let changed = false;
   const now = Date.now();
   for (const task of items) {
-    if (task.status !== 'processing') continue;
+    if (!['processing', 'paused'].includes(task.status)) continue;
 
     const lastActivityAt = Number(task.updatedAt || task.createdAt || 0);
     const isStale = lastActivityAt > 0 && now - lastActivityAt > DOWNLOAD_QUEUE_STALE_AFTER_MS;
@@ -240,6 +240,7 @@ async function reconcileDownloadQueue() {
       }
       continue;
     }
+    task.canResume = Boolean(download.canResume);
     if (download.state === 'complete') {
       task.status = 'completed';
       task.progress = 100;
@@ -251,8 +252,11 @@ async function reconcileDownloadQueue() {
       task.error = download.error || 'Browser download interrupted';
       task.updatedAt = now;
       changed = true;
-    } else if (download.totalBytes > 0) {
-      const progress = Math.max(0, Math.min(99, Math.round(download.bytesReceived / download.totalBytes * 100)));
+    } else if (download.state === 'in_progress') {
+      const nextStatus = download.paused ? 'paused' : 'processing';
+      if (task.status !== nextStatus) { task.status = nextStatus; changed = true; }
+      const progress = download.totalBytes > 0 ? Math.max(0, Math.min(99, Math.round(download.bytesReceived / download.totalBytes * 100))) : task.progress;
+
       if (task.progress !== progress) {
         task.progress = progress;
         task.updatedAt = now;
@@ -264,29 +268,33 @@ async function reconcileDownloadQueue() {
   return items;
 }
 
+chrome.runtime.onStartup.addListener(() => {
+  reconcileDownloadQueue().catch(error => console.warn('[Universal] Could not reconcile download queue on startup:', error));
+});
+
 chrome.downloads.onChanged.addListener(delta => {
   if (!Number.isInteger(delta.id)) return;
   (async () => {
     const items = await readDownloadQueue();
-    const task = items.find(item => item.downloadId === delta.id && item.status === 'processing');
-    if (!task) return;
+    const tasks = items.filter(item => item.downloadId === delta.id && ['processing', 'paused'].includes(item.status));
+    if (!tasks.length) return;
     if (delta.state?.current === 'complete') {
-      task.status = 'completed';
-      task.progress = 100;
-      task.error = null;
+      for (const task of tasks) { task.status = 'completed'; task.progress = 100; task.error = null; }
     } else if (delta.state?.current === 'interrupted') {
-      task.status = 'failed';
-      task.error = delta.error?.current || 'Browser download interrupted';
+      const browserDownload = await findBrowserDownload(delta.id);
+      for (const task of tasks) { task.status = 'failed'; task.error = delta.error?.current || 'Browser download interrupted'; task.canResume = Boolean(browserDownload?.canResume); }
+    } else if (delta.paused) {
+      for (const task of tasks) task.status = delta.paused.current ? 'paused' : 'processing';
     } else if (delta.bytesReceived || delta.totalBytes) {
       const received = delta.bytesReceived?.current;
       const total = delta.totalBytes?.current;
       if (Number.isFinite(received) && Number.isFinite(total) && total > 0) {
-        task.progress = Math.max(0, Math.min(99, Math.round(received / total * 100)));
+        for (const task of tasks) task.progress = Math.max(0, Math.min(99, Math.round(received / total * 100)));
       }
     } else {
       return;
     }
-    task.updatedAt = Date.now();
+    for (const task of tasks) task.updatedAt = Date.now();
     await writeDownloadQueue(items);
   })().catch(error => console.warn('[Universal] Could not sync browser download state:', error));
 });
@@ -294,8 +302,15 @@ chrome.downloads.onChanged.addListener(delta => {
 async function addDownloadQueueItems(items) {
   const current = await readDownloadQueue();
   const added = [];
+  const pendingUrls = new Set(current
+    .filter(existing => ['queued', 'processing', 'paused'].includes(existing.status) && existing.url)
+    .map(existing => normalizeQueueUrl(existing.url)).filter(Boolean));
+  let duplicateCount = 0;
   for (const input of (Array.isArray(items) ? items : []).slice(0, 5000)) {
     if (!input || (input.url && (typeof input.url !== 'string' || !/^https?:\/\//i.test(input.url))) || (!input.url && !input.filename)) continue;
+    const normalizedUrl = input.url ? normalizeQueueUrl(input.url) : '';
+    if (normalizedUrl && pendingUrls.has(normalizedUrl)) { duplicateCount++; continue; }
+    if (normalizedUrl) pendingUrls.add(normalizedUrl);
     const now = Date.now();
     const item = {
       id: makeQueueId(),
@@ -304,6 +319,11 @@ async function addDownloadQueueItems(items) {
       title: String(input.title || '').slice(0, 500),
       type: ['image', 'video', 'gif', 'other'].includes(input.type) ? input.type : 'other',
       sourceSite: String(input.sourceSite || '').slice(0, 80),
+      saveMode: input.saveMode === 'zip' ? 'zip' : 'folder',
+      batchId: String(input.batchId || makeQueueId()).slice(0, 120),
+      rootName: String(input.rootName || '').slice(0, 180),
+      media: input.media && typeof input.media === 'object' ? input.media : null,
+      settingsSnapshot: input.settingsSnapshot && typeof input.settingsSnapshot === 'object' ? input.settingsSnapshot : null,
       status: 'queued',
       progress: 0,
       downloadId: null,
@@ -316,15 +336,23 @@ async function addDownloadQueueItems(items) {
     added.push(item);
   }
   await writeDownloadQueue(current);
-  return added;
+  return { items: added, duplicateCount };
+}
+
+function normalizeQueueUrl(value) {
+  try { const url = new URL(value); url.hash = ''; return url.href; } catch { return ''; }
 }
 
 async function updateDownloadQueueItem(id, patch) {
   const current = await readDownloadQueue();
   const index = current.findIndex(item => item.id === id);
   if (index < 0) return null;
-  const allowed = ['status', 'progress', 'downloadId', 'attempts', 'error', 'filename'];
-  for (const key of allowed) if (Object.prototype.hasOwnProperty.call(patch || {}, key)) current[index][key] = patch[key];
+  const allowed = ['status', 'progress', 'downloadId', 'attempts', 'error', 'filename', 'canResume'];
+  for (const key of allowed) {
+    if (!Object.prototype.hasOwnProperty.call(patch || {}, key)) continue;
+    if (key === 'status' && ['completed', 'cancelled'].includes(current[index].status) && patch.status !== current[index].status) continue;
+    current[index][key] = patch[key];
+  }
   current[index].updatedAt = Date.now();
   await writeDownloadQueue(current);
   return current[index];
@@ -337,11 +365,106 @@ async function removeDownloadQueueItem(id) {
   return current.length - next.length;
 }
 
+async function removeDownloadQueueItems(ids) {
+  const idSet = new Set((Array.isArray(ids) ? ids : []).filter(id => typeof id === 'string').slice(0, 5000));
+  if (!idSet.size) return 0;
+  const current = await readDownloadQueue();
+  const next = current.filter(item => !(idSet.has(item.id) && ['queued','completed','failed','cancelled'].includes(item.status)));
+  const deleted = current.length - next.length;
+  if (deleted) await writeDownloadQueue(next);
+  return deleted;
+}
+
 async function clearFinishedDownloadQueue() {
   const current = await readDownloadQueue();
   const next = current.filter(item => !['completed', 'failed', 'cancelled'].includes(item.status));
   await writeDownloadQueue(next);
   return current.length - next.length;
+}
+
+function runDownloadApi(method, downloadId) {
+  return new Promise((resolve, reject) => {
+    const api = chrome.downloads?.[method];
+    if (typeof api !== 'function') return reject(new Error('Browser download action is unavailable.'));
+    api.call(chrome.downloads, downloadId, () => {
+      const error = chrome.runtime.lastError;
+      if (error) reject(new Error(error.message));
+      else resolve(true);
+    });
+  });
+}
+
+async function controlDownloadQueueItem(id, action) {
+  const items = await readDownloadQueue();
+  const task = items.find(item => item.id === id);
+  if (!task) throw new Error('Queue task was not found.');
+
+  if (!Number.isInteger(task.downloadId)) {
+    if (action === 'pause' && task.status === 'processing') {
+      task.status = 'paused';
+    } else if (action === 'resume' && task.status === 'paused') {
+      task.status = 'queued';
+      task.error = null;
+    } else if (action === 'retry' && task.status === 'failed') {
+      task.status = 'queued';
+      task.progress = 0;
+      task.error = null;
+      task.attempts = 0;
+    } else if (action === 'cancel' && ['queued', 'processing', 'paused'].includes(task.status)) {
+      task.status = 'cancelled';
+      task.error = null;
+    } else {
+      throw new Error('This queue task cannot perform that action in its current state.');
+    }
+    task.updatedAt = Date.now();
+    await writeDownloadQueue(items);
+    return task;
+  }
+
+  const download = await findBrowserDownload(task.downloadId);
+  if (!download) {
+    if (action === 'retry') {
+      task.status = 'queued'; task.downloadId = null; task.progress = 0; task.attempts = 0; task.error = null; task.updatedAt = Date.now();
+      await writeDownloadQueue(items);
+      return task;
+    }
+    throw new Error('The browser download no longer exists.');
+  }
+
+  if (action === 'pause') {
+    if (download.state !== 'in_progress' || download.paused) throw new Error('This download cannot be paused.');
+    await runDownloadApi('pause', task.downloadId);
+    task.status = 'paused';
+  } else if (action === 'retry') {
+    const resumable = (download.state === 'in_progress' && download.paused) ||
+      (download.state === 'interrupted' && download.canResume);
+    if (resumable) {
+      await runDownloadApi('resume', task.downloadId);
+      task.status = 'processing';
+    } else {
+      task.status = 'queued';
+      task.downloadId = null;
+      task.progress = 0;
+      task.attempts = 0;
+    }
+    task.error = null;
+  } else if (action === 'resume') {
+    const resumable = download.state === 'in_progress' && download.paused;
+    if (!resumable) throw new Error('The browser cannot resume this download.');
+    await runDownloadApi('resume', task.downloadId);
+    task.status = 'processing';
+    task.error = null;
+  } else if (action === 'cancel') {
+    if (download.state !== 'in_progress') throw new Error('This download is no longer active.');
+    await runDownloadApi('cancel', task.downloadId);
+    task.status = 'cancelled';
+    task.error = null;
+  } else {
+    throw new Error('Unsupported download action.');
+  }
+  task.updatedAt = Date.now();
+  await writeDownloadQueue(items);
+  return task;
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -369,12 +492,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (['pauseDownloadQueueItem', 'resumeDownloadQueueItem', 'retryDownloadQueueItem', 'cancelDownloadQueueItem'].includes(message.action)) {
+    const action = {
+      pauseDownloadQueueItem: 'pause',
+      resumeDownloadQueueItem: 'resume',
+      retryDownloadQueueItem: 'retry',
+      cancelDownloadQueueItem: 'cancel'
+    }[message.action];
+    controlDownloadQueueItem(message.id, action)
+      .then(item => sendResponse({ success: true, item }))
+      .catch(error => sendResponse({ success: false, error: String(error?.message || error) }));
+    return true;
+  }
   if (message.action === 'getDownloadQueue') {
     reconcileDownloadQueue().then(items => sendResponse({ success: true, items })).catch(error => sendResponse({ success: false, error: String(error), items: [] }));
     return true;
   }
   if (message.action === 'addDownloadQueueItems') {
-    addDownloadQueueItems(message.items).then(items => sendResponse({ success: true, items })).catch(error => sendResponse({ success: false, error: String(error), items: [] }));
+    addDownloadQueueItems(message.items).then(result => sendResponse({ success: true, items: result.items, duplicateCount: result.duplicateCount })).catch(error => sendResponse({ success: false, error: String(error), items: [], duplicateCount: 0 }));
     return true;
   }
   if (message.action === 'updateDownloadQueueItem') {
@@ -385,8 +520,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     removeDownloadQueueItem(message.id).then(deleted => sendResponse({ success: true, deleted })).catch(error => sendResponse({ success: false, error: String(error) }));
     return true;
   }
+  if (message.action === 'removeDownloadQueueItems') {
+    removeDownloadQueueItems(message.ids).then(deleted => sendResponse({success:true,deleted})).catch(error => sendResponse({success:false,error:String(error)}));
+    return true;
+  }
   if (message.action === 'clearFinishedDownloadQueue') {
     clearFinishedDownloadQueue().then(deleted => sendResponse({ success: true, deleted })).catch(error => sendResponse({ success: false, error: String(error) }));
+    return true;
+  }
+  if (message.action === 'releaseQueueRunner') {
+    (async () => {
+      const items = await readDownloadQueue();
+      const ids = new Set(Array.isArray(message.ids) ? message.ids : []);
+      let changed = 0;
+      for (const item of items) {
+        if (ids.has(item.id) && item.status === 'processing' && !Number.isInteger(item.downloadId)) {
+          item.status = 'queued'; item.progress = 0; item.updatedAt = Date.now(); changed++;
+        }
+      }
+      if (changed) await writeDownloadQueue(items);
+      sendResponse({ success: true, changed });
+    })().catch(error => sendResponse({ success: false, error: String(error) }));
     return true;
   }
 
