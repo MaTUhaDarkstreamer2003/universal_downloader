@@ -334,6 +334,7 @@
           }
           usedZipNames.add(name);
           await zipWriter.addFile(name,sourceBlob);
+          await patchTask(item.id,{progress:95});
           successful.push({item,historyStarted,entryName:name});
         } catch(error) {
           if(error?.queueZipWrite) {
