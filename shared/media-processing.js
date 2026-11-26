@@ -103,6 +103,7 @@
 
       const mime = settings.format === 'jpg' ? 'image/jpeg' : `image/${settings.format}`;
       const encodeAtQuality = (qualityValue) => new Promise((resolve, reject) => {
+        try { checkCancelled(); } catch (error) { reject(error); return; }
         const quality = settings.format === 'png' ? undefined : qualityValue / 100;
         canvas.toBlob((result) => {
           if (!result || !result.size) {
