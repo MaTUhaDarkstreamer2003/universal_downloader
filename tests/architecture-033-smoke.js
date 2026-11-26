@@ -127,6 +127,14 @@ assert.ok(popupJs.includes("action: 'addDownloadQueueItems'"));
 assert.ok(popupJs.includes('settingsSnapshot: { image: imageSettings'), 'Enqueued tasks must capture image settings and save mode');
 assert.ok(popupJs.includes('const batchId = `queue-'), 'Enqueued tasks must retain their selection batch');
 assert.ok(popupJs.includes('await getStartingNumber(numberingPath)'), 'Queue filenames must continue existing per-folder numbering');
+assert.ok(popupJs.indexOf('updateSelectionInfo();') > popupJs.indexOf('let analysisInProgress = false;'), 'Selection UI must not run before popup state initialization');
+assert.ok(managerJs.includes("window.showSaveFilePicker"), 'ZIP queue execution must use a user-selected output file');
+assert.ok(managerJs.includes("async function buildQueueZipWriter"), 'ZIP queue execution must stream archive data to disk');
+assert.ok(managerJs.includes("async function waitForBrowserDownload"), 'Folder queue execution must track browser download completion');
+assert.ok(managerJs.includes("historyAction('markHistoryResult'"), 'Queue execution must record success and failure in local history');
+assert.ok(background.includes("const tasks = items.filter(item => item.downloadId === delta.id"), 'A single ZIP download must update every associated queue item');
+assert.ok(background.includes("if (action === 'retry')"), 'Retry must requeue tasks when browser resume is unavailable');
+
 assert.ok(popupJs.includes("chrome.runtime.getContexts({ contextTypes: ['TAB'], documentUrls: [managerUrl] })"));
 assert.ok(popupJs.includes("chrome.tabs.update(existingTab.tabId, { active: true })"));
 assert.ok(popupJs.includes("chrome.windows.update(existingTab.windowId, { focused: true })"));
