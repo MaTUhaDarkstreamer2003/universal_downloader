@@ -64,7 +64,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const profileStatus = document.getElementById('profileStatus');
 
   let currentJob = null;
-      updateSelectionInfo();
   let lastFailedPins = [];
   let lastFolderName = '';
   let lastSaveMode = 'folder';
