@@ -44,6 +44,8 @@ assert.ok(videoApi, 'Shared video processing API must be exposed');
 assert.equal(typeof videoApi.encodeVideoAsGif, 'function', 'Shared video processor must expose video-to-GIF conversion');
 assert.equal(typeof videoApi.encodeDecodedGifAsGif, 'function', 'Shared video processor must resize/re-encode animated GIFs');
 assert.equal(typeof videoApi.convertGifBlob, 'function', 'Shared video processor must expose GIF-to-video conversion');
+assert.ok(videoProcessing.includes('video.muted = true') && videoProcessing.includes('sourceStream.getAudioTracks()'), 'Video conversion must avoid audible autoplay while capturing source audio');
+assert.ok(videoProcessing.includes('maxAttempts = bitrates.targetBytes > 0 ? 3 : 1'), 'GIF-to-video should retry lower bitrates for size targets');
 assert.ok(videoApi.encodeGifLzw(Uint8Array.from({length:4096}, (_, index) => (index * 73 + (index >> 3)) & 255)).length > 0, 'GIF LZW encoder must produce compressed frame data');
 assert.deepEqual(JSON.parse(JSON.stringify(videoApi.normalizeVideoSettings({format:'original',maxWidth:1280,maxHeight:720,maxFileSizeMB:5,disableLimits:true}))), {format:'original',disableLimits:true,quality:85,maxWidth:0,maxHeight:0,maxFileSizeMB:0}, 'Video disable-limits must clear every video cap');
 assert.deepEqual(JSON.parse(JSON.stringify(videoApi.dimensions(3840,2160,{maxWidth:1280,maxHeight:720}))), {width:1280,height:720}, 'Video resizing must preserve aspect ratio');
