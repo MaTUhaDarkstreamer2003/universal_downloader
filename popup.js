@@ -2022,7 +2022,10 @@ document.addEventListener('DOMContentLoaded', () => {
       return {...pin,variant};
     }
     if (getExtension(pin?.url, pin?.type) === 'gif') {
-      return { ...pin, variant: 'original' };
+      const v=UDVideoProcessing.normalizeVideoSettings(videoSettings||getVideoProcessingSettings());
+      const hasGifProcessing=v.format!=='original'||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0;
+      const variant=[v.format,hasGifProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
+      return {...pin,variant};
     }
 
     const settings = UDMediaProcessing.normalizeImageSettings(imageSettings || getImageProcessingSettings());
@@ -2162,7 +2165,10 @@ document.addEventListener('DOMContentLoaded', () => {
   function getExtensionForDownload(pin, imageSettings = null, videoSettings = null) {
     if (pin?.mediaKind === 'ugoira') return 'webm';
     if (pin.type === 'video') {const v=UDVideoProcessing.normalizeVideoSettings(videoSettings||getVideoProcessingSettings());return v.format==='original'?getExtension(pin.url,'video'):v.format;}
-    if (getExtension(pin?.url, pin?.type) === 'gif') return 'gif';
+    if (getExtension(pin?.url, pin?.type) === 'gif') {
+      const v=UDVideoProcessing.normalizeVideoSettings(videoSettings||getVideoProcessingSettings());
+      return v.format==='original'?'gif':v.format;
+    }
     const format = UDMediaProcessing.normalizeImageSettings(imageSettings || getImageProcessingSettings()).format;
     if (format === 'jpg' || format === 'png' || format === 'webp') return format;
     return getExtension(pin.url, pin.type);
@@ -2187,9 +2193,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (pin?.mediaKind === 'ugoira') {
       return renderUgoiraToWebM(pin, job);
     }
-    if(pin.type==='video'){const v=job?.mediaSettings?.video||getVideoProcessingSettings();const source=await fetchMediaBlobWithRetry(pin.url,'video',3,job);return UDVideoProcessing.convertVideoBlob(source,v,{shouldCancel:()=>Boolean(job?.cancelled)});}
+    const videoSettings=job?.mediaSettings?.video||getVideoProcessingSettings();
+    if(pin.type==='video'){const source=await fetchMediaBlobWithRetry(pin.url,'video',3,job);return UDVideoProcessing.convertVideoBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});}
+    if(getExtension(pin?.url,pin?.type)==='gif'){const source=await fetchMediaBlobWithRetry(pin.url,'image',3,job);return UDVideoProcessing.convertGifBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});}
     const imageSettings = job?.mediaSettings?.image || getImageProcessingSettings();
-    if (pin.type === 'video' || getExtension(pin?.url, pin?.type) === 'gif' || (imageSettings.format === 'original' && imageSettings.disableLimits)) {
+    if (imageSettings.format === 'original' && imageSettings.disableLimits) {
       return fetchMediaBlobWithRetry(pin.url, pin.type, 3, job);
     }
     const source = await fetchMediaBlobWithRetry(pin.url, 'image', 3, job);
@@ -2439,8 +2447,10 @@ document.addEventListener('DOMContentLoaded', () => {
           const isPixiv = pin.url && pin.url.includes('pximg.net');
           const videoSettings=job?.mediaSettings?.video||getVideoProcessingSettings();
           const directOriginalVideo=pin.type==='video'&&pin.mediaKind!=='ugoira'&&videoSettings.format==='original'&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
-          const directOriginalImage=pin.type!=='video'&&(job?.mediaSettings?.image?.format||getImageFormat())==='original'&&!(job?.mediaSettings?.image?.maxWidth||job?.mediaSettings?.image?.maxHeight||job?.mediaSettings?.image?.maxFileSizeMB);
-          if (!isPixiv && (directOriginalVideo||directOriginalImage)) {
+          const isGif=getExtension(pin?.url,pin?.type)==='gif';
+          const directOriginalGif=isGif&&videoSettings.format==='original'&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
+          const directOriginalImage=pin.type!=='video'&&!isGif&&(job?.mediaSettings?.image?.format||getImageFormat())==='original'&&!(job?.mediaSettings?.image?.maxWidth||job?.mediaSettings?.image?.maxHeight||job?.mediaSettings?.image?.maxFileSizeMB);
+          if (!isPixiv && (directOriginalVideo||directOriginalGif||directOriginalImage)) {
             await downloadFileWithRetry(pin.url, filename, 3, job, managerTask);
           } else {
             const blob = await prepareMediaBlob(pin, job);
