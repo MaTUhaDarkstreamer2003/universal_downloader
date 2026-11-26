@@ -2004,7 +2004,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const settings = UDMediaProcessing.normalizeImageSettings(imageSettings || getImageProcessingSettings());
     let variant = settings.format;
     const customQuality = settings.format !== 'png' && settings.quality !== 92;
-    if (settings.format !== 'original' && (customQuality || settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0)) {
+    if (customQuality || settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0) {
       variant = [settings.format, customQuality ? `q${settings.quality}` : '', settings.maxWidth ? `w${settings.maxWidth}` : '', settings.maxHeight ? `h${settings.maxHeight}` : '', settings.maxFileSizeMB > 0 && settings.format !== 'png' ? `s${settings.maxFileSizeMB}mb` : ''].filter(Boolean).join('_');
     }
     return { ...pin, variant };
