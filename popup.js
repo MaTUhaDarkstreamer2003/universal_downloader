@@ -64,6 +64,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const profileStatus = document.getElementById('profileStatus');
 
   let currentJob = null;
+      updateSelectionInfo();
   let lastFailedPins = [];
   let lastFolderName = '';
   let lastSaveMode = 'folder';
@@ -556,6 +557,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (progressFill) progressFill.style.width = '0%';
     if (logDiv) logDiv.innerHTML = '';
     currentJob = createJob();
+    updateSelectionInfo();
 
     try {
       downloadHistory = await getDownloadHistory();
@@ -609,6 +611,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } finally {
       currentJob = null;
+      updateSelectionInfo();
       downloadBtn.disabled = allPins.length === 0;
       if (analyzeBtn) analyzeBtn.disabled = false;
       if (selectAllBtn) selectAllBtn.disabled = false;
@@ -697,6 +700,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (logDiv) logDiv.innerHTML = '';
     if (progressFill) progressFill.style.width = '0%';
     currentJob = createJob();
+    updateSelectionInfo();
 
     try {
       if (statusDiv) {
@@ -743,6 +747,7 @@ document.addEventListener('DOMContentLoaded', () => {
       retryBtn.hidden = lastFailedPins.length === 0;
     } finally {
       currentJob = null;
+      updateSelectionInfo();
       downloadBtn.disabled = allPins.length === 0;
       if (analyzeBtn) analyzeBtn.disabled = false;
       if (selectAllBtn) selectAllBtn.disabled = false;
