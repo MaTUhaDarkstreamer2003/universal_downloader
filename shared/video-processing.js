@@ -43,7 +43,7 @@
     if (typeof MediaRecorder === 'undefined') return '';
 
     const candidates = format === 'mp4'
-      ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E', 'video/mp4']
+      ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=vp9,opus', 'video/mp4;codecs=avc1.42E01E', 'video/mp4']
       : format === 'webm'
         ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
         : [sourceType];
