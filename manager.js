@@ -295,7 +295,9 @@
     if (!tasks.length) return;
     if (!pickerPromise) throw new Error('ZIP saving is unavailable in this browser.');
     const includeRoot=new Set(tasks.map(item=>item.rootName||'')).size>1;
-    const handle=await pickerPromise;
+    const pickerResult=await pickerPromise;
+    if(pickerResult?.error)throw pickerResult.error;
+    const handle=pickerResult?.handle || pickerResult;
     const writable=await handle.createWritable();
     const job={cancelled:false};activeZipJob=job;
     const zipWriter=buildQueueZipWriter(writable,job);
@@ -385,6 +387,12 @@
       const initial=await queueItemsNow();
       const zipTasks=initial.filter(item=>item.status==='queued'&&item.saveMode==='zip');
       let zipPicker=pickerPromise;
+      if(zipTasks.length){
+        if(!zipPicker)throw new Error('ZIP saving is unavailable or the queue needs to be refreshed.');
+        const pickerResult=await zipPicker;
+        if(pickerResult?.error)throw pickerResult.error;
+        zipPicker=Promise.resolve(pickerResult.handle || pickerResult);
+      }
       while(!runnerStopRequested){
         const items=await queueItemsNow();
         const next=items.find(item=>item.status==='queued'&&item.saveMode!=='zip');
@@ -407,7 +415,7 @@
     let pickerPromise=null;
     if(zipTasks.length&&window.showSaveFilePicker){
       const name=zipTasks.every(item=>item.rootName===zipTasks[0].rootName)?zipTasks[0].rootName:(queueUiLabels[language]||queueUiLabels.en).zipName;
-      try{pickerPromise=window.showSaveFilePicker({suggestedName:(name||'queued_media')+'.zip',types:[{description:'ZIP Archive',accept:{'application/zip':['.zip']}}]});}
+      try{pickerPromise=window.showSaveFilePicker({suggestedName:(name||'queued_media')+'.zip',types:[{description:'ZIP Archive',accept:{'application/zip':['.zip']}}]}).then(handle=>({handle}),error=>({error}));}
       catch(error){$('managerNotice').textContent=String(error?.message||error);return;}
     }
     runQueue(pickerPromise);
