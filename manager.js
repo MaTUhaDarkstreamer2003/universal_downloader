@@ -227,9 +227,11 @@
         view.setUint32(0,0x04034b50,true);view.setUint16(4,version,true);view.setUint16(6,0x0800,true);view.setUint16(8,0,true);
         view.setUint16(10,time,true);view.setUint16(12,dosDate,true);view.setUint32(14,crc,true);view.setUint32(18,dataLength,true);view.setUint32(22,dataLength,true);
         view.setUint16(26,nameBytes.length,true);view.setUint16(28,extra.length,true);
-        await this.writeBytes(new Uint8Array(header));await this.writeBytes(nameBytes);await this.writeBytes(extra);
-        const reader=blob.stream().getReader();
-        while(true){if(job.cancelled)throw new Error('Queue stopped.');const part=await reader.read();if(part.done)break;await this.writeBytes(part.value);}
+        try {
+          await this.writeBytes(new Uint8Array(header));await this.writeBytes(nameBytes);await this.writeBytes(extra);
+          const reader=blob.stream().getReader();
+          while(true){if(job.cancelled)throw new Error('Queue stopped.');const part=await reader.read();if(part.done)break;await this.writeBytes(part.value);}
+        } catch(error) { error.queueZipWrite = true; throw error; }
         let zip64=new Uint8Array(0);
         if(needsZip64){zip64=new Uint8Array(12);const z=new DataView(zip64.buffer);z.setUint16(0,1,true);z.setUint16(2,8,true);z.setBigUint64(4,BigInt(localOffset),true);}
         const central=new ArrayBuffer(46);const c=new DataView(central);
@@ -307,6 +309,7 @@
           await zipWriter.addFile(name,sourceBlob);
           successful.push({item,historyStarted,entryName:name});
         } catch(error) {
+          if(error?.queueZipWrite) throw error;
           const latest=await getTaskNow(item.id).catch(()=>null);
           if(latest?.status==='cancelled'||latest?.status==='paused') {
             if(latest.status==='cancelled'&&historyStarted)await finishHistory(item,false,item.filename,(queueUiLabels[language]||queueUiLabels.en).cancelled);
@@ -316,13 +319,17 @@
             await patchTask(item.id,{status:'failed',error:String(error?.message||error),downloadId:null});
             if(historyStarted)await finishHistory(item,false,zipEntryName(item,includeRoot),String(error?.message||error));
           }
-        } finally { activeRunnerIds.delete(item.id);activeControllers.delete(item.id); }
+        } finally {
+          activeControllers.delete(item.id);
+          if(!successful.some(entry=>entry.item.id===item.id))activeRunnerIds.delete(item.id);
+        }
       }
       if(!successful.length||runnerStopRequested||job.cancelled)throw new Error('ZIP creation was stopped or no files could be added.');
       await zipWriter.finalize();
       for(const entry of successful){
         await patchTask(entry.item.id,{status:'completed',progress:100,error:null});
         if(entry.historyStarted)await finishHistory(entry.item,true,entry.entryName,null);
+        activeRunnerIds.delete(entry.item.id);
       }
     } catch(error) {
       job.cancelled=true;
@@ -330,6 +337,7 @@
       for(const entry of successful){
         const latest=await getTaskNow(entry.item.id).catch(()=>null);
         if(latest?.status==='processing')await patchTask(entry.item.id,{status:'queued',progress:0,downloadId:null});
+        activeRunnerIds.delete(entry.item.id);
       }
       if(!runnerStopRequested)throw error;
     } finally { activeZipJob=null; }
