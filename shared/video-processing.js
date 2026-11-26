@@ -44,10 +44,11 @@ async function convertVideoBlob(blob,input,options={}){
    const done=new Promise((resolve,reject)=>{recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};recorder.onerror=e=>reject(e.error||new Error('Video encoder failed.'));recorder.onstop=resolve;});
    let last=0;
    const draw=()=>{if(options.shouldCancel?.()){if(recorder.state!=='inactive')recorder.stop();return;}if(video.readyState>=2)ctx.drawImage(video,0,0,size.width,size.height);const progress=video.duration?video.currentTime/video.duration:0;if(options.onProgress&&progress-last>=.025){last=progress;Promise.resolve(options.onProgress(progress)).catch(error=>console.warn('[Universal Video] Progress update failed:',error));}if(!video.ended)raf=requestAnimationFrame(draw);};
-   const ended=new Promise((resolve,reject)=>{video.onended=resolve;video.onerror=()=>reject(new Error('Video playback failed during conversion.'));});
-   recorder.start(1000);await video.play();draw();
-   const poll=()=>new Promise((resolve,reject)=>{const checkCancel=()=>{if(options.shouldCancel?.()){if(recorder.state!=='inactive')recorder.stop();reject(Object.assign(new Error('Video processing was cancelled.'),{name:'PBD_CANCELLED'}));return;}if(!video.ended)setTimeout(checkCancel,150);else resolve();};checkCancel();});
-   await Promise.race([ended,poll()]);
+   let pollTimer=null;
+   const playback=new Promise((resolve,reject)=>{video.onended=()=>{clearTimeout(pollTimer);resolve();};video.onerror=()=>{clearTimeout(pollTimer);reject(new Error('Video playback failed during conversion.'));};const poll=()=>{if(options.shouldCancel?.()){clearTimeout(pollTimer);if(recorder.state!=='inactive')recorder.stop();reject(Object.assign(new Error('Video processing was cancelled.'),{name:'PBD_CANCELLED'}));return;}if(!video.ended)pollTimer=setTimeout(poll,150);};poll();});
+   recorder.start(1000);
+   try{await video.play();}catch(error){clearTimeout(pollTimer);if(recorder.state!=='inactive')recorder.stop();throw error;}
+   draw();await playback;
    if(recorder.state!=='inactive')recorder.stop();
    await done;cancelAnimationFrame(raf);check(options);
    const result=new Blob(chunks,{type:mime.split(';')[0]});
