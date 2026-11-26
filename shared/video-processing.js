@@ -463,18 +463,20 @@
 
       const durationSeconds = Math.max(0.1, totalDuration / 1000);
       const bitrates = estimateBitrates(settings, durationSeconds, outputSize.width, outputSize.height);
-      const manualCapture = typeof HTMLCanvasElement !== 'undefined'
-        && typeof canvas.captureStream === 'function';
-      stream = canvas.captureStream(manualCapture ? 0 : 30);
-      const videoTrack = stream.getVideoTracks()[0];
-      const requestFrame = typeof videoTrack?.requestFrame === 'function'
+      stream = canvas.captureStream(0);
+      let videoTrack = stream.getVideoTracks()[0];
+      let requestFrame = typeof videoTrack?.requestFrame === 'function'
         ? () => videoTrack.requestFrame()
         : null;
+      if (!requestFrame) {
+        for (const track of stream.getTracks()) track.stop();
+        stream = canvas.captureStream(30);
+        videoTrack = stream.getVideoTracks()[0];
+      }
 
       recorder = new MediaRecorder(stream, {
         mimeType: mime,
         videoBitsPerSecond: bitrates.video,
-        audioBitsPerSecond: 0
       });
       const chunks = [];
       const recordingDone = new Promise((resolve, reject) => {
@@ -499,7 +501,13 @@
               console.warn('[Universal Video] GIF-to-video progress update failed:', error);
             });
           }
-          await new Promise(resolve => setTimeout(resolve, delays[index]));
+          let remaining = delays[index];
+          while (remaining > 0) {
+            throwIfCancelled(options);
+            const slice = Math.min(100, remaining);
+            await new Promise(resolve => setTimeout(resolve, slice));
+            remaining -= slice;
+          }
         }
         if (recorder.state !== 'inactive') recorder.stop();
         await recordingDone;
