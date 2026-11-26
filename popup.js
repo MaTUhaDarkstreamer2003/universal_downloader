@@ -2005,7 +2005,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const settings = getImageProcessingSettings();
     if (imageQualityLabel) imageQualityLabel.textContent = t('imageQualityLabel', { value: settings.quality });
     const limitsDisabled = settings.disableLimits;
-    const qualityDisabled = settings.format === 'png';
+    const hasConstraints = settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0;
+    const qualityDisabled = settings.format === 'png' || (settings.format === 'original' && !hasConstraints);
     if (imageQualityInput) imageQualityInput.disabled = qualityDisabled;
     if (maxImageWidthInput) maxImageWidthInput.disabled = limitsDisabled;
     if (maxImageHeightInput) maxImageHeightInput.disabled = limitsDisabled;
@@ -2018,7 +2019,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (pin.type === 'video') {
       const v=UDVideoProcessing.normalizeVideoSettings(videoSettings||getVideoProcessingSettings());
-      const variant=[v.format,v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
+      const hasVideoProcessing=v.format!=='original'||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0;
+      const variant=[v.format,hasVideoProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
       return {...pin,variant};
     }
     if (getExtension(pin?.url, pin?.type) === 'gif') {
@@ -2027,7 +2029,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const settings = UDMediaProcessing.normalizeImageSettings(imageSettings || getImageProcessingSettings());
     let variant = settings.format;
-    const customQuality = settings.format !== 'png' && settings.quality !== 92;
+    const customQuality = settings.format !== 'png' && settings.quality !== 92 && (settings.format !== 'original' || settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0);
     if (customQuality || settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0) {
       variant = [settings.format, customQuality ? `q${settings.quality}` : '', settings.maxWidth ? `w${settings.maxWidth}` : '', settings.maxHeight ? `h${settings.maxHeight}` : '', settings.maxFileSizeMB > 0 && settings.format !== 'png' ? `s${settings.maxFileSizeMB}mb` : ''].filter(Boolean).join('_');
     }
