@@ -22,6 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const imageQualityLabel = document.getElementById('imageQualityLabel');
   const maxImageWidthInput = document.getElementById('maxImageWidth');
   const maxImageHeightInput = document.getElementById('maxImageHeight');
+  const maxImageFileSizeInput = document.getElementById('maxImageFileSize');
   const settingsBtn = document.getElementById('settingsBtn');
   const managerBtn = document.getElementById('managerBtn');
   const queueSelectedBtn = document.getElementById('queueSelectedBtn');
@@ -174,16 +175,16 @@ document.addEventListener('DOMContentLoaded', () => {
   Object.assign(LOCALES.pt, {"customHelp":"No campo «Modelo», pode escrever qualquer texto. Por exemplo, adicione <b>tomate</b> para o incluir em todos os nomes de ficheiro. Pode usar: <b>{n}</b> — número, <b>{title}</b> — título, <b>{id}</b> — ID do pin, <b>{ext}</b> — extensão. Qualquer outro texto também permanece no nome do ficheiro.","booruHelp":"Aplica-se ao Danbooru, Gelbooru, Rule34 e sites semelhantes durante pesquisas por etiquetas.","rule34ApiTitle":"🔑 API do Rule34","rule34ApiKeyLabel":"Chave API","rule34UserIdLabel":"ID de utilizador","rule34ApiHelp":"Opcional. Introduza a chave e o ID das definições da sua conta Rule34. São guardados localmente na extensão. A API obtém até 1000 publicações por pedido; sem credenciais, é utilizado o modo HTML, mais lento.","templateCodeLabel":"Modelo:","historyFormatHelp":"O mesmo conteúdo descarregado em formatos diferentes é registado como transferências separadas no histórico.","profileRefreshing":"🔍 A atualizar a lista de pastas...","profileListLoading":"A carregar a lista de pastas…","profileDone":"✅ Análise do perfil concluída em {time}. Selecionados: {selected} de {total}","profileReady":"✅ Pronto: {count} pastas, {media} ficheiros únicos.","stopLoading":"⏳ A parar...","starting":"⏳ A iniciar...","restoredBoard":"↩️ Resultado da análise restaurado. Selecionados: {selected} de {total}","restoredProfile":"↩️ Resultado da análise do perfil restaurado. Selecionados: {selected} de {total}","downloadingZip":"⬇ A transferir conteúdos: {completed}/{total}","downloadedZip":"⬇ Transferidos: {completed}/{total}","creatingZip":"📦 A criar ZIP ({count} ficheiros)...","downloadingFolder":"⬇ A transferir: {completed}/{total}","downloadFailedSuffix":" · ❌ Falhas: {failed}","stoppedRemaining":"⏹ Parado. Restantes: {remaining}. Clique em «Continuar».","stoppedAllSaved":"⏹ Parado. Todos os conteúdos selecionados já foram guardados.","retryDonePartial":"⚠️ Nova tentativa concluída: {successful}/{total}","retryDoneSuccess":"✅ Nova tentativa concluída: {successful}/{total}","stoppingDownloads":"⏹ A parar as transferências atuais...","resumeDownload":"▶ A retomar a transferência: {count} ficheiros...","startDownload":"⏳ A transferir {count} ficheiros...","retryLog":"↻ Nova tentativa {attempt}/{max}","noDownloadsError":"O Chrome não devolveu um ID de transferência.","downloadInterrupted":"transferência interrompida","downloadTimeout":"tempo limite da transferência excedido ({time} s)","lostDownload":"O Chrome perdeu a transferência."});
 
   const IMAGE_PROCESSING_LABELS = {
-    ru: { imageQualityLabel: 'Качество JPEG/WebP: {value}%', imageMaxWidth: 'Макс. ширина (0 — без лимита)', imageMaxHeight: 'Макс. высота (0 — без лимита)', imageProcessingHelp: 'Ограничения применяются только при конвертации. Пропорции сохраняются; оригинал не изменяется.' },
-    en: { imageQualityLabel: 'JPEG/WebP quality: {value}%', imageMaxWidth: 'Max width (0 = unlimited)', imageMaxHeight: 'Max height (0 = unlimited)', imageProcessingHelp: 'Limits apply only when converting. Aspect ratio is preserved; the original is never modified.' },
-    de: { imageQualityLabel: 'JPEG/WebP-Qualität: {value}%', imageMaxWidth: 'Max. Breite (0 = unbegrenzt)', imageMaxHeight: 'Max. Höhe (0 = unbegrenzt)', imageProcessingHelp: 'Grenzen gelten nur bei der Konvertierung. Das Seitenverhältnis bleibt erhalten; das Original bleibt unverändert.' },
-    fr: { imageQualityLabel: 'Qualité JPEG/WebP : {value}%', imageMaxWidth: 'Largeur max. (0 = illimitée)', imageMaxHeight: 'Hauteur max. (0 = illimitée)', imageProcessingHelp: 'Les limites ne s’appliquent qu’à la conversion. Les proportions sont conservées ; l’original reste intact.' },
-    es: { imageQualityLabel: 'Calidad JPEG/WebP: {value}%', imageMaxWidth: 'Ancho máximo (0 = sin límite)', imageMaxHeight: 'Alto máximo (0 = sin límite)', imageProcessingHelp: 'Los límites solo se aplican al convertir. Se conserva la proporción; el original no se modifica.' },
-    ja: { imageQualityLabel: 'JPEG/WebP 品質：{value}%', imageMaxWidth: '最大幅（0 = 無制限）', imageMaxHeight: '最大高さ（0 = 無制限）', imageProcessingHelp: '制限は変換時のみ適用されます。縦横比を維持し、元のファイルは変更しません。' },
-    zh: { imageQualityLabel: 'JPEG/WebP 质量：{value}%', imageMaxWidth: '最大宽度（0 = 不限）', imageMaxHeight: '最大高度（0 = 不限）', imageProcessingHelp: '限制仅在转换时生效。保持宽高比，不会修改原始文件。' },
-    ko: { imageQualityLabel: 'JPEG/WebP 품질: {value}%', imageMaxWidth: '최대 너비 (0 = 제한 없음)', imageMaxHeight: '최대 높이 (0 = 제한 없음)', imageProcessingHelp: '제한은 변환할 때만 적용됩니다. 가로세로 비율을 유지하며 원본은 변경하지 않습니다.' },
-    pl: { imageQualityLabel: 'Jakość JPEG/WebP: {value}%', imageMaxWidth: 'Maks. szerokość (0 = bez limitu)', imageMaxHeight: 'Maks. wysokość (0 = bez limitu)', imageProcessingHelp: 'Limity dotyczą tylko konwersji. Proporcje są zachowane; oryginał pozostaje bez zmian.' },
-    pt: { imageQualityLabel: 'Qualidade JPEG/WebP: {value}%', imageMaxWidth: 'Largura máx. (0 = sem limite)', imageMaxHeight: 'Altura máx. (0 = sem limite)', imageProcessingHelp: 'Os limites só se aplicam à conversão. A proporção é mantida; o original não é alterado.' }
+    ru: { imageQualityLabel: 'Качество JPEG/WebP: {value}%', imageMaxWidth: 'Макс. ширина (0 — без лимита)', imageMaxHeight: 'Макс. высота (0 — без лимита)', imageMaxFileSize: 'Макс. размер файла в МБ (0 — без лимита)', imageProcessingHelp: 'Ограничения применяются только при конвертации. Пропорции сохраняются; оригинал не изменяется. Лимит размера — целевой для JPG/WebP.' },
+    en: { imageQualityLabel: 'JPEG/WebP quality: {value}%', imageMaxWidth: 'Max width (0 = unlimited)', imageMaxHeight: 'Max height (0 = unlimited)', imageMaxFileSize: 'Max file size in MB (0 = unlimited)', imageProcessingHelp: 'Limits apply only when converting. Aspect ratio is preserved; the original is never modified. File size is a target for JPG/WebP.' },
+    de: { imageQualityLabel: 'JPEG/WebP-Qualität: {value}%', imageMaxWidth: 'Max. Breite (0 = unbegrenzt)', imageMaxHeight: 'Max. Höhe (0 = unbegrenzt)', imageMaxFileSize: 'Max. Dateigröße in MB (0 = unbegrenzt)', imageProcessingHelp: 'Grenzen gelten nur bei der Konvertierung. Das Seitenverhältnis bleibt erhalten; das Original bleibt unverändert. Die Dateigröße ist ein Zielwert für JPG/WebP.' },
+    fr: { imageQualityLabel: 'Qualité JPEG/WebP : {value}%', imageMaxWidth: 'Largeur max. (0 = illimitée)', imageMaxHeight: 'Hauteur max. (0 = illimitée)', imageMaxFileSize: 'Taille max. en Mo (0 = illimitée)', imageProcessingHelp: 'Les limites ne s’appliquent qu’à la conversion. Les proportions sont conservées ; l’original reste intact. La taille est une cible pour JPG/WebP.' },
+    es: { imageQualityLabel: 'Calidad JPEG/WebP: {value}%', imageMaxWidth: 'Ancho máximo (0 = sin límite)', imageMaxHeight: 'Alto máximo (0 = sin límite)', imageMaxFileSize: 'Tamaño máximo en MB (0 = sin límite)', imageProcessingHelp: 'Los límites solo se aplican al convertir. Se conserva la proporción; el original no se modifica. El tamaño es un objetivo para JPG/WebP.' },
+    ja: { imageQualityLabel: 'JPEG/WebP 品質：{value}%', imageMaxWidth: '最大幅（0 = 無制限）', imageMaxHeight: '最大高さ（0 = 無制限）', imageMaxFileSize: '最大ファイルサイズ MB（0 = 無制限）', imageProcessingHelp: '制限は変換時のみ適用されます。縦横比を維持し、元のファイルは変更しません。ファイルサイズは JPG/WebP の目標値です。' },
+    zh: { imageQualityLabel: 'JPEG/WebP 质量：{value}%', imageMaxWidth: '最大宽度（0 = 不限）', imageMaxHeight: '最大高度（0 = 不限）', imageMaxFileSize: '最大文件大小 MB（0 = 不限）', imageProcessingHelp: '限制仅在转换时生效。保持宽高比，不会修改原始文件。文件大小是 JPG/WebP 的目标值。' },
+    ko: { imageQualityLabel: 'JPEG/WebP 품질: {value}%', imageMaxWidth: '최대 너비 (0 = 제한 없음)', imageMaxHeight: '최대 높이 (0 = 제한 없음)', imageMaxFileSize: '최대 파일 크기 MB (0 = 제한 없음)', imageProcessingHelp: '제한은 변환할 때만 적용됩니다. 가로세로 비율을 유지하며 원본은 변경하지 않습니다. 파일 크기는 JPG/WebP 목표값입니다.' },
+    pl: { imageQualityLabel: 'Jakość JPEG/WebP: {value}%', imageMaxWidth: 'Maks. szerokość (0 = bez limitu)', imageMaxHeight: 'Maks. wysokość (0 = bez limitu)', imageMaxFileSize: 'Maks. rozmiar pliku w MB (0 = bez limitu)', imageProcessingHelp: 'Limity dotyczą tylko konwersji. Proporcje są zachowane; oryginał pozostaje bez zmian. Rozmiar pliku to cel dla JPG/WebP.' },
+    pt: { imageQualityLabel: 'Qualidade JPEG/WebP: {value}%', imageMaxWidth: 'Largura máx. (0 = sem limite)', imageMaxHeight: 'Altura máx. (0 = sem limite)', imageMaxFileSize: 'Tamanho máx. do ficheiro em MB (0 = sem limite)', imageProcessingHelp: 'Os limites só se aplicam à conversão. A proporção é mantida; o original não é alterado. O tamanho é um objetivo para JPG/WebP.' }
   };
   Object.entries(IMAGE_PROCESSING_LABELS).forEach(([language, labels]) => Object.assign(LOCALES[language], labels));
 
@@ -302,6 +303,13 @@ document.addEventListener('DOMContentLoaded', () => {
     updateBoardStats(analysisStats, allPins.length, allPins.length, downloadHistory.length > 0);
   });
   imageQualityInput?.addEventListener('input', updateImageProcessingControls);
+  maxImageFileSizeInput?.addEventListener('change', async () => {
+    const settings = getImageProcessingSettings();
+    maxImageFileSizeInput.value = String(settings.maxFileSizeMB);
+    await saveSetting('maxImageFileSizeMB', settings.maxFileSizeMB);
+    updateImageProcessingControls();
+    updateGalleryDownloadedState();
+  });
   imageQualityInput?.addEventListener('change', async () => {
     const settings = getImageProcessingSettings();
     imageQualityInput.value = String(settings.quality);
@@ -1794,7 +1802,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function loadSettings() {
-    const defaults = { imageFormat: 'original', imageQuality: 92, maxImageWidth: 0, maxImageHeight: 0, saveMode: 'folder', previewColumns: '3', filenamePattern: 'number', customFilenamePattern: '{n}', filenameSeparator: '_', language: 'auto', booruLimit: '500' };
+    const defaults = { imageFormat: 'original', imageQuality: 92, maxImageWidth: 0, maxImageHeight: 0, maxImageFileSizeMB: 0, saveMode: 'folder', previewColumns: '3', filenamePattern: 'number', customFilenamePattern: '{n}', filenameSeparator: '_', language: 'auto', booruLimit: '500' };
     return new Promise((resolve) => {
       chrome.storage.local.get(defaults, async (result) => {
         currentLanguage = result.language === 'auto' ? detectBrowserLanguage() : (LOCALES[result.language] ? result.language : 'en');
@@ -1825,10 +1833,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (languageSelect) languageSelect.value = result.language === 'auto' ? 'auto' : (LOCALES[result.language] ? result.language : 'auto');
         applyLocalization();
         if (imageFormatSelect) imageFormatSelect.value = ['original', 'jpg', 'png', 'webp'].includes(result.imageFormat) ? result.imageFormat : defaults.imageFormat;
-        const imageSettings = UDMediaProcessing.normalizeImageSettings({ format: result.imageFormat, quality: result.imageQuality, maxWidth: result.maxImageWidth, maxHeight: result.maxImageHeight });
+        const imageSettings = UDMediaProcessing.normalizeImageSettings({ format: result.imageFormat, quality: result.imageQuality, maxWidth: result.maxImageWidth, maxHeight: result.maxImageHeight, maxFileSizeMB: result.maxImageFileSizeMB });
         if (imageQualityInput) imageQualityInput.value = String(imageSettings.quality);
         if (maxImageWidthInput) maxImageWidthInput.value = String(imageSettings.maxWidth);
         if (maxImageHeightInput) maxImageHeightInput.value = String(imageSettings.maxHeight);
+        if (maxImageFileSizeInput) maxImageFileSizeInput.value = String(imageSettings.maxFileSizeMB);
         updateImageProcessingControls();
         currentSaveMode = ['folder', 'zip'].includes(result.saveMode) ? result.saveMode : defaults.saveMode;
         updateSaveModeButtons();
@@ -1958,7 +1967,8 @@ document.addEventListener('DOMContentLoaded', () => {
       format: getImageFormat(),
       quality: imageQualityInput?.value,
       maxWidth: maxImageWidthInput?.value,
-      maxHeight: maxImageHeightInput?.value
+      maxHeight: maxImageHeightInput?.value,
+      maxFileSizeMB: maxImageFileSizeInput?.value
     });
   }
 
@@ -1970,6 +1980,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (imageQualityInput) imageQualityInput.disabled = qualityDisabled;
     if (maxImageWidthInput) maxImageWidthInput.disabled = isOriginal;
     if (maxImageHeightInput) maxImageHeightInput.disabled = isOriginal;
+    if (maxImageFileSizeInput) maxImageFileSizeInput.disabled = isOriginal || settings.format === 'png';
   }
 
   function getDownloadMedia(pin, imageSettings = null) {
@@ -1986,8 +1997,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const settings = UDMediaProcessing.normalizeImageSettings(imageSettings || getImageProcessingSettings());
     let variant = settings.format;
     const customQuality = settings.format !== 'png' && settings.quality !== 92;
-    if (settings.format !== 'original' && (customQuality || settings.maxWidth > 0 || settings.maxHeight > 0)) {
-      variant = [settings.format, customQuality ? `q${settings.quality}` : '', settings.maxWidth ? `w${settings.maxWidth}` : '', settings.maxHeight ? `h${settings.maxHeight}` : ''].filter(Boolean).join('_');
+    if (settings.format !== 'original' && (customQuality || settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0)) {
+      variant = [settings.format, customQuality ? `q${settings.quality}` : '', settings.maxWidth ? `w${settings.maxWidth}` : '', settings.maxHeight ? `h${settings.maxHeight}` : '', settings.maxFileSizeMB > 0 && settings.format !== 'png' ? `s${settings.maxFileSizeMB}mb` : ''].filter(Boolean).join('_');
     }
     return { ...pin, variant };
   }
