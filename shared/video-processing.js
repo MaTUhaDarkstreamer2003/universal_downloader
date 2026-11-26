@@ -71,7 +71,8 @@
     const video = document.createElement('video');
 
     video.preload = 'auto';
-    video.muted = false;
+    // Muting the element allows autoplay; the captured MediaStream audio track remains audible in the recording per Media Capture from DOM Elements.
+    video.muted = true;
     video.playsInline = true;
     video.src = url;
 
