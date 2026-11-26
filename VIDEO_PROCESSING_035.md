@@ -22,7 +22,7 @@
 - When limits are active, Original can be resized/re-encoded while retaining the original image format, if the browser can encode it.
 - Disabling image limits clears width, height, and file-size caps without cancelling a separately selected format conversion.
 - PNG and Original use progressive dimension reduction when encoder quality controls cannot meet the requested size target.
-- Animated GIF input is still preserved unchanged. Its animation is not processed by the static-image canvas pipeline.
+- Animated GIF input is routed through the video settings when a non-Original format or active limits are selected. Without processing settings, the original GIF remains unchanged and bypasses the static-image canvas pipeline.
 
 ## Current limitations / next work
 - Video-to-GIF conversion is available using a built-in 3-3-2 color palette. The GIF smoothness control changes frame rate; width, height, and best-effort file-size constraints apply. Audio is necessarily discarded in GIF output.
