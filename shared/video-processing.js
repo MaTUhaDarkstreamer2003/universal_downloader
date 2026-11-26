@@ -30,19 +30,36 @@ async function convertVideoBlob(blob,input,options={}){
   try{sourceStream=video.captureStream?.()||video.mozCaptureStream?.();}catch{}
   if(sourceStream)for(const track of sourceStream.getAudioTracks())stream.addTrack(track);
   const duration=Math.max(0.1,video.duration||1),target=s.maxFileSizeMB>0?s.maxFileSizeMB*1048576:0;
-  const audioRate=128000,quality=s.quality/100;
+  const quality=s.quality/100;
+  let audioRate=128000;
   let videoRate=Math.max(64000,Math.min(18000000,size.width*size.height*5*quality));
-  if(target)videoRate=Math.max(64000,Math.min(videoRate,target*8/duration*.88-audioRate));
-  const chunks=[];recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:videoRate,audioBitsPerSecond:audioRate});
-  const done=new Promise((resolve,reject)=>{recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};recorder.onerror=e=>reject(e.error||new Error('Video encoder failed.'));recorder.onstop=resolve;});
-  let last=0;
-  const draw=()=>{if(options.shouldCancel?.()){if(recorder.state!=='inactive')recorder.stop();return;}if(video.readyState>=2)ctx.drawImage(video,0,0,size.width,size.height);const progress=video.duration?video.currentTime/video.duration:0;if(options.onProgress&&progress-last>=.025){last=progress;Promise.resolve(options.onProgress(progress)).catch(error=>console.warn('[Universal Video] Progress update failed:',error));}if(!video.ended)raf=requestAnimationFrame(draw);};
-  recorder.start(1000);await video.play();draw();
-  await new Promise((resolve,reject)=>{video.onended=resolve;video.onerror=()=>reject(new Error('Video playback failed during conversion.'));const poll=()=>{if(options.shouldCancel?.()){if(recorder.state!=='inactive')recorder.stop();reject(Object.assign(new Error('Video processing was cancelled.'),{name:'PBD_CANCELLED'}));return;}if(!video.ended)setTimeout(poll,150);};poll();});
-  if(recorder.state!=='inactive')recorder.stop();await done;cancelAnimationFrame(raf);check(options);
-  const result=new Blob(chunks,{type:mime.split(';')[0]});if(!result.size)throw new Error('Video encoder produced an empty file.');
-  if(target&&result.size>target)console.warn('[Universal Video] Target size exceeded; browser bitrate is approximate.');
-  return result;
+  if(target){const budget=target*8/duration*.88;audioRate=Math.max(32000,Math.min(audioRate,budget*.12));videoRate=Math.max(64000,Math.min(videoRate,budget-audioRate));}
+  let bestResult=null;
+  const maxAttempts=target?3:1;
+  for(let attempt=0;attempt<maxAttempts;attempt++){
+   check(options);
+   if(attempt>0){video.pause();await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(new Error('Could not rewind video for size adjustment.'));video.currentTime=0;});}
+   const chunks=[];
+   recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:videoRate,audioBitsPerSecond:audioRate});
+   const done=new Promise((resolve,reject)=>{recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};recorder.onerror=e=>reject(e.error||new Error('Video encoder failed.'));recorder.onstop=resolve;});
+   let last=0;
+   const draw=()=>{if(options.shouldCancel?.()){if(recorder.state!=='inactive')recorder.stop();return;}if(video.readyState>=2)ctx.drawImage(video,0,0,size.width,size.height);const progress=video.duration?video.currentTime/video.duration:0;if(options.onProgress&&progress-last>=.025){last=progress;Promise.resolve(options.onProgress(progress)).catch(error=>console.warn('[Universal Video] Progress update failed:',error));}if(!video.ended)raf=requestAnimationFrame(draw);};
+   const ended=new Promise((resolve,reject)=>{video.onended=resolve;video.onerror=()=>reject(new Error('Video playback failed during conversion.'));});
+   recorder.start(1000);await video.play();draw();
+   const poll=()=>new Promise((resolve,reject)=>{const checkCancel=()=>{if(options.shouldCancel?.()){if(recorder.state!=='inactive')recorder.stop();reject(Object.assign(new Error('Video processing was cancelled.'),{name:'PBD_CANCELLED'}));return;}if(!video.ended)setTimeout(checkCancel,150);else resolve();};checkCancel();});
+   await Promise.race([ended,poll()]);
+   if(recorder.state!=='inactive')recorder.stop();
+   await done;cancelAnimationFrame(raf);check(options);
+   const result=new Blob(chunks,{type:mime.split(';')[0]});
+   if(!result.size)throw new Error('Video encoder produced an empty file.');
+   bestResult=result;
+   if(!target||result.size<=target||attempt===maxAttempts-1)break;
+   const nextRate=Math.max(64000,Math.floor(videoRate*(target/result.size)*.88));
+   if(nextRate>=videoRate||videoRate===64000)break;
+   videoRate=nextRate;
+  }
+  if(target&&bestResult.size>target)console.warn('[Universal Video] Target size could not be met; returning the smallest recorded result.');
+  return bestResult;
  }finally{cancelAnimationFrame(raf);try{video.pause();}catch{}if(sourceStream)for(const track of sourceStream.getTracks())try{track.stop();}catch{}if(recorder&&recorder.state!=='inactive'){try{recorder.stop();}catch{}}if(stream)for(const track of stream.getTracks())try{track.stop();}catch{}URL.revokeObjectURL(url);}
 }
 globalThis.UDVideoProcessing=Object.freeze({DEFAULTS,normalizeVideoSettings,dimensions,needsProcessing,supportedMime,convertVideoBlob});
