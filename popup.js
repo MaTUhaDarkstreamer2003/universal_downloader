@@ -2011,12 +2011,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (maxImageFileSizeInput) maxImageFileSizeInput.disabled = limitsDisabled;
   }
 
-  function getDownloadMedia(pin, imageSettings = null) {
+  function getDownloadMedia(pin, imageSettings = null, videoSettings = null) {
     if (pin?.mediaKind === 'ugoira') {
       return { ...pin, variant: 'webm' };
     }
     if (pin.type === 'video') {
-      const v=getVideoProcessingSettings();
+      const v=UDVideoProcessing.normalizeVideoSettings(videoSettings||getVideoProcessingSettings());
       const variant=[v.format,v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
       return {...pin,variant};
     }
@@ -2158,9 +2158,9 @@ document.addEventListener('DOMContentLoaded', () => {
     return filename;
   }
 
-  function getExtensionForDownload(pin, imageSettings = null) {
+  function getExtensionForDownload(pin, imageSettings = null, videoSettings = null) {
     if (pin?.mediaKind === 'ugoira') return 'webm';
-    if (pin.type === 'video') {const v=getVideoProcessingSettings();return v.format==='original'?getExtension(pin.url,'video'):v.format;}
+    if (pin.type === 'video') {const v=UDVideoProcessing.normalizeVideoSettings(videoSettings||getVideoProcessingSettings());return v.format==='original'?getExtension(pin.url,'video'):v.format;}
     if (getExtension(pin?.url, pin?.type) === 'gif') return 'gif';
     const format = UDMediaProcessing.normalizeImageSettings(imageSettings || getImageProcessingSettings()).format;
     if (format === 'jpg' || format === 'png' || format === 'webp') return format;
@@ -2421,8 +2421,8 @@ document.addEventListener('DOMContentLoaded', () => {
       async (pin, index) => {
         if (job.cancelled) throw cancelledError();
 
-        const outputMedia = getDownloadMedia(pin, job?.mediaSettings?.image);
-        const ext = getExtensionForDownload(pin, job?.mediaSettings?.image);
+        const outputMedia = getDownloadMedia(pin, job?.mediaSettings?.image, job?.mediaSettings?.video);
+        const ext = getExtensionForDownload(pin, job?.mediaSettings?.image, job?.mediaSettings?.video);
         const folderPath = getMediaFolderPath(folderName, pin);
         if (!startingNumbers.has(folderPath)) startingNumbers.set(folderPath, await getStartingNumber(folderPath));
         const number = startingNumbers.get(folderPath) + (pin.__downloadIndex ?? index);
@@ -2882,7 +2882,7 @@ document.addEventListener('DOMContentLoaded', () => {
     for (const pin of successful) {
       try {
         const file = files.find((item) => item?.pin === pin);
-        const outputMedia = file?.outputMedia || getDownloadMedia(pin);
+        const outputMedia = file?.outputMedia || getDownloadMedia(pin, job?.mediaSettings?.image, job?.mediaSettings?.video);
         await markHistoryResult(outputMedia, true, { filename: file?.name || null });
       } catch (hErr) {}
     }
