@@ -264,9 +264,17 @@
     while(true){const part=await reader.read();if(part.done)break;for(let i=0;i<part.value.length;i++){crc^=part.value[i];for(let j=0;j<8;j++)crc=(crc>>>1)^(0xedb88320&-(crc&1));}}
     return (crc^0xffffffff)>>>0;
   }
+  function zipEntryName(item, includeRoot) {
+    let name=String(item.filename||'media');
+    while(name.startsWith('/')) name=name.slice(1);
+    const root=String(item.rootName||'').split('/').filter(Boolean).join('/');
+    if(!includeRoot&&root&&name.startsWith(root+'/'))name=name.slice(root.length+1);
+    return name||'media';
+  }
   async function processZipTasks(tasks, pickerPromise) {
     if (!tasks.length) return;
     if (!pickerPromise) throw new Error('ZIP saving is unavailable in this browser.');
+    const includeRoot=new Set(tasks.map(item=>item.rootName||'')).size>1;
     const handle=await pickerPromise;
     const writable=await handle.createWritable();
     const job={cancelled:false};activeZipJob=job;
@@ -292,15 +300,12 @@
           if(!sourceBlob?.size)throw new Error('Empty media response.');
           const state=await getTaskNow(item.id);
           if(!state||state.status==='cancelled'||state.status==='paused'){
-            if(state?.status==='cancelled'&&historyStarted)await finishHistory(item,false,item.filename,(queueUiLabels[language]||queueUiLabels.en).cancelled);
+            if(state?.status==='cancelled'&&historyStarted)await finishHistory(item,false,zipEntryName(item,includeRoot),(queueUiLabels[language]||queueUiLabels.en).cancelled);
             continue;
           }
-          const root=String(item.rootName||'').replace(/^\/+|\/+$/g,'');
-          let name=String(item.filename||'media').replace(/^\/+/, '');
-          if(root&&name.startsWith(root+'/'))name=name.slice(root.length+1);
-          if(!name)name='media';
+          const name=zipEntryName(item,includeRoot);
           await zipWriter.addFile(name,sourceBlob);
-          successful.push({item,historyStarted});
+          successful.push({item,historyStarted,entryName:name});
         } catch(error) {
           const latest=await getTaskNow(item.id).catch(()=>null);
           if(latest?.status==='cancelled'||latest?.status==='paused') {
@@ -309,7 +314,7 @@
             if(latest?.status==='processing')await patchTask(item.id,{status:'queued',progress:0,downloadId:null});
           } else {
             await patchTask(item.id,{status:'failed',error:String(error?.message||error),downloadId:null});
-            if(historyStarted)await finishHistory(item,false,item.filename,String(error?.message||error));
+            if(historyStarted)await finishHistory(item,false,zipEntryName(item,includeRoot),String(error?.message||error));
           }
         } finally { activeRunnerIds.delete(item.id);activeControllers.delete(item.id); }
       }
@@ -317,7 +322,7 @@
       await zipWriter.finalize();
       for(const entry of successful){
         await patchTask(entry.item.id,{status:'completed',progress:100,error:null});
-        if(entry.historyStarted)await finishHistory(entry.item,true,entry.item.filename,null);
+        if(entry.historyStarted)await finishHistory(entry.item,true,entry.entryName,null);
       }
     } catch(error) {
       job.cancelled=true;
