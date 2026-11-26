@@ -2437,7 +2437,7 @@ document.addEventListener('DOMContentLoaded', () => {
           
           const isPixiv = pin.url && pin.url.includes('pximg.net');
           const videoSettings=job?.mediaSettings?.video||getVideoProcessingSettings();
-          const directOriginalVideo=pin.type==='video'&&videoSettings.format==='original'&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
+          const directOriginalVideo=pin.type==='video'&&pin.mediaKind!=='ugoira'&&videoSettings.format==='original'&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
           const directOriginalImage=pin.type!=='video'&&(job?.mediaSettings?.image?.format||getImageFormat())==='original'&&!(job?.mediaSettings?.image?.maxWidth||job?.mediaSettings?.image?.maxHeight||job?.mediaSettings?.image?.maxFileSizeMB);
           if (!isPixiv && (directOriginalVideo||directOriginalImage)) {
             await downloadFileWithRetry(pin.url, filename, 3, job, managerTask);
