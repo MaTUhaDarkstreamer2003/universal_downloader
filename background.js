@@ -408,7 +408,14 @@ async function controlDownloadQueueItem(id, action) {
   }
 
   const download = await findBrowserDownload(task.downloadId);
-  if (!download) throw new Error('The browser download no longer exists.');
+  if (!download) {
+    if (action === 'retry') {
+      task.status = 'queued'; task.downloadId = null; task.progress = 0; task.attempts = 0; task.error = null; task.updatedAt = Date.now();
+      await writeDownloadQueue(items);
+      return task;
+    }
+    throw new Error('The browser download no longer exists.');
+  }
 
   if (action === 'pause') {
     if (download.state !== 'in_progress' || download.paused) throw new Error('This download cannot be paused.');
