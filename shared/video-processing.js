@@ -111,6 +111,196 @@
     return { audio, video, targetBytes };
   }
 
+  function encodeGifLzw(pixels) {
+    const clearCode = 256;
+    const endCode = 257;
+    let codeSize = 9;
+    let nextCode = 258;
+    const dictionary = new Map();
+    const output = [];
+    let bitBuffer = 0;
+    let bitCount = 0;
+
+    const writeCode = code => {
+      bitBuffer |= code << bitCount;
+      bitCount += codeSize;
+      while (bitCount >= 8) {
+        output.push(bitBuffer & 255);
+        bitBuffer >>>= 8;
+        bitCount -= 8;
+      }
+    };
+
+    writeCode(clearCode);
+    if (!pixels.length) {
+      writeCode(endCode);
+      if (bitCount) output.push(bitBuffer & 255);
+      return Uint8Array.from(output);
+    }
+
+    let prefix = pixels[0];
+    for (let index = 1; index < pixels.length; index++) {
+      const pixel = pixels[index];
+      const key = prefix * 256 + pixel;
+      if (dictionary.has(key)) {
+        prefix = dictionary.get(key);
+        continue;
+      }
+
+      writeCode(prefix);
+      if (nextCode < 4096) {
+        dictionary.set(key, nextCode++);
+        // The decoder grows its code width one emitted code later.
+        if (nextCode > (1 << codeSize) && codeSize < 12) codeSize++;
+      } else {
+        writeCode(clearCode);
+        dictionary.clear();
+        codeSize = 9;
+        nextCode = 258;
+      }
+      prefix = pixel;
+    }
+
+    writeCode(prefix);
+    writeCode(endCode);
+    if (bitCount) output.push(bitBuffer & 255);
+    return Uint8Array.from(output);
+  }
+
+  function makeGifPalette() {
+    const palette = new Uint8Array(256 * 3);
+    for (let index = 0; index < 256; index++) {
+      palette[index * 3] = Math.round(((index >> 5) & 7) * 255 / 7);
+      palette[index * 3 + 1] = Math.round(((index >> 2) & 7) * 255 / 7);
+      palette[index * 3 + 2] = Math.round((index & 3) * 255 / 3);
+    }
+    return palette;
+  }
+
+  function quantizeGifFrame(rgba) {
+    const indexed = new Uint8Array(rgba.length / 4);
+    for (let source = 0, target = 0; source < rgba.length; source += 4, target++) {
+      indexed[target] = ((rgba[source] >> 5) << 5)
+        | ((rgba[source + 1] >> 5) << 2)
+        | (rgba[source + 2] >> 6);
+    }
+    return indexed;
+  }
+
+  function appendGifSubBlocks(output, bytes) {
+    for (let offset = 0; offset < bytes.length; offset += 255) {
+      const block = bytes.subarray(offset, Math.min(offset + 255, bytes.length));
+      output.push(block.length);
+      for (const byte of block) output.push(byte);
+    }
+    output.push(0);
+  }
+
+  function writeGifWord(output, value) {
+    output.push(value & 255, (value >> 8) & 255);
+  }
+
+  async function seekVideo(video, time) {
+    if (Math.abs(video.currentTime - time) < 0.001 && video.readyState >= 2) return;
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Timed out seeking video frame for GIF conversion.')), 15000);
+      video.onseeked = () => {
+        clearTimeout(timeout);
+        resolve();
+      };
+      video.onerror = () => {
+        clearTimeout(timeout);
+        reject(new Error('Could not decode a video frame for GIF conversion.'));
+      };
+      video.currentTime = time;
+    });
+  }
+
+  async function encodeVideoAsGif(video, settings, options = {}) {
+    const outputSize = calculateOutputDimensions(video.videoWidth, video.videoHeight, settings);
+    const canvas = document.createElement('canvas');
+    canvas.width = outputSize.width;
+    canvas.height = outputSize.height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Could not create GIF conversion canvas.');
+
+    const duration = Math.max(0.05, video.duration || 0.05);
+    const targetBytes = settings.maxFileSizeMB > 0 ? settings.maxFileSizeMB * 1024 * 1024 : 0;
+    const preferredFps = 5 + settings.quality / 100 * 15;
+    let fps = Math.min(preferredFps, 1200 / duration);
+    if (targetBytes > 0) {
+      const estimatedBytesPerFrame = Math.max(1, outputSize.width * outputSize.height * 0.5);
+      fps = Math.min(fps, targetBytes / estimatedBytesPerFrame / duration);
+    }
+    fps = Math.max(0.2, fps);
+
+    const palette = makeGifPalette();
+    let bestResult = null;
+
+    for (let attempt = 0; attempt < (targetBytes > 0 ? 3 : 1); attempt++) {
+      throwIfCancelled(options);
+      await seekVideo(video, 0);
+      const frameCount = Math.max(1, Math.min(1200, Math.ceil(duration * fps)));
+      const delay = Math.max(2, Math.min(65535, Math.round(100 / fps)));
+      const output = [];
+      const pushText = value => {
+        for (let index = 0; index < value.length; index++) output.push(value.charCodeAt(index));
+      };
+
+      pushText('GIF89a');
+      writeGifWord(output, outputSize.width);
+      writeGifWord(output, outputSize.height);
+      output.push(0xF7, 0, 0);
+      for (const value of palette) output.push(value);
+
+      // Infinite animation loop.
+      output.push(0x21, 0xFF, 0x0B);
+      pushText('NETSCAPE2.0');
+      output.push(3, 1, 0, 0, 0);
+
+      for (let frame = 0; frame < frameCount; frame++) {
+        throwIfCancelled(options);
+        const timestamp = Math.min(Math.max(0, duration - 0.001), frame / fps);
+        await seekVideo(video, timestamp);
+        context.drawImage(video, 0, 0, outputSize.width, outputSize.height);
+        const rgba = context.getImageData(0, 0, outputSize.width, outputSize.height).data;
+        const indexed = quantizeGifFrame(rgba);
+        const compressed = encodeGifLzw(indexed);
+
+        output.push(0x21, 0xF9, 4, 0);
+        writeGifWord(output, delay);
+        output.push(0, 0);
+        output.push(0x2C);
+        writeGifWord(output, 0);
+        writeGifWord(output, 0);
+        writeGifWord(output, outputSize.width);
+        writeGifWord(output, outputSize.height);
+        output.push(0, 8);
+        appendGifSubBlocks(output, compressed);
+
+        if (options.onProgress) {
+          Promise.resolve(options.onProgress((frame + 1) / frameCount)).catch(error => {
+            console.warn('[Universal Video] GIF progress update failed:', error);
+          });
+        }
+      }
+
+      output.push(0x3B);
+      bestResult = new Blob([Uint8Array.from(output)], { type: 'image/gif' });
+      if (!targetBytes || bestResult.size <= targetBytes || attempt === 2) break;
+
+      const ratio = targetBytes / bestResult.size;
+      const nextFps = Math.max(0.2, fps * ratio * 0.85);
+      if (nextFps >= fps || fps <= 0.2) break;
+      fps = nextFps;
+    }
+
+    if (targetBytes > 0 && bestResult.size > targetBytes) {
+      console.warn('[Universal Video] GIF target size could not be met; returning the smallest encoded result.');
+    }
+    return bestResult;
+  }
+
   async function rewindVideo(video) {
     video.pause();
     await new Promise((resolve, reject) => {
@@ -220,9 +410,6 @@
     throwIfCancelled(options);
 
     if (settings.disableLimits && settings.format === 'original') return blob;
-    if (settings.format === 'gif') {
-      throw new Error('GIF encoding is not available in this build yet. Original GIF files are kept unchanged.');
-    }
     if (settings.format === 'original'
       && !settings.maxWidth && !settings.maxHeight && !settings.maxFileSizeMB) return blob;
 
@@ -234,6 +421,7 @@
     try {
       const metadata = { width: video.videoWidth, height: video.videoHeight };
       if (settings.format === 'original' && !needsProcessing(blob, settings, metadata)) return blob;
+      if (settings.format === 'gif') return await encodeVideoAsGif(video, settings, options);
 
       const sourceType = blob.type || 'video/mp4';
       const outputFormat = settings.format === 'original'
@@ -316,6 +504,7 @@
     dimensions: calculateOutputDimensions,
     needsProcessing,
     supportedMime,
+    encodeGifLzw,
     convertVideoBlob
   });
 })();
