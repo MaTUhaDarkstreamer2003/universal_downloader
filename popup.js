@@ -2018,7 +2018,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (getExtension(pin?.url, pin?.type) === 'gif') {
       const v=UDVideoProcessing.normalizeVideoSettings(videoSettings||getVideoProcessingSettings());
       const hasGifProcessing=(v.format!=='original'&&v.format!=='gif')||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0;
-      const variant=[v.format,hasGifProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
+      const gifOutputFormat=v.format==='gif'&&!hasGifProcessing?'original':v.format;
+      const variant=[gifOutputFormat,hasGifProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
       return {...pin,variant};
     }
     if (pin.type === 'video') {
