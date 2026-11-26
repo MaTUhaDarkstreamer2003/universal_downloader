@@ -1,17 +1,35 @@
 (() => {
   const $ = id => document.getElementById(id);
+  const queueUiLabels = {
+    ru:{start:'▶ Запустить очередь',stop:'⏹ Остановить',running:'Очередь выполняется…',idle:'Нет ожидающих задач.',zipName:'Загрузка_из_очереди',cancelled:'Задача отменена',unsupportedUgoira:'Ugoira пока нельзя запускать из очереди. Запустите её обычной загрузкой из панели.'},
+    en:{start:'▶ Start queue',stop:'⏹ Stop queue',running:'Queue is running…',idle:'No queued tasks.',zipName:'queued_media',cancelled:'Task cancelled',unsupportedUgoira:'Ugoira tasks cannot run from the queue yet. Download them from the extension panel.'},
+    de:{start:'▶ Warteschlange starten',stop:'⏹ Stoppen',running:'Warteschlange läuft…',idle:'Keine wartenden Aufgaben.',zipName:'warteschlange',cancelled:'Aufgabe abgebrochen',unsupportedUgoira:'Ugoira-Aufgaben können noch nicht aus der Warteschlange gestartet werden. Bitte über das Erweiterungsfenster herunterladen.'},
+    fr:{start:'▶ Démarrer la file',stop:'⏹ Arrêter',running:'File en cours…',idle:'Aucune tâche en attente.',zipName:'medias_en_attente',cancelled:'Tâche annulée',unsupportedUgoira:'Les tâches Ugoira ne peuvent pas encore être lancées depuis la file. Téléchargez-les depuis le panneau.'},
+    es:{start:'▶ Iniciar cola',stop:'⏹ Detener',running:'Cola en ejecución…',idle:'No hay tareas pendientes.',zipName:'medios_en_cola',cancelled:'Tarea cancelada',unsupportedUgoira:'Las tareas Ugoira aún no se pueden iniciar desde la cola. Descárgalas desde el panel.'},
+    ja:{start:'▶ キューを開始',stop:'⏹ 停止',running:'キューを実行中…',idle:'待機中のタスクはありません。',zipName:'queued_media',cancelled:'タスクをキャンセルしました',unsupportedUgoira:'Ugoiraタスクはまだキューから実行できません。拡張機能パネルからダウンロードしてください。'},
+    zh:{start:'▶ 开始队列',stop:'⏹ 停止',running:'队列正在运行…',idle:'没有等待中的任务。',zipName:'queued_media',cancelled:'任务已取消',unsupportedUgoira:'队列暂不支持启动 Ugoira 任务。请从扩展程序面板下载。'},
+    ko:{start:'▶ 대기열 시작',stop:'⏹ 중지',running:'대기열 실행 중…',idle:'대기 중인 작업이 없습니다.',zipName:'queued_media',cancelled:'작업이 취소되었습니다',unsupportedUgoira:'아직 대기열에서 Ugoira 작업을 시작할 수 없습니다. 확장 프로그램 패널에서 다운로드하세요.'},
+    pl:{start:'▶ Uruchom kolejkę',stop:'⏹ Zatrzymaj',running:'Kolejka działa…',idle:'Brak oczekujących zadań.',zipName:'media_z_kolejki',cancelled:'Zadanie anulowane',unsupportedUgoira:'Zadań Ugoira nie można jeszcze uruchamiać z kolejki. Pobierz je z panelu rozszerzenia.'},
+    pt:{start:'▶ Iniciar fila',stop:'⏹ Parar',running:'Fila em execução…',idle:'Não há tarefas pendentes.',zipName:'midias_na_fila',cancelled:'Tarefa cancelada',unsupportedUgoira:'As tarefas Ugoira ainda não podem ser iniciadas pela fila. Baixe-as pelo painel da extensão.'}
+  };
+  let queueCache = [];
+  let runnerActive = false;
+  let runnerStopRequested = false;
+  let activeRunnerIds = new Set();
+  const activeControllers = new Map();
+  let activeZipJob = null;
   const notices = {
-    ru:"Задачи очереди хранятся локально. Добавляйте медиа кнопкой «Добавить выбранное в очередь» в панели расширения. Запуск и управление очередью появятся на следующем этапе.",
-    en:"Queue tasks are stored locally. Add media with “Add selected to queue” in the extension panel. Queue execution and controls will arrive in the next stage.",
-    de:"Warteschlangenaufgaben werden lokal gespeichert. Fügen Sie Medien über „Auswahl zur Warteschlange hinzufügen“ im Erweiterungsfenster hinzu. Ausführung und Steuerung folgen im nächsten Schritt.",
-    fr:"Les tâches sont enregistrées localement. Ajoutez des médias avec « Ajouter la sélection à la file » dans le panneau de l’extension. L’exécution et les commandes arriveront à l’étape suivante.",
-    es:"Las tareas se guardan localmente. Añade medios con «Añadir selección a la cola» en el panel de la extensión. La ejecución y los controles llegarán en la siguiente etapa.",
-    ja:"キューのタスクはローカルに保存されます。拡張機能パネルの「選択項目をキューに追加」からメディアを追加してください。キューの実行と操作機能は次の段階で追加します。",
-    zh:"队列任务保存在本地。请在扩展程序面板中点击“将所选项目加入队列”来添加媒体。队列执行和控制功能将在下一阶段加入。",
-    ko:"대기열 작업은 로컬에 저장됩니다. 확장 프로그램 패널에서 ‘선택 항목을 대기열에 추가’를 눌러 미디어를 추가하세요. 대기열 실행 및 제어 기능은 다음 단계에서 추가됩니다.",
-    pl:"Zadania kolejki są przechowywane lokalnie. Dodaj multimedia przyciskiem „Dodaj wybrane do kolejki” w panelu rozszerzenia. Uruchamianie i sterowanie kolejką pojawią się w następnym etapie.",
-    pt:"As tarefas da fila são armazenadas localmente. Adicione mídias com “Adicionar seleção à fila” no painel da extensão. A execução e os controles da fila chegarão na próxima etapa."
-  };;
+    ru:"Задачи хранятся локально. Нажмите «Запустить очередь»: обычные файлы сохраняются в папки, а задания ZIP собираются в один архив. Очередь работает, пока открыта эта вкладка.",
+    en:"Tasks are stored locally. Click “Start queue”: regular files are saved into folders, and ZIP tasks are collected into one archive. Keep this tab open while the queue runs.",
+    de:"Aufgaben werden lokal gespeichert. Klicken Sie auf „Warteschlange starten“: normale Dateien werden in Ordner gespeichert, ZIP-Aufgaben in einem Archiv gesammelt. Lassen Sie diesen Tab geöffnet.",
+    fr:"Les tâches sont stockées localement. Cliquez sur « Démarrer la file » : les fichiers classiques sont enregistrés dans des dossiers et les tâches ZIP regroupées dans une archive. Gardez cet onglet ouvert.",
+    es:"Las tareas se guardan localmente. Pulsa «Iniciar cola»: los archivos normales se guardan en carpetas y las tareas ZIP se reúnen en un archivo. Mantén esta pestaña abierta.",
+    ja:"タスクはローカルに保存されます。「キューを開始」を押すと、通常ファイルはフォルダーに保存され、ZIPタスクは1つのアーカイブにまとめられます。実行中はこのタブを開いたままにしてください。",
+    zh:"任务保存在本地。点击“开始队列”：普通文件保存到文件夹，ZIP 任务合并为一个压缩包。队列运行期间请保持此标签页打开。",
+    ko:"작업은 로컬에 저장됩니다. ‘대기열 시작’을 누르면 일반 파일은 폴더에 저장되고 ZIP 작업은 하나의 압축 파일로 묶입니다. 대기열이 실행되는 동안 이 탭을 열어 두세요.",
+    pl:"Zadania są przechowywane lokalnie. Kliknij „Uruchom kolejkę”: zwykłe pliki zostaną zapisane w folderach, a zadania ZIP połączone w jedno archiwum. Pozostaw tę kartę otwartą.",
+    pt:"As tarefas são armazenadas localmente. Clique em “Iniciar fila”: arquivos normais serão salvos em pastas e tarefas ZIP serão reunidas em um único arquivo. Mantenha esta aba aberta."
+  };;;
   const translations = {"ru":{"managerTooltip":"Очередь загрузок","title":"Очередь загрузок","subtitle":"Очередь и история задач","refresh":"Обновить","clear":"Очистить завершённые","total":"Всего","queued":"В очереди","processing":"Загружается","completed":"Завершено","errors":"Ошибки","empty":"Очередь пока пуста.","emptyHint":"Добавьте выбранные медиа в очередь из панели расширения — они появятся здесь.","loadError":"Не удалось получить очередь.","description":"Задачи появятся здесь после передачи файлов браузеру.","cancelled":"Отменено","paused":"Приостановлено","media":"Медиа","source":"Источник"},"en":{"managerTooltip":"Download Queue","title":"Download Queue","subtitle":"Queue and task history","refresh":"Refresh","clear":"Clear finished","total":"Total","queued":"Queued","processing":"Downloading","completed":"Completed","errors":"Errors","empty":"The queue is empty.","emptyHint":"Add selected media from the extension panel to see it here.","loadError":"Could not load the queue.","description":"Tasks appear here after files are handed over to the browser.","cancelled":"Cancelled","paused":"Paused","media":"Media","source":"Source"},"de":{"managerTooltip":"Download-Warteschlange","title":"Download-Warteschlange","subtitle":"Warteschlange und Aufgabenverlauf","refresh":"Aktualisieren","clear":"Abgeschlossene löschen","total":"Gesamt","queued":"In Warteschlange","processing":"Wird heruntergeladen","completed":"Abgeschlossen","errors":"Fehler","empty":"Die Warteschlange ist leer.","emptyHint":"Füge Medien über das Erweiterungsfenster zur Warteschlange hinzu.","loadError":"Warteschlange konnte nicht geladen werden.","description":"Aufgaben erscheinen hier, sobald Dateien an den Browser übergeben werden.","cancelled":"Abgebrochen","paused":"Pausiert","media":"Medien","source":"Quelle"},"fr":{"managerTooltip":"File de téléchargements","title":"File de téléchargements","subtitle":"File d’attente et historique","refresh":"Actualiser","clear":"Effacer les tâches terminées","total":"Total","queued":"En attente","processing":"Téléchargement","completed":"Terminé","errors":"Erreurs","empty":"La file d’attente est vide.","emptyHint":"Ajoutez des médias à la file depuis le panneau de l’extension.","loadError":"Impossible de charger la file d’attente.","description":"Les tâches apparaissent ici lorsque les fichiers sont transmis au navigateur.","cancelled":"Annulé","paused":"En pause","media":"Média","source":"Source"},"es":{"managerTooltip":"Cola de descargas","title":"Cola de descargas","subtitle":"Cola e historial de tareas","refresh":"Actualizar","clear":"Borrar completadas","total":"Total","queued":"En cola","processing":"Descargando","completed":"Completadas","errors":"Errores","empty":"La cola está vacía.","emptyHint":"Añade medios a la cola desde el panel de la extensión.","loadError":"No se pudo cargar la cola.","description":"Las tareas aparecen aquí cuando los archivos se envían al navegador.","cancelled":"Cancelada","paused":"En pausa","media":"Medios","source":"Origen"},"ja":{"managerTooltip":"ダウンロードキュー","title":"ダウンロードキュー","subtitle":"キューとタスク履歴","refresh":"更新","clear":"完了項目を削除","total":"合計","queued":"待機中","processing":"ダウンロード中","completed":"完了","errors":"エラー","empty":"キューは空です。","emptyHint":"拡張機能パネルからメディアをキューに追加すると、ここに表示されます。","loadError":"キューを読み込めませんでした。","description":"ファイルがブラウザーに渡されると、ここにタスクが表示されます。","cancelled":"キャンセル","paused":"一時停止","media":"メディア","source":"ソース"},"zh":{"managerTooltip":"下载队列","title":"下载队列","subtitle":"队列与任务历史","refresh":"刷新","clear":"清除已完成","total":"总计","queued":"排队中","processing":"正在下载","completed":"已完成","errors":"错误","empty":"队列为空。","emptyHint":"在扩展程序面板中将媒体加入队列后，它们会显示在这里。","loadError":"无法加载队列。","description":"文件交给浏览器后，相关任务会显示在这里。","cancelled":"已取消","paused":"已暂停","media":"媒体","source":"来源"},"ko":{"managerTooltip":"다운로드 대기열","title":"다운로드 대기열","subtitle":"대기열 및 작업 기록","refresh":"새로고침","clear":"완료 항목 지우기","total":"전체","queued":"대기 중","processing":"다운로드 중","completed":"완료","errors":"오류","empty":"대기열이 비어 있습니다.","emptyHint":"확장 프로그램 패널에서 미디어를 대기열에 추가하면 여기에 표시됩니다.","loadError":"대기열을 불러오지 못했습니다.","description":"파일이 브라우저로 전달되면 작업이 여기에 표시됩니다.","cancelled":"취소됨","paused":"일시중지","media":"미디어","source":"출처"},"pl":{"managerTooltip":"Kolejka pobierania","title":"Kolejka pobierania","subtitle":"Kolejka i historia zadań","refresh":"Odśwież","clear":"Wyczyść ukończone","total":"Łącznie","queued":"W kolejce","processing":"Pobieranie","completed":"Ukończone","errors":"Błędy","empty":"Kolejka jest pusta.","emptyHint":"Dodaj multimedia do kolejki w panelu rozszerzenia, aby pojawiły się tutaj.","loadError":"Nie udało się wczytać kolejki.","description":"Zadania pojawią się tutaj po przekazaniu plików do przeglądarki.","cancelled":"Anulowano","paused":"Wstrzymano","media":"Media","source":"Źródło"},"pt":{"managerTooltip":"Fila de downloads","title":"Fila de downloads","subtitle":"Fila e histórico de tarefas","refresh":"Atualizar","clear":"Limpar concluídos","total":"Total","queued":"Na fila","processing":"Baixando","completed":"Concluídos","errors":"Erros","empty":"A fila está vazia.","emptyHint":"Adicione mídias à fila no painel da extensão para vê-las aqui.","loadError":"Não foi possível carregar a fila.","description":"As tarefas aparecem aqui quando os arquivos são enviados ao navegador.","cancelled":"Cancelado","paused":"Pausado","media":"Mídia","source":"Origem"}};
   const actionLabels = {
     ru:{pause:'Пауза',resume:'Продолжить',retry:'Повторить',cancel:'Отменить',remove:'Убрать',waitForBrowser:'Станет доступно после передачи загрузки браузеру'},
@@ -44,12 +62,303 @@
     $('doneLabel').textContent = tr('completed');
     $('failedLabel').textContent = tr('errors');
     $('managerNotice').textContent = notices[language] || notices.en;
+    $('startQueueBtn').textContent = queueUiLabels[language]?.start || queueUiLabels.en.start;
+    $('stopQueueBtn').textContent = queueUiLabels[language]?.stop || queueUiLabels.en.stop;
   }
   function send(message) {
     return new Promise(resolve => chrome.runtime.sendMessage(message, response => {
       const runtimeError = chrome.runtime.lastError;
       resolve(runtimeError ? {success:false,error:runtimeError.message} : (response || {success:false,error:'No response from background'}));
     }));
+  }
+
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  async function queueItemsNow() {
+    const response = await send({action:'getDownloadQueue'});
+    if (!response.success) throw new Error(response.error || tr('loadError'));
+    queueCache = response.items || [];
+    return queueCache;
+  }
+  async function patchTask(id, patch) {
+    const response = await send({action:'updateDownloadQueueItem', id, patch});
+    if (!response.success) throw new Error(response.error || 'Could not update queue task.');
+    return response.item;
+  }
+  async function getTaskNow(id) {
+    const items = await queueItemsNow();
+    return items.find(item => item.id === id) || null;
+  }
+  function getFileExtension(url) {
+    try { return new URL(url).pathname.match(/\.([a-z0-9]{2,5})$/i)?.[1]?.toLowerCase() || ''; } catch { return ''; }
+  }
+  function historyMediaFor(item) {
+    const media = item.media || {url:item.url,type:item.type || 'image'};
+    const settings = mediaSettingsFor(item);
+    let variant = 'original';
+    if (media.mediaKind === 'ugoira') variant = 'webm';
+    else if (media.type === 'video') variant = 'mp4';
+    else if (getFileExtension(media.url) !== 'gif' && settings.format !== 'original') {
+      variant = settings.format;
+      const customQuality = settings.format !== 'png' && settings.quality !== 92;
+      if (customQuality || settings.maxWidth > 0 || settings.maxHeight > 0) {
+        variant = [settings.format, customQuality ? 'q' + settings.quality : '', settings.maxWidth ? 'w' + settings.maxWidth : '', settings.maxHeight ? 'h' + settings.maxHeight : ''].filter(Boolean).join('_');
+      }
+    }
+    return {...media, variant};
+  }
+  function mediaSettingsFor(item) {
+    const settings = item.settingsSnapshot?.image || {};
+    return globalThis.UDMediaProcessing?.normalizeImageSettings
+      ? globalThis.UDMediaProcessing.normalizeImageSettings(settings)
+      : {format:settings.format || 'original',quality:Number(settings.quality) || 92,maxWidth:Number(settings.maxWidth) || 0,maxHeight:Number(settings.maxHeight) || 0};
+  }
+  async function historyAction(action, media, extra = {}) {
+    const response = await send({action, media, ...extra});
+    if (!response.success) throw new Error(response.error || 'Could not update download history.');
+  }
+  async function fetchTaskBlob(item) {
+    const media = item.media || {url:item.url,type:item.type || 'image'};
+    if (media.mediaKind === 'ugoira') throw new Error((queueUiLabels[language] || queueUiLabels.en).unsupportedUgoira);
+    const settings = mediaSettingsFor(item);
+    const ext = getFileExtension(media.url);
+    const shouldConvert = media.type !== 'video' && ext !== 'gif' && settings.format !== 'original';
+    if (!shouldConvert) return null;
+    const controller = new AbortController();
+    activeControllers.set(item.id, controller);
+    try {
+      let response = await fetch(media.url, {credentials:'omit',cache:'no-store',signal:controller.signal});
+      if (!response.ok && (response.status === 403 || response.status === 404) && media.url.includes('pximg.net/img-original/')) {
+        const alternate = media.url.endsWith('.jpg') ? '.png' : (media.url.endsWith('.png') ? '.jpg' : '');
+        if (alternate) response = await fetch(media.url.replace(/\.[a-z]+$/i, alternate), {credentials:'omit',cache:'no-store',signal:controller.signal});
+      }
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const source = await response.blob();
+      if (!source.size) throw new Error('Empty media response.');
+      return await globalThis.UDMediaProcessing.convertImageBlob(source, settings, {shouldCancel:() => controller.signal.aborted});
+    } finally {
+      activeControllers.delete(item.id);
+    }
+  }
+  async function beginHistory(item) {
+    try { await historyAction('markHistoryAttempt', historyMediaFor(item)); } catch (error) { console.warn('[Universal Queue] History attempt could not be recorded:', error); }
+  }
+  async function finishHistory(item, success, filename, error) {
+    try {
+      await historyAction('markHistoryResult', historyMediaFor(item), success, {filename:filename || null, error:error || null});
+    } catch (historyError) { console.warn('[Universal Queue] History result could not be recorded:', historyError); }
+  }
+  function startBrowserDownload(url, filename, saveAs = false) {
+    return new Promise((resolve, reject) => chrome.downloads.download({url,filename,saveAs,conflictAction:'uniquify'}, id => {
+      const error = chrome.runtime.lastError;
+      if (error) reject(new Error(error.message));
+      else if (!Number.isInteger(id)) reject(new Error('Browser did not return a download ID.'));
+      else resolve(id);
+    }));
+  }
+  function getBrowserDownload(id) {
+    return new Promise(resolve => chrome.downloads.search({id}, items => {
+      if (chrome.runtime.lastError) return resolve(null);
+      resolve(items?.[0] || null);
+    }));
+  }
+  async function waitForBrowserDownload(id) {
+    while (true) {
+      const download = await getBrowserDownload(id);
+      if (!download) throw new Error('Browser download disappeared.');
+      if (download.state === 'complete') return download;
+      if (download.state === 'interrupted') throw new Error('Browser download interrupted: ' + (download.error || 'unknown error'));
+      await wait(400);
+    }
+  }
+  async function processFolderTask(item) {
+    activeRunnerIds.add(item.id);
+    let objectUrl = null;
+    let historyStarted = false;
+    try {
+      await patchTask(item.id,{status:'processing',progress:0,attempts:(item.attempts || 0)+1,error:null,downloadId:null});
+      await beginHistory(item); historyStarted = true;
+      const state = await getTaskNow(item.id);
+      if (!state || state.status === 'cancelled' || state.status === 'paused') return;
+      const blob = await fetchTaskBlob(item);
+      const latest = await getTaskNow(item.id);
+      if (!latest || latest.status === 'cancelled' || latest.status === 'paused') return;
+      let url = item.url;
+      if (blob) { objectUrl = URL.createObjectURL(blob); url = objectUrl; }
+      const downloadId = await startBrowserDownload(url,item.filename,false);
+      await patchTask(item.id,{status:'processing',downloadId,progress:0});
+      await waitForBrowserDownload(downloadId);
+      await patchTask(item.id,{status:'completed',progress:100,error:null});
+      await finishHistory(item,true,item.filename,null);
+    } catch (error) {
+      const latest = await getTaskNow(item.id).catch(()=>null);
+      if (latest?.status === 'cancelled' || latest?.status === 'paused') {
+        if (latest.status === 'cancelled' && historyStarted) await finishHistory(item,false,item.filename,(queueUiLabels[language] || queueUiLabels.en).cancelled);
+      } else if (runnerStopRequested || error?.name === 'AbortError') {
+        if (latest?.status === 'processing') await patchTask(item.id,{status:'queued',progress:0,downloadId:null});
+      } else {
+        await patchTask(item.id,{status:'failed',error:String(error?.message || error),downloadId:null});
+        if (historyStarted) await finishHistory(item,false,item.filename,String(error?.message || error));
+      }
+    } finally {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      activeControllers.delete(item.id);
+      activeRunnerIds.delete(item.id);
+    }
+  }
+  function buildQueueZipWriter(writable, job) {
+    const encoder = new TextEncoder();
+    const writer = {
+      writer:writable,offset:0,centralParts:[],
+      async writeBytes(data) { await this.writer.write(data); this.offset += data.byteLength; },
+      async addFile(name,blob) {
+        if (job.cancelled) throw new Error('Queue stopped.');
+        const nameBytes=encoder.encode(name);
+        const dataLength=blob.size;
+        const extra=buildZipUnicodeExtra(nameBytes);
+        const crc=await calculateBlobCrc32(blob);
+        const date=new Date();
+        const time=(date.getHours()<<11)|(date.getMinutes()<<5)|Math.floor(date.getSeconds()/2);
+        const dosDate=((date.getFullYear()-1980)<<9)|((date.getMonth()+1)<<5)|date.getDate();
+        const localOffset=this.offset;
+        const needsZip64=localOffset>=0xFFFFFFFF;
+        const version=needsZip64?45:20;
+        const header=new ArrayBuffer(30);const view=new DataView(header);
+        view.setUint32(0,0x04034b50,true);view.setUint16(4,version,true);view.setUint16(6,0x0800,true);view.setUint16(8,0,true);
+        view.setUint16(10,time,true);view.setUint16(12,dosDate,true);view.setUint32(14,crc,true);view.setUint32(18,dataLength,true);view.setUint32(22,dataLength,true);
+        view.setUint16(26,nameBytes.length,true);view.setUint16(28,extra.length,true);
+        await this.writeBytes(new Uint8Array(header));await this.writeBytes(nameBytes);await this.writeBytes(extra);
+        const reader=blob.stream().getReader();
+        while(true){if(job.cancelled)throw new Error('Queue stopped.');const part=await reader.read();if(part.done)break;await this.writeBytes(part.value);}
+        let zip64=new Uint8Array(0);
+        if(needsZip64){zip64=new Uint8Array(12);const z=new DataView(zip64.buffer);z.setUint16(0,1,true);z.setUint16(2,8,true);z.setBigUint64(4,BigInt(localOffset),true);}
+        const central=new ArrayBuffer(46);const c=new DataView(central);
+        c.setUint32(0,0x02014b50,true);c.setUint16(4,45,true);c.setUint16(6,version,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);
+        c.setUint16(12,time,true);c.setUint16(14,dosDate,true);c.setUint32(16,crc,true);c.setUint32(20,dataLength,true);c.setUint32(24,dataLength,true);
+        c.setUint16(28,nameBytes.length,true);c.setUint16(30,extra.length+zip64.length,true);c.setUint16(32,0,true);c.setUint16(34,0,true);c.setUint16(36,0,true);
+        c.setUint32(38,0,true);c.setUint32(42,needsZip64?0xFFFFFFFF:localOffset,true);
+        this.centralParts.push({header:new Uint8Array(central),nameBytes,extra,zip64});
+      },
+      async finalize() {
+        if(job.cancelled)throw new Error('Queue stopped.');
+        const centralOffset=this.offset;let centralSize=0;
+        for(const part of this.centralParts){await this.writeBytes(part.header);await this.writeBytes(part.nameBytes);await this.writeBytes(part.extra);if(part.zip64.length)await this.writeBytes(part.zip64);centralSize+=part.header.length+part.nameBytes.length+part.extra.length+part.zip64.length;}
+        const count=this.centralParts.length;const zip64Needed=centralOffset>=0xFFFFFFFF||centralSize>=0xFFFFFFFF||count>=0xFFFF;
+        if(zip64Needed){const e=new ArrayBuffer(56);const v=new DataView(e);v.setUint32(0,0x06064b50,true);v.setBigUint64(4,44n,true);v.setUint16(12,45,true);v.setUint16(14,45,true);v.setUint32(16,0,true);v.setUint32(20,0,true);v.setBigUint64(24,BigInt(count),true);v.setBigUint64(32,BigInt(count),true);v.setBigUint64(40,BigInt(centralSize),true);v.setBigUint64(48,BigInt(centralOffset),true);await this.writeBytes(new Uint8Array(e));const loc=new ArrayBuffer(20);const lv=new DataView(loc);lv.setUint32(0,0x07064b50,true);lv.setUint32(4,0,true);lv.setBigUint64(8,BigInt(this.offset-56),true);lv.setUint32(16,1,true);await this.writeBytes(new Uint8Array(loc));}
+        const end=new ArrayBuffer(22);const v=new DataView(end);v.setUint32(0,0x06054b50,true);v.setUint16(4,0,true);v.setUint16(6,0,true);v.setUint16(8,count>=0xFFFF?0xFFFF:count,true);v.setUint16(10,count>=0xFFFF?0xFFFF:count,true);v.setUint32(12,centralSize>=0xFFFFFFFF?0xFFFFFFFF:centralSize,true);v.setUint32(16,centralOffset>=0xFFFFFFFF?0xFFFFFFFF:centralOffset,true);v.setUint16(20,0,true);
+        await this.writeBytes(new Uint8Array(end));await this.writer.close();
+      }
+    };
+    return writer;
+  }
+  function buildZipUnicodeExtra(nameBytes) {
+    const extra=new Uint8Array(9+nameBytes.length);const view=new DataView(extra.buffer);
+    view.setUint16(0,0x7075,true);view.setUint16(2,5+nameBytes.length,true);extra[4]=1;view.setUint32(5,crc32Bytes(nameBytes),true);extra.set(nameBytes,9);return extra;
+  }
+  function crc32Bytes(bytes) {
+    let crc=0xffffffff;for(let i=0;i<bytes.length;i++){crc^=bytes[i];for(let j=0;j<8;j++)crc=(crc>>>1)^(0xedb88320&-(crc&1));}
+    return (crc^0xffffffff)>>>0;
+  }
+  async function calculateBlobCrc32(blob) {
+    const reader=blob.stream().getReader();let crc=0xffffffff;
+    while(true){const part=await reader.read();if(part.done)break;for(let i=0;i<part.value.length;i++){crc^=part.value[i];for(let j=0;j<8;j++)crc=(crc>>>1)^(0xedb88320&-(crc&1));}}
+    return (crc^0xffffffff)>>>0;
+  }
+  async function processZipTasks(tasks, pickerPromise) {
+    if (!tasks.length) return;
+    if (!pickerPromise) throw new Error('ZIP saving is unavailable in this browser.');
+    const handle=await pickerPromise;
+    const writable=await handle.createWritable();
+    const job={cancelled:false};activeZipJob=job;
+    const zipWriter=buildQueueZipWriter(writable,job);
+    const successful=[];
+    try {
+      for(const item of tasks){
+        if(runnerStopRequested||job.cancelled)break;
+        activeRunnerIds.add(item.id);
+        let historyStarted=false;
+        try {
+          const latest=await getTaskNow(item.id);
+          if(!latest||latest.status!=='queued')continue;
+          await patchTask(item.id,{status:'processing',progress:0,attempts:(item.attempts||0)+1,error:null,downloadId:null});
+          await beginHistory(item);historyStarted=true;
+          const blob=await fetchTaskBlob(item);
+          const sourceBlob=blob || await (async()=>{const response=await fetch(item.url,{credentials:'omit',cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);return response.blob();})();
+          if(!sourceBlob?.size)throw new Error('Empty media response.');
+          const state=await getTaskNow(item.id);
+          if(!state||state.status==='cancelled'||state.status==='paused')continue;
+          const root=String(item.rootName||'').replace(/^\/+|\/+$/g,'');
+          let name=String(item.filename||'media').replace(/^\/+/, '');
+          if(root&&name.startsWith(root+'/'))name=name.slice(root.length+1);
+          if(!name)name='media';
+          await zipWriter.addFile(name,sourceBlob);
+          successful.push({item,historyStarted});
+        } catch(error) {
+          const latest=await getTaskNow(item.id).catch(()=>null);
+          if(latest?.status==='cancelled'||latest?.status==='paused') {
+            if(latest.status==='cancelled'&&historyStarted)await finishHistory(item,false,item.filename,(queueUiLabels[language]||queueUiLabels.en).cancelled);
+          } else if(!runnerStopRequested) {
+            await patchTask(item.id,{status:'failed',error:String(error?.message||error),downloadId:null});
+            if(historyStarted)await finishHistory(item,false,item.filename,String(error?.message||error));
+          }
+        } finally { activeRunnerIds.delete(item.id);activeControllers.delete(item.id); }
+      }
+      if(!successful.length||runnerStopRequested||job.cancelled)throw new Error('ZIP creation was stopped or no files could be added.');
+      await zipWriter.finalize();
+      for(const entry of successful){
+        await patchTask(entry.item.id,{status:'completed',progress:100,error:null});
+        if(entry.historyStarted)await finishHistory(entry.item,true,entry.item.filename,null);
+      }
+    } catch(error) {
+      job.cancelled=true;
+      try{await writable.abort();}catch{}
+      for(const entry of successful){
+        const latest=await getTaskNow(entry.item.id).catch(()=>null);
+        if(latest?.status==='processing')await patchTask(entry.item.id,{status:'queued',progress:0,downloadId:null});
+      }
+      if(!runnerStopRequested)throw error;
+    } finally { activeZipJob=null; }
+  }
+  async function runQueue(pickerPromise) {
+    if(runnerActive)return;
+    runnerActive=true;runnerStopRequested=false;
+    $('startQueueBtn').disabled=true;$('stopQueueBtn').disabled=false;
+    $('managerNotice').textContent=(queueUiLabels[language]||queueUiLabels.en).running;
+    try {
+      const initial=await queueItemsNow();
+      const zipTasks=initial.filter(item=>item.status==='queued'&&item.saveMode==='zip');
+      let zipPicker=pickerPromise;
+      while(!runnerStopRequested){
+        const items=await queueItemsNow();
+        const next=items.find(item=>item.status==='queued'&&item.saveMode!=='zip');
+        if(next){await processFolderTask(next);continue;}
+        break;
+      }
+      if(!runnerStopRequested&&zipTasks.length)await processZipTasks(zipTasks,zipPicker);
+      await refresh();
+    } catch(error) {
+      $('managerNotice').textContent=String(error?.message||error);
+    } finally {
+      runnerActive=false;$('startQueueBtn').disabled=false;$('stopQueueBtn').disabled=true;
+      const response=await send({action:'releaseQueueRunner',ids:Array.from(activeRunnerIds)});
+      await refresh();
+    }
+  }
+  function startQueueFromClick() {
+    if(runnerActive)return;
+    const zipTasks=queueCache.filter(item=>item.status==='queued'&&item.saveMode==='zip');
+    let pickerPromise=null;
+    if(zipTasks.length&&window.showSaveFilePicker){
+      const name=zipTasks.every(item=>item.rootName===zipTasks[0].rootName)?zipTasks[0].rootName:(queueUiLabels[language]||queueUiLabels.en).zipName;
+      try{pickerPromise=window.showSaveFilePicker({suggestedName:(name||'queued_media')+'.zip',types:[{description:'ZIP Archive',accept:{'application/zip':['.zip']}}]});}
+      catch(error){$('managerNotice').textContent=String(error?.message||error);return;}
+    }
+    runQueue(pickerPromise);
+  }
+  function stopQueueFromClick() {
+    runnerStopRequested=true;
+    if(activeZipJob)activeZipJob.cancelled=true;
+    for(const controller of activeControllers.values())controller.abort();
+    $('stopQueueBtn').disabled=true;
   }
   function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -63,6 +372,7 @@
       return;
     }
     const items = Array.isArray(response.items) ? response.items : [];
+    queueCache = items;
     $('totalCount').textContent = items.length;
     $('queuedCount').textContent = items.filter(x => x.status === 'queued' || x.status === 'paused').length;
     $('doneCount').textContent = items.filter(x => x.status === 'completed').length;
@@ -79,11 +389,11 @@
       const canControl = Number.isInteger(item.downloadId);
       const labels = actionLabels[language] || actionLabels.en;
       const unavailableTitle = labels.waitForBrowser;
-      if (item.status === 'queued') buttons.push('<button class="secondary" data-action="remove" data-id="' + escapeHtml(item.id) + '">' + escapeHtml((actionLabels[language] || actionLabels.en).remove) + '</button>');
-      if (item.status === 'processing') buttons.push('<button class="secondary" data-action="pause" data-id="' + escapeHtml(item.id) + '"' + (canControl ? '' : ' disabled title="' + escapeHtml(unavailableTitle) + '"') + '>' + escapeHtml(labels.pause) + '</button>');
-      if (item.status === 'paused') buttons.push('<button class="secondary" data-action="resume" data-id="' + escapeHtml(item.id) + '"' + (canControl ? '' : ' disabled title="' + escapeHtml(unavailableTitle) + '"') + '>' + escapeHtml(labels.resume) + '</button>');
-      if (item.status === 'failed' && item.canResume && canControl) buttons.push('<button class="secondary" data-action="retry" data-id="' + escapeHtml(item.id) + '">' + escapeHtml(labels.retry) + '</button>');
-      if (['processing','paused'].includes(item.status)) buttons.push('<button class="secondary" data-action="cancel" data-id="' + escapeHtml(item.id) + '"' + (canControl ? '' : ' disabled title="' + escapeHtml(unavailableTitle) + '"') + '>' + escapeHtml(labels.cancel) + '</button>');
+      if (item.status === 'queued') buttons.push('<button class="secondary" data-action="remove" data-id="' + escapeHtml(item.id) + '">' + escapeHtml(labels.remove) + '</button>');
+      if (item.status === 'processing') buttons.push('<button class="secondary" data-action="pause" data-id="' + escapeHtml(item.id) + '">' + escapeHtml(labels.pause) + '</button>');
+      if (item.status === 'paused') buttons.push('<button class="secondary" data-action="resume" data-id="' + escapeHtml(item.id) + '">' + escapeHtml(labels.resume) + '</button>');
+      if (item.status === 'failed') buttons.push('<button class="secondary" data-action="retry" data-id="' + escapeHtml(item.id) + '">' + escapeHtml(labels.retry) + '</button>');
+      if (['processing','paused'].includes(item.status)) buttons.push('<button class="secondary" data-action="cancel" data-id="' + escapeHtml(item.id) + '">' + escapeHtml(labels.cancel) + '</button>');
       if (['completed','failed','cancelled'].includes(item.status)) buttons.push('<button class="secondary" data-action="remove" data-id="' + escapeHtml(item.id) + '">' + escapeHtml((actionLabels[language] || actionLabels.en).remove) + '</button>');
       return '<article class="item"><div><div class="filename">' + escapeHtml(item.filename || item.title || item.url || tr('media')) + '</div><div class="meta">' + escapeHtml(meta) + '</div>' + (item.error ? '<div class="meta">' + escapeHtml(item.error) + '</div>' : '') + '</div><div class="status ' + escapeHtml(item.status) + '">' + escapeHtml(statusLabels[item.status] || item.status || '') + '</div><div class="item-actions">' + buttons.join('') + '</div></article>';
     }).join('');
@@ -104,8 +414,17 @@
     button.disabled = true;
     const messageAction = action === 'remove' ? 'removeDownloadQueueItem' : action + 'DownloadQueueItem';
     const response = await send({ action: messageAction, id });
+    if (response.success && ['pause','cancel'].includes(action)) activeControllers.get(id)?.abort();
     if (!response.success) $('managerNotice').textContent = response.error || 'Action failed.';
     await refresh();
+  });
+  $('startQueueBtn').addEventListener('click', startQueueFromClick);
+  $('stopQueueBtn').addEventListener('click', stopQueueFromClick);
+  window.addEventListener('beforeunload', () => {
+    runnerStopRequested = true;
+    if (activeZipJob) activeZipJob.cancelled = true;
+    for (const controller of activeControllers.values()) controller.abort();
+    chrome.runtime.sendMessage({action:'releaseQueueRunner',ids:Array.from(activeRunnerIds)});
   });
   $('refreshBtn').addEventListener('click', refresh);
   $('clearBtn').addEventListener('click', async () => {
