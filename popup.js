@@ -421,6 +421,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const rootName = getSafeFolderName();
       const filenamePattern = getFilenamePattern();
       const saveMode = currentSaveMode;
+      const batchId = `queue-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
       const items = selectedPins.map((pin, index) => {
         const folderPath = getMediaFolderPath(rootName, pin).split('/').filter(Boolean).join('/');
         const extension = getExtensionForDownload(pin, imageSettings);
@@ -436,7 +437,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         return {
           url: pin.url, filename, title: pin.title || '', type: pin.type || 'other', sourceSite,
-          saveMode, rootName, media,
+          saveMode, rootName, batchId, media,
           settingsSnapshot: { image: imageSettings, filenamePattern, saveMode, rootName, pageMode: currentPageMode, pageUrl: currentPageUrl }
         };
       });
