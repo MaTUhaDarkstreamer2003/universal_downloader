@@ -24,6 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const maxImageHeightInput = document.getElementById('maxImageHeight');
   const maxImageFileSizeInput = document.getElementById('maxImageFileSize');
   const disableImageLimitsInput = document.getElementById('disableImageLimits');
+  const videoFormatSelect=document.getElementById('videoFormat'),videoQualityInput=document.getElementById('videoQuality'),videoQualityLabel=document.getElementById('videoQualityLabel'),maxVideoWidthInput=document.getElementById('maxVideoWidth'),maxVideoHeightInput=document.getElementById('maxVideoHeight'),maxVideoFileSizeInput=document.getElementById('maxVideoFileSize'),disableVideoLimitsInput=document.getElementById('disableVideoLimits');
   const settingsBtn = document.getElementById('settingsBtn');
   const managerBtn = document.getElementById('managerBtn');
   const queueSelectedBtn = document.getElementById('queueSelectedBtn');
@@ -176,8 +177,8 @@ document.addEventListener('DOMContentLoaded', () => {
   Object.assign(LOCALES.pt, {"customHelp":"No campo «Modelo», pode escrever qualquer texto. Por exemplo, adicione <b>tomate</b> para o incluir em todos os nomes de ficheiro. Pode usar: <b>{n}</b> — número, <b>{title}</b> — título, <b>{id}</b> — ID do pin, <b>{ext}</b> — extensão. Qualquer outro texto também permanece no nome do ficheiro.","booruHelp":"Aplica-se ao Danbooru, Gelbooru, Rule34 e sites semelhantes durante pesquisas por etiquetas.","rule34ApiTitle":"🔑 API do Rule34","rule34ApiKeyLabel":"Chave API","rule34UserIdLabel":"ID de utilizador","rule34ApiHelp":"Opcional. Introduza a chave e o ID das definições da sua conta Rule34. São guardados localmente na extensão. A API obtém até 1000 publicações por pedido; sem credenciais, é utilizado o modo HTML, mais lento.","templateCodeLabel":"Modelo:","historyFormatHelp":"O mesmo conteúdo descarregado em formatos diferentes é registado como transferências separadas no histórico.","profileRefreshing":"🔍 A atualizar a lista de pastas...","profileListLoading":"A carregar a lista de pastas…","profileDone":"✅ Análise do perfil concluída em {time}. Selecionados: {selected} de {total}","profileReady":"✅ Pronto: {count} pastas, {media} ficheiros únicos.","stopLoading":"⏳ A parar...","starting":"⏳ A iniciar...","restoredBoard":"↩️ Resultado da análise restaurado. Selecionados: {selected} de {total}","restoredProfile":"↩️ Resultado da análise do perfil restaurado. Selecionados: {selected} de {total}","downloadingZip":"⬇ A transferir conteúdos: {completed}/{total}","downloadedZip":"⬇ Transferidos: {completed}/{total}","creatingZip":"📦 A criar ZIP ({count} ficheiros)...","downloadingFolder":"⬇ A transferir: {completed}/{total}","downloadFailedSuffix":" · ❌ Falhas: {failed}","stoppedRemaining":"⏹ Parado. Restantes: {remaining}. Clique em «Continuar».","stoppedAllSaved":"⏹ Parado. Todos os conteúdos selecionados já foram guardados.","retryDonePartial":"⚠️ Nova tentativa concluída: {successful}/{total}","retryDoneSuccess":"✅ Nova tentativa concluída: {successful}/{total}","stoppingDownloads":"⏹ A parar as transferências atuais...","resumeDownload":"▶ A retomar a transferência: {count} ficheiros...","startDownload":"⏳ A transferir {count} ficheiros...","retryLog":"↻ Nova tentativa {attempt}/{max}","noDownloadsError":"O Chrome não devolveu um ID de transferência.","downloadInterrupted":"transferência interrompida","downloadTimeout":"tempo limite da transferência excedido ({time} s)","lostDownload":"O Chrome perdeu a transferência."});
 
   const IMAGE_PROCESSING_LABELS = {
-    ru: { imageDisableLimits: 'Отключить ограничения', imageQualityLabel: 'Качество JPEG/WebP: {value}%', imageMaxWidth: 'Макс. ширина (0 — без лимита)', imageMaxHeight: 'Макс. высота (0 — без лимита)', imageMaxFileSize: 'Макс. размер файла в МБ (0 — без лимита)', imageFileSizeHelp: 'Целевой размер для JPG/WebP. Для «Оригинал» и PNG настройка не применяется.', imageProcessingHelp: 'Ограничения применяются только при конвертации. Пропорции сохраняются; оригинал не изменяется. Лимит размера — целевой для JPG/WebP.' },
-    en: { imageDisableLimits: 'Disable limits', imageQualityLabel: 'JPEG/WebP quality: {value}%', imageMaxWidth: 'Max width (0 = unlimited)', imageMaxHeight: 'Max height (0 = unlimited)', imageMaxFileSize: 'Max file size in MB (0 = unlimited)', imageFileSizeHelp: 'Target size for JPG/WebP. Not applied to Original or PNG.', imageProcessingHelp: 'Limits apply only when converting. Aspect ratio is preserved; the original is never modified. File size is a target for JPG/WebP.' },
+    ru: { imageDisableLimits: 'Отключить ограничения',videoDownload:'Скачивание видео',videoFormatLabel:'Формат видео',videoQualityLabel:'Качество видео: {value}%',videoMaxWidth:'Макс. ширина (0 — без лимита)',videoMaxHeight:'Макс. высота (0 — без лимита)',videoMaxFileSize:'Макс. размер видео в МБ (0 — без лимита)',videoDisableLimits:'Отключить ограничения',videoProcessingHelp:'Original сохраняет контейнер. MP4 зависит от поддержки браузера; GIF-конвертация пока не подключена.', imageQualityLabel: 'Качество JPEG/WebP: {value}%', imageMaxWidth: 'Макс. ширина (0 — без лимита)', imageMaxHeight: 'Макс. высота (0 — без лимита)', imageMaxFileSize: 'Макс. размер файла в МБ (0 — без лимита)', imageFileSizeHelp: 'Целевой размер для JPG/WebP. Для «Оригинал» и PNG настройка не применяется.', imageProcessingHelp: 'Ограничения применяются только при конвертации. Пропорции сохраняются; оригинал не изменяется. Лимит размера — целевой для JPG/WebP.' },
+    en: { imageDisableLimits: 'Disable limits',videoDownload:'Video downloads',videoFormatLabel:'Video format',videoQualityLabel:'Video quality: {value}%',videoMaxWidth:'Max width (0 = unlimited)',videoMaxHeight:'Max height (0 = unlimited)',videoMaxFileSize:'Max video size in MB (0 = unlimited)',videoDisableLimits:'Disable limits',videoProcessingHelp:'Original keeps the source container. MP4 depends on browser support; GIF conversion is not available yet.', imageQualityLabel: 'JPEG/WebP quality: {value}%', imageMaxWidth: 'Max width (0 = unlimited)', imageMaxHeight: 'Max height (0 = unlimited)', imageMaxFileSize: 'Max file size in MB (0 = unlimited)', imageFileSizeHelp: 'Target size for JPG/WebP. Not applied to Original or PNG.', imageProcessingHelp: 'Limits apply only when converting. Aspect ratio is preserved; the original is never modified. File size is a target for JPG/WebP.' },
     de: { imageDisableLimits: 'Beschränkungen deaktivieren', imageQualityLabel: 'JPEG/WebP-Qualität: {value}%', imageMaxWidth: 'Max. Breite (0 = unbegrenzt)', imageMaxHeight: 'Max. Höhe (0 = unbegrenzt)', imageMaxFileSize: 'Max. Dateigröße in MB (0 = unbegrenzt)', imageFileSizeHelp: 'Zielgröße für JPG/WebP. Nicht für Original oder PNG.', imageProcessingHelp: 'Grenzen gelten nur bei der Konvertierung. Das Seitenverhältnis bleibt erhalten; das Original bleibt unverändert. Die Dateigröße ist ein Zielwert für JPG/WebP.' },
     fr: { imageDisableLimits: 'Désactiver les limites', imageQualityLabel: 'Qualité JPEG/WebP : {value}%', imageMaxWidth: 'Largeur max. (0 = illimitée)', imageMaxHeight: 'Hauteur max. (0 = illimitée)', imageMaxFileSize: 'Taille max. en Mo (0 = illimitée)', imageFileSizeHelp: 'Taille cible pour JPG/WebP. Non utilisée avec Original ou PNG.', imageProcessingHelp: 'Les limites ne s’appliquent qu’à la conversion. Les proportions sont conservées ; l’original reste intact. La taille est une cible pour JPG/WebP.' },
     es: { imageDisableLimits: 'Desactivar límites', imageQualityLabel: 'Calidad JPEG/WebP: {value}%', imageMaxWidth: 'Ancho máximo (0 = sin límite)', imageMaxHeight: 'Alto máximo (0 = sin límite)', imageMaxFileSize: 'Tamaño máximo en MB (0 = sin límite)', imageFileSizeHelp: 'Tamaño objetivo para JPG/WebP. No se usa con Original o PNG.', imageProcessingHelp: 'Los límites solo se aplican al convertir. Se conserva la proporción; el original no se modifica. El tamaño es un objetivo para JPG/WebP.' },
@@ -253,6 +254,7 @@ document.addEventListener('DOMContentLoaded', () => {
     applyNamePresetLabels();
     updateFilenameBuilderPreview();
     updateImageProcessingControls();
+    updateVideoProcessingControls();
   }
   
   async function loadLanguageSetting() {
@@ -304,6 +306,10 @@ document.addEventListener('DOMContentLoaded', () => {
     updateBoardStats(analysisStats, allPins.length, allPins.length, downloadHistory.length > 0);
   });
   imageQualityInput?.addEventListener('input', updateImageProcessingControls);
+  videoQualityInput?.addEventListener('input',updateVideoProcessingControls);
+  videoFormatSelect?.addEventListener('change',async()=>{await saveSetting('videoFormat',videoFormatSelect.value);updateVideoProcessingControls();updateGalleryDownloadedState();});
+  disableVideoLimitsInput?.addEventListener('change',async()=>{await saveSetting('disableVideoLimits',disableVideoLimitsInput.checked);updateVideoProcessingControls();});
+  for(const [el,key] of [[maxVideoWidthInput,'maxVideoWidth'],[maxVideoHeightInput,'maxVideoHeight'],[maxVideoFileSizeInput,'maxVideoFileSizeMB'],[videoQualityInput,'videoQuality']])el?.addEventListener('change',async()=>{const s=getVideoProcessingSettings();const v=key==='maxVideoWidth'?s.maxWidth:key==='maxVideoHeight'?s.maxHeight:key==='maxVideoFileSizeMB'?s.maxFileSizeMB:s.quality;el.value=String(v);await saveSetting(key,v);updateVideoProcessingControls();updateGalleryDownloadedState();});
   disableImageLimitsInput?.addEventListener('change', async () => {
     await saveSetting('disableImageLimits', disableImageLimitsInput.checked);
     updateImageProcessingControls();
@@ -459,7 +465,7 @@ document.addEventListener('DOMContentLoaded', () => {
         items.push({
           url: pin.url, filename, title: pin.title || '', type: pin.type || 'other', sourceSite,
           saveMode, rootName, batchId, media,
-          settingsSnapshot: { image: imageSettings, filenamePattern, saveMode, rootName, pageMode: currentPageMode, pageUrl: currentPageUrl }
+          settingsSnapshot: { image: imageSettings, video: getVideoProcessingSettings(), filenamePattern, saveMode, rootName, pageMode: currentPageMode, pageUrl: currentPageUrl }
         });
       }
       const response = await chrome.runtime.sendMessage({ action: 'addDownloadQueueItems', items });
@@ -1807,7 +1813,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function loadSettings() {
-    const defaults = { imageFormat: 'original', imageQuality: 92, maxImageWidth: 0, maxImageHeight: 0, maxImageFileSizeMB: 0, disableImageLimits: false, saveMode: 'folder', previewColumns: '3', filenamePattern: 'number', customFilenamePattern: '{n}', filenameSeparator: '_', language: 'auto', booruLimit: '500' };
+    const defaults = { videoFormat:'original',videoQuality:85,maxVideoWidth:0,maxVideoHeight:0,maxVideoFileSizeMB:0,disableVideoLimits:false,imageFormat: 'original', imageQuality: 92, maxImageWidth: 0, maxImageHeight: 0, maxImageFileSizeMB: 0, disableImageLimits: false, saveMode: 'folder', previewColumns: '3', filenamePattern: 'number', customFilenamePattern: '{n}', filenameSeparator: '_', language: 'auto', booruLimit: '500' };
     return new Promise((resolve) => {
       chrome.storage.local.get(defaults, async (result) => {
         currentLanguage = result.language === 'auto' ? detectBrowserLanguage() : (LOCALES[result.language] ? result.language : 'en');
@@ -1845,6 +1851,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (maxImageFileSizeInput) maxImageFileSizeInput.value = String(imageSettings.maxFileSizeMB);
         if (disableImageLimitsInput) disableImageLimitsInput.checked = imageSettings.disableLimits;
         updateImageProcessingControls();
+        const vs=UDVideoProcessing.normalizeVideoSettings({format:result.videoFormat,quality:result.videoQuality,maxWidth:result.maxVideoWidth,maxHeight:result.maxVideoHeight,maxFileSizeMB:result.maxVideoFileSizeMB,disableLimits:result.disableVideoLimits===true});if(videoFormatSelect)videoFormatSelect.value=vs.format;if(videoQualityInput)videoQualityInput.value=vs.quality;if(maxVideoWidthInput)maxVideoWidthInput.value=vs.maxWidth;if(maxVideoHeightInput)maxVideoHeightInput.value=vs.maxHeight;if(maxVideoFileSizeInput)maxVideoFileSizeInput.value=vs.maxFileSizeMB;if(disableVideoLimitsInput)disableVideoLimitsInput.checked=vs.disableLimits;updateVideoProcessingControls();
         currentSaveMode = ['folder', 'zip'].includes(result.saveMode) ? result.saveMode : defaults.saveMode;
         updateSaveModeButtons();
         if (previewColumnsSelect) previewColumnsSelect.value = ['1', '2', '3', '4'].includes(String(result.previewColumns)) ? String(result.previewColumns) : defaults.previewColumns;
@@ -1964,6 +1971,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function getVideoProcessingSettings(){return UDVideoProcessing.normalizeVideoSettings({format:videoFormatSelect?.value,quality:videoQualityInput?.value,maxWidth:maxVideoWidthInput?.value,maxHeight:maxVideoHeightInput?.value,maxFileSizeMB:maxVideoFileSizeInput?.value,disableLimits:disableVideoLimitsInput?.checked===true});}
+  function updateVideoProcessingControls(){const s=getVideoProcessingSettings();if(videoQualityLabel)videoQualityLabel.textContent=t('videoQualityLabel',{value:s.quality});for(const e of [maxVideoWidthInput,maxVideoHeightInput,maxVideoFileSizeInput])if(e)e.disabled=s.disableLimits;const mp4=videoFormatSelect?.querySelector('option[value="mp4"]');if(mp4){mp4.disabled=!UDVideoProcessing.supportedMime('mp4');mp4.title=mp4.disabled?'MP4 encoding is unavailable in this browser':'';}}
   function getImageFormat() {
     return imageFormatSelect?.value || 'original';
   }
@@ -2137,7 +2146,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function getExtensionForDownload(pin, imageSettings = null) {
     if (pin?.mediaKind === 'ugoira') return 'webm';
-    if (pin.type === 'video') return 'mp4';
+    if (pin.type === 'video') {const v=getVideoProcessingSettings();return v.format==='original'?getExtension(pin.url,'video'):v.format;}
     if (getExtension(pin?.url, pin?.type) === 'gif') return 'gif';
     const format = UDMediaProcessing.normalizeImageSettings(imageSettings || getImageProcessingSettings()).format;
     if (format === 'jpg' || format === 'png' || format === 'webp') return format;
@@ -2160,6 +2169,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function prepareMediaBlob(pin, job) {
+    if(pin.type==='video'){const v=job?.mediaSettings?.video||getVideoProcessingSettings();const source=await fetchMediaBlobWithRetry(pin.url,'video',3,job);return UDVideoProcessing.convertVideoBlob(source,v,{shouldCancel:()=>Boolean(job?.cancelled)});}
     if (pin?.mediaKind === 'ugoira') {
       return renderUgoiraToWebM(pin, job);
     }
@@ -2412,7 +2422,7 @@ document.addEventListener('DOMContentLoaded', () => {
           await markHistoryAttempt(outputMedia);
           
           const isPixiv = pin.url && pin.url.includes('pximg.net');
-          if (!isPixiv && (pin.type === 'video' || (job?.mediaSettings?.image?.format || getImageFormat()) === 'original')) {
+          if (!isPixiv && pin.type !== 'video' && (job?.mediaSettings?.image?.format || getImageFormat()) === 'original' && !(job?.mediaSettings?.image?.maxWidth||job?.mediaSettings?.image?.maxHeight||job?.mediaSettings?.image?.maxFileSizeMB)) {
             await downloadFileWithRetry(pin.url, filename, 3, job, managerTask);
           } else {
             const blob = await prepareMediaBlob(pin, job);
@@ -3152,7 +3162,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function createJob() { return { cancelled: false, downloadIds: new Set(), controllers: new Set(), mediaSettings: { image: getImageProcessingSettings(), video: { mode: 'passthrough' } } }; }
+  function createJob() { return { cancelled: false, downloadIds: new Set(), controllers: new Set(), mediaSettings: { image: getImageProcessingSettings(), video: getVideoProcessingSettings() } }; }
   function cancelledError() { const err = new Error('Операция остановлена.'); err.name = 'PBD_CANCELLED'; return err; }
   
   function updateProgress(completed, total, text) {
