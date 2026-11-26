@@ -422,10 +422,18 @@ document.addEventListener('DOMContentLoaded', () => {
       const filenamePattern = getFilenamePattern();
       const saveMode = currentSaveMode;
       const batchId = `queue-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-      const items = selectedPins.map((pin, index) => {
+      const folderIndices = new Map();
+      const startingNumbers = new Map();
+      const items = [];
+      for (const pin of selectedPins) {
         const folderPath = getMediaFolderPath(rootName, pin).split('/').filter(Boolean).join('/');
+        const numberingPath = saveMode === 'zip' ? getMediaFolderPath('', pin).split('/').filter(Boolean).join('/') : folderPath;
+        if (!startingNumbers.has(numberingPath)) startingNumbers.set(numberingPath, await getStartingNumber(numberingPath));
+        const folderIndex = folderIndices.get(folderPath) || 0;
+        folderIndices.set(folderPath, folderIndex + 1);
+        const number = startingNumbers.get(numberingPath) + folderIndex;
         const extension = getExtensionForDownload(pin, imageSettings);
-        const filename = `${folderPath}/${buildFilenameStem(pin, index + 1)}.${extension}`;
+        const filename = `${folderPath}/${buildFilenameStem(pin, number)}.${extension}`;
         let sourceSite = '';
         try { sourceSite = new URL(pin.url).hostname; } catch {}
         const media = {
@@ -435,12 +443,12 @@ document.addEventListener('DOMContentLoaded', () => {
           mediaKind: pin.mediaKind || '', ugoiraZipUrl: pin.ugoiraZipUrl || '',
           ugoiraFrames: Array.isArray(pin.ugoiraFrames) ? pin.ugoiraFrames : []
         };
-        return {
+        items.push({
           url: pin.url, filename, title: pin.title || '', type: pin.type || 'other', sourceSite,
           saveMode, rootName, batchId, media,
           settingsSnapshot: { image: imageSettings, filenamePattern, saveMode, rootName, pageMode: currentPageMode, pageUrl: currentPageUrl }
-        };
-      });
+        });
+      }
       const response = await chrome.runtime.sendMessage({ action: 'addDownloadQueueItems', items });
       if (!response?.success) throw new Error(response?.error || 'Could not add tasks to the queue.');
       if (statusDiv) { statusDiv.className = 'status success'; statusDiv.textContent = t('queueAdded', { count: response.items?.length || 0 }); }
