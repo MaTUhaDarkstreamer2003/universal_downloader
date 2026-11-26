@@ -56,6 +56,7 @@
     document.title = tr('title') + ' — Universal Downloader';
     $('pageTitle').textContent = tr('title');
     $('subtitle').textContent = tr('subtitle');
+    $('overallProgressLabel').textContent = tr('overallProgress');
     $('refreshBtn').textContent = tr('refresh');
     $('clearBtn').textContent = tr('clear');
     $('totalLabel').textContent = tr('total');
