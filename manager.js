@@ -102,6 +102,10 @@
       const v=globalThis.UDVideoProcessing?.normalizeVideoSettings(item.settingsSnapshot?.video||{})||{format:'original',quality:85,maxWidth:0,maxHeight:0,maxFileSizeMB:0};
       const hasVideoProcessing=v.format!=='original'||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0;
       variant=[v.format,hasVideoProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
+    } else if (getFileExtension(media.url)==='gif') {
+      const v=globalThis.UDVideoProcessing?.normalizeVideoSettings(item.settingsSnapshot?.video||{})||{format:'original',quality:85,maxWidth:0,maxHeight:0,maxFileSizeMB:0};
+      const hasGifProcessing=v.format!=='original'||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0;
+      variant=[v.format,hasGifProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
     }
     else if (getFileExtension(media.url) !== 'gif' && (settings.format !== 'original' || (!settings.disableLimits && (settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0)))) {
       variant = settings.format;
@@ -162,8 +166,11 @@
     const ext = getFileExtension(media.url);
     const videoSettings=globalThis.UDVideoProcessing?.normalizeVideoSettings(item.settingsSnapshot?.video||{})||{format:'original',disableLimits:false,maxWidth:0,maxHeight:0,maxFileSizeMB:0};
     const isVideo=media.type==='video'&&media.mediaKind!=='ugoira';
-    const shouldProcessVideo=isVideo&&(videoSettings.format!=='original'||(!videoSettings.disableLimits&&(videoSettings.maxWidth>0||videoSettings.maxHeight>0||videoSettings.maxFileSizeMB>0)));
-    const shouldConvert = shouldProcessVideo || media.mediaKind === 'ugoira' || (media.type !== 'video' && ext !== 'gif' && (settings.format !== 'original' || (!settings.disableLimits && (settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0))));
+    const isGif=ext==='gif'&&media.mediaKind!=='ugoira';
+    const hasVideoLimits=!videoSettings.disableLimits&&(videoSettings.maxWidth>0||videoSettings.maxHeight>0||videoSettings.maxFileSizeMB>0);
+    const shouldProcessVideo=isVideo&&(videoSettings.format!=='original'||hasVideoLimits);
+    const shouldProcessGif=isGif&&(videoSettings.format!=='original'||hasVideoLimits);
+    const shouldConvert = shouldProcessVideo || shouldProcessGif || media.mediaKind === 'ugoira' || (media.type !== 'video' && ext !== 'gif' && (settings.format !== 'original' || (!settings.disableLimits && (settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0))));
     const fetchPixivOriginal = isPixivImageMedia(media);
     if (!shouldConvert && !fetchPixivOriginal) return null;
     const controller = new AbortController();
@@ -172,6 +179,7 @@
       const source = await fetchQueueSourceBlob(media, controller.signal);
       if (!shouldConvert) return source;
       if(isVideo){if(!globalThis.UDVideoProcessing?.convertVideoBlob)throw new Error('Video processing module is not loaded.');return await globalThis.UDVideoProcessing.convertVideoBlob(source,videoSettings,{shouldCancel:()=>controller.signal.aborted,onProgress:f=>patchTask(item.id,{progress:Math.min(94,Math.floor(f*90))})});}
+      if(isGif){if(!globalThis.UDVideoProcessing?.convertGifBlob)throw new Error('Animated GIF processing module is not loaded.');return await globalThis.UDVideoProcessing.convertGifBlob(source,videoSettings,{shouldCancel:()=>controller.signal.aborted,onProgress:f=>patchTask(item.id,{progress:Math.min(94,Math.floor(f*90))})});}
       if (media.mediaKind === 'ugoira') {
         if (!globalThis.UDUgoira?.renderToWebM) throw new Error('Ugoira processing module is not loaded.');
         let lastProgress = 0;
