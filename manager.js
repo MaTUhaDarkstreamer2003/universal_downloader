@@ -112,8 +112,9 @@
       ? globalThis.UDMediaProcessing.normalizeImageSettings(settings)
       : {format:settings.format || 'original',quality:Number(settings.quality) || 92,maxWidth:Number(settings.maxWidth) || 0,maxHeight:Number(settings.maxHeight) || 0};
   }
-  async function historyAction(action, media, extra = {}) {
-    const response = await send({action, media, ...extra});
+  async function historyAction(action, media, successOrExtra = {}, extra = {}) {
+    const payload = typeof successOrExtra === 'boolean' ? {success:successOrExtra, ...extra} : successOrExtra;
+    const response = await send({action, media, ...(payload || {})});
     if (!response.success) throw new Error(response.error || 'Could not update download history.');
   }
   async function fetchTaskBlob(item) {
@@ -282,10 +283,18 @@
           await patchTask(item.id,{status:'processing',progress:0,attempts:(item.attempts||0)+1,error:null,downloadId:null});
           await beginHistory(item);historyStarted=true;
           const blob=await fetchTaskBlob(item);
-          const sourceBlob=blob || await (async()=>{const response=await fetch(item.url,{credentials:'omit',cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);return response.blob();})();
+          let sourceBlob=blob;
+          if(!sourceBlob){
+            const controller=new AbortController();activeControllers.set(item.id,controller);
+            try{const response=await fetch(item.url,{credentials:'omit',cache:'no-store',signal:controller.signal});if(!response.ok)throw new Error('HTTP '+response.status);sourceBlob=await response.blob();}
+            finally{activeControllers.delete(item.id);}
+          }
           if(!sourceBlob?.size)throw new Error('Empty media response.');
           const state=await getTaskNow(item.id);
-          if(!state||state.status==='cancelled'||state.status==='paused')continue;
+          if(!state||state.status==='cancelled'||state.status==='paused'){
+            if(state?.status==='cancelled'&&historyStarted)await finishHistory(item,false,item.filename,(queueUiLabels[language]||queueUiLabels.en).cancelled);
+            continue;
+          }
           const root=String(item.rootName||'').replace(/^\/+|\/+$/g,'');
           let name=String(item.filename||'media').replace(/^\/+/, '');
           if(root&&name.startsWith(root+'/'))name=name.slice(root.length+1);
@@ -296,7 +305,9 @@
           const latest=await getTaskNow(item.id).catch(()=>null);
           if(latest?.status==='cancelled'||latest?.status==='paused') {
             if(latest.status==='cancelled'&&historyStarted)await finishHistory(item,false,item.filename,(queueUiLabels[language]||queueUiLabels.en).cancelled);
-          } else if(!runnerStopRequested) {
+          } else if(runnerStopRequested) {
+            if(latest?.status==='processing')await patchTask(item.id,{status:'queued',progress:0,downloadId:null});
+          } else {
             await patchTask(item.id,{status:'failed',error:String(error?.message||error),downloadId:null});
             if(historyStarted)await finishHistory(item,false,item.filename,String(error?.message||error));
           }
@@ -390,10 +401,11 @@
       const labels = actionLabels[language] || actionLabels.en;
       const unavailableTitle = labels.waitForBrowser;
       if (item.status === 'queued') buttons.push('<button class="secondary" data-action="remove" data-id="' + escapeHtml(item.id) + '">' + escapeHtml(labels.remove) + '</button>');
-      if (item.status === 'processing') buttons.push('<button class="secondary" data-action="pause" data-id="' + escapeHtml(item.id) + '">' + escapeHtml(labels.pause) + '</button>');
+      const zipBusy = item.saveMode === 'zip' && item.status === 'processing';
+      if (item.status === 'processing' && !zipBusy) buttons.push('<button class="secondary" data-action="pause" data-id="' + escapeHtml(item.id) + '">' + escapeHtml(labels.pause) + '</button>');
       if (item.status === 'paused') buttons.push('<button class="secondary" data-action="resume" data-id="' + escapeHtml(item.id) + '">' + escapeHtml(labels.resume) + '</button>');
       if (item.status === 'failed') buttons.push('<button class="secondary" data-action="retry" data-id="' + escapeHtml(item.id) + '">' + escapeHtml(labels.retry) + '</button>');
-      if (['processing','paused'].includes(item.status)) buttons.push('<button class="secondary" data-action="cancel" data-id="' + escapeHtml(item.id) + '">' + escapeHtml(labels.cancel) + '</button>');
+      if (['processing','paused'].includes(item.status) && !zipBusy) buttons.push('<button class="secondary" data-action="cancel" data-id="' + escapeHtml(item.id) + '">' + escapeHtml(labels.cancel) + '</button>');
       if (['completed','failed','cancelled'].includes(item.status)) buttons.push('<button class="secondary" data-action="remove" data-id="' + escapeHtml(item.id) + '">' + escapeHtml((actionLabels[language] || actionLabels.en).remove) + '</button>');
       return '<article class="item"><div><div class="filename">' + escapeHtml(item.filename || item.title || item.url || tr('media')) + '</div><div class="meta">' + escapeHtml(meta) + '</div>' + (item.error ? '<div class="meta">' + escapeHtml(item.error) + '</div>' : '') + '</div><div class="status ' + escapeHtml(item.status) + '">' + escapeHtml(statusLabels[item.status] || item.status || '') + '</div><div class="item-actions">' + buttons.join('') + '</div></article>';
     }).join('');
