@@ -105,7 +105,8 @@
     } else if (getFileExtension(media.url)==='gif') {
       const v=globalThis.UDVideoProcessing?.normalizeVideoSettings(item.settingsSnapshot?.video||{})||{format:'original',quality:85,maxWidth:0,maxHeight:0,maxFileSizeMB:0};
       const hasGifProcessing=(v.format!=='original'&&v.format!=='gif')||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0;
-      variant=[v.format,hasGifProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
+      const gifOutputFormat=v.format==='gif'&&!hasGifProcessing?'original':v.format;
+      variant=[gifOutputFormat,hasGifProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
     }
     else if (getFileExtension(media.url) !== 'gif' && (settings.format !== 'original' || (!settings.disableLimits && (settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0)))) {
       variant = settings.format;
