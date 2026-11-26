@@ -100,7 +100,8 @@
     if (media.mediaKind === 'ugoira') variant = 'webm';
     else if (media.type === 'video') {
       const v=globalThis.UDVideoProcessing?.normalizeVideoSettings(item.settingsSnapshot?.video||{})||{format:'original',quality:85,maxWidth:0,maxHeight:0,maxFileSizeMB:0};
-      variant=[v.format,v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
+      const hasVideoProcessing=v.format!=='original'||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0;
+      variant=[v.format,hasVideoProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
     }
     else if (getFileExtension(media.url) !== 'gif' && (settings.format !== 'original' || (!settings.disableLimits && (settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0)))) {
       variant = settings.format;
