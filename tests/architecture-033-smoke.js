@@ -202,7 +202,7 @@ assert.ok(popupJs.includes('UDMediaProcessing.convertImageBlob'));
 assert.ok(mediaProcessing.includes('Math.max(10, Math.round(qualityValue))'), 'JPEG/WebP quality must support values down to 10%');
 assert.ok(popupJs.includes("t('retryWaiting', {delay})"), 'Retry wait text must use localization');
 assert.ok(popupJs.includes("en: 'Waiting {delay} ms...'"), 'Retry wait text must have an English translation');
-assert.ok(popupJs.includes("getExtension(pin?.url, pin?.type) === 'gif'"), 'Animated GIFs must bypass canvas conversion');
+assert.ok(popupJs.includes("getExtension(pin?.url, pin?.type) === 'gif'") && popupJs.includes('UDVideoProcessing.convertGifBlob'), 'Animated GIFs must use the dedicated animated-media pipeline');
 assert.ok(popupJs.includes('video: getVideoProcessingSettings()'), 'Direct jobs must snapshot the selected video settings');
 assert.ok(popupJs.includes('UDVideoProcessing.convertVideoBlob'), 'Direct downloads must use the shared video processor');
 assert.ok(popupJs.includes("chrome.runtime.getURL('queue.html')"));
