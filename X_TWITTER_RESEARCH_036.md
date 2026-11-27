@@ -1,6 +1,6 @@
 # X / Twitter adapter research — 0.36
 
-**Status:** research completed; adapter implementation has not started.  
+**Status:** research completed; initial 0.36a implementation is in `develop`; manual Edge validation is pending.  
 **Target sites:** `x.com`, `twitter.com` (including `mobile.x.com` only if required by testing).
 
 ## 1. Findings
@@ -86,4 +86,4 @@ The adapter must use only content already visible to the user or returned by the
 - X image URL research — `name=orig`, source-format preservation and the distinction between video poster and video variants: https://www.twitterapi.io/blog/twimg
 - X GraphQL operation research — current profile timeline operation names and cursor-based pagination; this is reverse-engineered, not an official stable API: https://git.nite07.com/nite/x-mcp/src/commit/9657d6feb8ec29e9385c2141469ce87b2d1e1d74/docs/endpoints.md
 
-**Decision:** the site is feasible for a first adapter, but profile-wide exhaustive scanning is materially less stable than single-post and already-loaded timeline capture. Start with 0.36a; decide on 0.36b only after real Edge tests.
+**Decision:** the initial 0.36a implementation is committed to `develop`. It covers individual posts and media already loaded in the current timeline without automatic scrolling. Profile-wide exhaustive scanning remains materially less stable; decide on 0.36b only after real Edge tests.
