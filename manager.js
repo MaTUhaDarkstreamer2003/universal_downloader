@@ -104,7 +104,7 @@
       variant=[v.format,hasVideoProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
     } else if (getFileExtension(media.url)==='gif') {
       const v=globalThis.UDVideoProcessing?.normalizeVideoSettings(item.settingsSnapshot?.video||{})||{format:'original',quality:85,maxWidth:0,maxHeight:0,maxFileSizeMB:0};
-      const hasGifProcessing=(v.format!=='original'&&v.format!=='gif')||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0;
+      const hasGifProcessing=(v.format!=='original'&&v.format!=='gif')||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0||v.quality!==85;
       const gifOutputFormat=v.format==='gif'&&!hasGifProcessing?'original':v.format;
       variant=[gifOutputFormat,hasGifProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
     }
@@ -170,7 +170,7 @@
     const isVideo=media.type==='video'&&!isGif&&media.mediaKind!=='ugoira';
     const hasVideoLimits=!videoSettings.disableLimits&&(videoSettings.maxWidth>0||videoSettings.maxHeight>0||videoSettings.maxFileSizeMB>0);
     const shouldProcessVideo=isVideo&&(videoSettings.format!=='original'||hasVideoLimits);
-    const shouldProcessGif=isGif&&((videoSettings.format!=='original'&&videoSettings.format!=='gif')||hasVideoLimits);
+    const shouldProcessGif=isGif&&((videoSettings.format!=='original'&&videoSettings.format!=='gif')||hasVideoLimits||videoSettings.quality!==85);
     const shouldConvert = shouldProcessVideo || shouldProcessGif || media.mediaKind === 'ugoira' || (media.type !== 'video' && ext !== 'gif' && (settings.format !== 'original' || (!settings.disableLimits && (settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0))));
     const fetchPixivOriginal = isPixivImageMedia(media);
     if (!shouldConvert && !fetchPixivOriginal) return null;
