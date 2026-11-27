@@ -2198,7 +2198,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if(getExtension(pin?.url,pin?.type)==='gif'){const source=await fetchMediaBlobWithRetry(pin.url,'image',3,job);return UDVideoProcessing.convertGifBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});}
     if(pin.type==='video'){const source=await fetchMediaBlobWithRetry(pin.url,'video',3,job);return UDVideoProcessing.convertVideoBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});}
     const imageSettings = job?.mediaSettings?.image || getImageProcessingSettings();
-    if (imageSettings.format === 'original' && imageSettings.disableLimits) {
+    if (imageSettings.format === 'original' && imageSettings.disableLimits && imageSettings.quality === 92) {
       return fetchMediaBlobWithRetry(pin.url, pin.type, 3, job);
     }
     const source = await fetchMediaBlobWithRetry(pin.url, 'image', 3, job);
@@ -2447,10 +2447,11 @@ document.addEventListener('DOMContentLoaded', () => {
           
           const isPixiv = pin.url && pin.url.includes('pximg.net');
           const videoSettings=job?.mediaSettings?.video||getVideoProcessingSettings();
-          const directOriginalVideo=pin.type==='video'&&getExtension(pin?.url,pin?.type)!=='gif'&&pin.mediaKind!=='ugoira'&&videoSettings.format==='original'&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
+          const directOriginalVideo=pin.type==='video'&&getExtension(pin?.url,pin?.type)!=='gif'&&pin.mediaKind!=='ugoira'&&videoSettings.format==='original'&&videoSettings.quality===85&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
           const isGif=getExtension(pin?.url,pin?.type)==='gif';
-          const directOriginalGif=isGif&&(videoSettings.format==='original'||videoSettings.format==='gif')&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
-          const directOriginalImage=pin.type!=='video'&&!isGif&&(job?.mediaSettings?.image?.format||getImageFormat())==='original'&&!(job?.mediaSettings?.image?.maxWidth||job?.mediaSettings?.image?.maxHeight||job?.mediaSettings?.image?.maxFileSizeMB);
+          const directOriginalGif=isGif&&(videoSettings.format==='original'||videoSettings.format==='gif')&&videoSettings.quality===85&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
+          const activeImageSettings=job?.mediaSettings?.image||getImageProcessingSettings();
+          const directOriginalImage=pin.type!=='video'&&!isGif&&activeImageSettings.format==='original'&&activeImageSettings.quality===92&&(activeImageSettings.disableLimits||(!activeImageSettings.maxWidth&&!activeImageSettings.maxHeight&&!activeImageSettings.maxFileSizeMB));
           if (!isPixiv && (directOriginalVideo||directOriginalGif||directOriginalImage)) {
             await downloadFileWithRetry(pin.url, filename, 3, job, managerTask);
           } else {
