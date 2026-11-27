@@ -30,7 +30,7 @@
 
   function recordResponse(url, method, status, contentType, body) {
     if (!enabled || !relevant(url)) return;
-    if (contentType && !/json|text\\/plain/i.test(contentType)) {
+    if (contentType && !/json|text\/plain/i.test(contentType)) {
       publish({
         url: String(url),
         method: String(method || 'GET'),
