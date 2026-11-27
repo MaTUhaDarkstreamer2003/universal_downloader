@@ -100,7 +100,7 @@
     if (media.mediaKind === 'ugoira') variant = 'webm';
     else if (media.type === 'video') {
       const v=globalThis.UDVideoProcessing?.normalizeVideoSettings(item.settingsSnapshot?.video||{})||{format:'original',quality:85,maxWidth:0,maxHeight:0,maxFileSizeMB:0};
-      const hasVideoProcessing=v.format!=='original'||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0;
+      const hasVideoProcessing=v.format!=='original'||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0||v.quality!==85;
       variant=[v.format,hasVideoProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
     } else if (getFileExtension(media.url)==='gif') {
       const v=globalThis.UDVideoProcessing?.normalizeVideoSettings(item.settingsSnapshot?.video||{})||{format:'original',quality:85,maxWidth:0,maxHeight:0,maxFileSizeMB:0};
@@ -108,7 +108,7 @@
       const gifOutputFormat=v.format==='gif'&&!hasGifProcessing?'original':v.format;
       variant=[gifOutputFormat,hasGifProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
     }
-    else if (getFileExtension(media.url) !== 'gif' && (settings.format !== 'original' || (!settings.disableLimits && (settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0)))) {
+    else if (getFileExtension(media.url) !== 'gif' && (settings.format !== 'original' || settings.quality !== 92 || (!settings.disableLimits && (settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0)))) {
       variant = settings.format;
       const customQuality = settings.format !== 'png' && settings.quality !== 92;
       if (customQuality || settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0) {
@@ -171,7 +171,7 @@
     const hasVideoLimits=!videoSettings.disableLimits&&(videoSettings.maxWidth>0||videoSettings.maxHeight>0||videoSettings.maxFileSizeMB>0);
     const shouldProcessVideo=isVideo&&(videoSettings.format!=='original'||hasVideoLimits||videoSettings.quality!==85);
     const shouldProcessGif=isGif&&((videoSettings.format!=='original'&&videoSettings.format!=='gif')||hasVideoLimits||videoSettings.quality!==85);
-    const shouldConvert = shouldProcessVideo || shouldProcessGif || media.mediaKind === 'ugoira' || (media.type !== 'video' && ext !== 'gif' && (settings.format !== 'original' || (!settings.disableLimits && (settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0))));
+    const shouldConvert = shouldProcessVideo || shouldProcessGif || media.mediaKind === 'ugoira' || (media.type !== 'video' && ext !== 'gif' && (settings.format !== 'original' || settings.quality !== 92 || (!settings.disableLimits && (settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0))));
     const fetchPixivOriginal = isPixivImageMedia(media);
     if (!shouldConvert && !fetchPixivOriginal) return null;
     const controller = new AbortController();
