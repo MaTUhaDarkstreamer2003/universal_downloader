@@ -22,6 +22,9 @@ for (const page of ['popup.html', 'sidepanel.html']) {
   const html = fs.readFileSync(path.join(root, page), 'utf8');
   assert.ok(html.includes('id=\"videoFormat\"') && html.includes('id=\"disableVideoLimits\"'), page + ' must expose video format and limits settings');
   assert.ok(html.includes('shared/video-processing.js'), page + ' must load the shared video processor');
+  assert.ok(html.indexOf('data-i18n="imageDownload"') < html.indexOf('data-i18n="videoDownload"'), page + ' must show image settings before video settings');
+  assert.match(html, /id="videoQuality" class="preview-range" type="range"/, page + ' video quality must use the same range styling as image quality');
+  assert.ok(html.includes('<div class="range-labels"><span>10%</span><span>100%</span></div>'), page + ' video quality slider must show its range labels');
 }
 assert.ok(fs.existsSync(path.join(root, 'shared/ugoira-processing.js')));
 assert.ok(fs.readFileSync(path.join(root, 'popup.html'), 'utf8').includes('maxImageFileSize'));
@@ -41,6 +44,14 @@ const videoContext = {};
 vm.runInNewContext(videoProcessing, videoContext, { filename: 'shared/video-processing.js' });
 const videoApi = videoContext.UDVideoProcessing;
 assert.ok(videoApi, 'Shared video processing API must be exposed');
+assert.equal(mediaApi.canKeepOriginalBlob({type:'image/jpeg',size:100},{format:'original',quality:92}), true, 'Original JPEG should stay byte-identical at its default quality');
+assert.equal(mediaApi.canKeepOriginalBlob({type:'image/jpeg',size:100},{format:'original',quality:70}), false, 'Original JPEG must be re-encoded when custom quality is selected');
+assert.equal(mediaApi.canKeepOriginalBlob({type:'image/webp',size:100},{format:'original',quality:70}), false, 'Original WebP must be re-encoded when custom quality is selected');
+assert.equal(mediaApi.canKeepOriginalBlob({type:'image/png',size:100},{format:'original',quality:70}), true, 'Original PNG should remain byte-identical because PNG has no lossy quality setting');
+assert.equal(videoApi.needsProcessing({size:100},{format:'original',quality:85},{width:640,height:480}), false, 'Original video should remain unchanged at default quality without limits');
+assert.equal(videoApi.needsProcessing({size:100},{format:'original',quality:70},{width:640,height:480}), true, 'Original video must be re-encoded when custom quality is selected');
+assert.ok(fs.readFileSync(path.join(root, 'popup.js'), 'utf8').includes('videoQualityInput.disabled=false'), 'Video quality must remain adjustable in Original mode');
+assert.ok(fs.readFileSync(path.join(root, 'popup.js'), 'utf8').includes('const qualityDisabled = settings.format === \'png\';'), 'Original image quality must remain adjustable');
 assert.equal(typeof videoApi.encodeVideoAsGif, 'function', 'Shared video processor must expose video-to-GIF conversion');
 assert.equal(typeof videoApi.encodeDecodedGifAsGif, 'function', 'Shared video processor must resize/re-encode animated GIFs');
 assert.equal(typeof videoApi.convertGifBlob, 'function', 'Shared video processor must expose GIF-to-video conversion');
