@@ -14,7 +14,8 @@ window.addEventListener('message', event => {
         !Array.isArray(post.media) || post.media.length > 20) continue;
     const media = post.media.filter(item =>
       item && ['image', 'video'].includes(item.type) &&
-      isHttpUrl(item.url) && (item.previewUrl === '' || isHttpUrl(item.previewUrl))
+      isAllowedXMediaUrl(item.url, item.type) &&
+      (item.previewUrl === '' || isAllowedXPreviewUrl(item.previewUrl))
     );
     xCapturedPosts.set(String(post.id), {
       ...post,
@@ -131,7 +132,11 @@ async function scanX() {
       uniqueImages: media.filter(item => item.type === 'image').length,
       uniqueVideos: media.filter(item => item.type === 'video').length,
       boardPinCount: posts.length,
-      duplicateImages: Math.max(0, posts.reduce((sum, post) => sum + (post.media?.length || 0), 0) - media.length)
+      duplicateImages: Math.max(0,
+        posts.reduce((sum, post) => sum + (post.media || []).filter(item => item.type === 'image').length, 0) -
+        media.filter(item => item.type === 'image').length),
+      duplicateMedia: Math.max(0,
+        posts.reduce((sum, post) => sum + (post.media?.length || 0), 0) - media.length)
     }
   };
 }
@@ -181,10 +186,17 @@ async function fetchPublicSyndicationPost(id) {
 function normalizeSyndicationPost(data, requestedId) {
   if (!data || typeof data !== 'object') return null;
   const legacy = data.legacy && typeof data.legacy === 'object' ? data.legacy : data;
-  const entries = Array.isArray(data.mediaDetails) ? data.mediaDetails
+  let entries = Array.isArray(data.mediaDetails) ? data.mediaDetails
     : (Array.isArray(data.photos) ? data.photos
       : (Array.isArray(legacy.extended_entities?.media) ? legacy.extended_entities.media
         : (Array.isArray(legacy.entities?.media) ? legacy.entities.media : [])));
+  if (!entries.length) {
+    const video = data.video?.video_info || data.video || data.video_info ||
+      legacy.video_info || null;
+    if (video && Array.isArray(video.variants)) {
+      entries = [{ type: data.isVideo ? 'video' : 'video', video_info: video }];
+    }
+  }
   const user = data.user || legacy.user || {};
   const handle = String(user.screen_name || user.screenName || user.username || '').replace(/^@/, '');
   const id = String(data.id_str || data.id || legacy.id_str || requestedId);
@@ -208,7 +220,7 @@ function normalizeSyndicationPost(data, requestedId) {
 
     const variants = entry?.video_info?.variants || entry?.video?.variants || [];
     const mp4 = variants
-      .filter(item => /^video\/mp4(?:;|$)/i.test(String(item?.content_type || '')) && isHttpUrl(item.url))
+      .filter(item => /^video\/mp4(?:;|$)/i.test(String(item?.content_type || '')) && isAllowedXMediaUrl(item.url, 'video'))
       .sort((a, b) => Number(b.bitrate || 0) - Number(a.bitrate || 0));
     if (mp4.length) {
       media.push({
@@ -243,11 +255,30 @@ function xImageUrl(raw, size) {
   if (!isHttpUrl(raw)) return '';
   try {
     const url = new URL(raw);
-    if (url.hostname === 'pbs.twimg.com') url.searchParams.set('name', size);
+    if (url.hostname !== 'pbs.twimg.com') return '';
+    url.searchParams.set('name', size);
     return url.href;
   } catch {
     return '';
   }
+}
+
+function isAllowedXMediaUrl(value, type) {
+  if (!isHttpUrl(value)) return false;
+  try {
+    const url = new URL(value);
+    return type === 'image'
+      ? url.hostname === 'pbs.twimg.com'
+      : url.hostname === 'video.twimg.com';
+  } catch {
+    return false;
+  }
+}
+
+function isAllowedXPreviewUrl(value) {
+  if (!isHttpUrl(value)) return false;
+  try { return new URL(value).hostname === 'pbs.twimg.com'; }
+  catch { return false; }
 }
 
 function normalizeMediaUrl(value) {
