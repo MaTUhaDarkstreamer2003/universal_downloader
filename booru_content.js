@@ -81,7 +81,7 @@ async function scanBooru() {
       // Gelbooru may deny anonymous DAPI requests (HTTP 401) while its
       // regular HTML search and post pages remain available to the browser.
       // Fall back to parsing those pages instead of failing the whole scan.
-      if (engine === 'gelbooru' && /(^|\\.)gelbooru\\.com$/i.test(host) && response.status === 401) {
+      if (engine === 'gelbooru' && (host === 'gelbooru.com' || host.endsWith('.gelbooru.com')) && response.status === 401) {
         return scanGelbooruHtml(tags, maxPosts);
       }
       throw new Error(`API Error: ${response.status}`);
