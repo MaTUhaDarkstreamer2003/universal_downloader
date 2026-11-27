@@ -169,7 +169,7 @@
     const isGif=ext==='gif'&&media.mediaKind!=='ugoira';
     const isVideo=media.type==='video'&&!isGif&&media.mediaKind!=='ugoira';
     const hasVideoLimits=!videoSettings.disableLimits&&(videoSettings.maxWidth>0||videoSettings.maxHeight>0||videoSettings.maxFileSizeMB>0);
-    const shouldProcessVideo=isVideo&&(videoSettings.format!=='original'||hasVideoLimits);
+    const shouldProcessVideo=isVideo&&(videoSettings.format!=='original'||hasVideoLimits||videoSettings.quality!==85);
     const shouldProcessGif=isGif&&((videoSettings.format!=='original'&&videoSettings.format!=='gif')||hasVideoLimits||videoSettings.quality!==85);
     const shouldConvert = shouldProcessVideo || shouldProcessGif || media.mediaKind === 'ugoira' || (media.type !== 'video' && ext !== 'gif' && (settings.format !== 'original' || (!settings.disableLimits && (settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0))));
     const fetchPixivOriginal = isPixivImageMedia(media);
