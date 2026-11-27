@@ -110,7 +110,7 @@
     }
     else if (getFileExtension(media.url) !== 'gif' && (settings.format !== 'original' || settings.quality !== 92 || (!settings.disableLimits && (settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0)))) {
       variant = settings.format;
-      const customQuality = settings.format !== 'png' && settings.quality !== 92;
+      const customQuality = !settings.disableLimits && settings.format !== 'png' && settings.quality !== 92;
       if (customQuality || settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0) {
         variant = [settings.format, customQuality ? 'q' + settings.quality : '', settings.maxWidth ? 'w' + settings.maxWidth : '', settings.maxHeight ? 'h' + settings.maxHeight : '', settings.maxFileSizeMB > 0 ? 's' + settings.maxFileSizeMB + 'mb' : ''].filter(Boolean).join('_');
       }
@@ -169,9 +169,9 @@
     const isGif=ext==='gif'&&media.mediaKind!=='ugoira';
     const isVideo=media.type==='video'&&!isGif&&media.mediaKind!=='ugoira';
     const hasVideoLimits=!videoSettings.disableLimits&&(videoSettings.maxWidth>0||videoSettings.maxHeight>0||videoSettings.maxFileSizeMB>0);
-    const shouldProcessVideo=isVideo&&(videoSettings.format!=='original'||hasVideoLimits||videoSettings.quality!==85);
-    const shouldProcessGif=isGif&&((videoSettings.format!=='original'&&videoSettings.format!=='gif')||hasVideoLimits||videoSettings.quality!==85);
-    const shouldConvert = shouldProcessVideo || shouldProcessGif || media.mediaKind === 'ugoira' || (media.type !== 'video' && ext !== 'gif' && (settings.format !== 'original' || settings.quality !== 92 || (!settings.disableLimits && (settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0))));
+    const shouldProcessVideo=isVideo&&(videoSettings.format!=='original'||(!videoSettings.disableLimits&&(hasVideoLimits||videoSettings.quality!==85)));
+    const shouldProcessGif=isGif&&((videoSettings.format!=='original'&&videoSettings.format!=='gif')||(!videoSettings.disableLimits&&(hasVideoLimits||videoSettings.quality!==85)));
+    const shouldConvert = shouldProcessVideo || shouldProcessGif || media.mediaKind === 'ugoira' || (media.type !== 'video' && ext !== 'gif' && (settings.format !== 'original' || (!settings.disableLimits && (settings.quality !== 92 || settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0))));
     const fetchPixivOriginal = isPixivImageMedia(media);
     if (!shouldConvert && !fetchPixivOriginal) return null;
     const controller = new AbortController();
