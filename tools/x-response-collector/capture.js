@@ -10,10 +10,12 @@
   function relevant(rawUrl) {
     try {
       const url = new URL(rawUrl, location.href);
-      if (!/(^|\\.)((x|twitter)\\.com)$/.test(url.hostname) &&
-          url.hostname !== 'api.x.com' &&
-          url.hostname !== 'cdn.syndication.twimg.com') return false;
-      return /\\/graphql\\/|tweet-result|\\/i\\/api\\/.*(timeline|tweet|search|conversation)/i.test(url.pathname);
+      const host = url.hostname.toLowerCase();
+      const isXHost = host === 'x.com' || host.endsWith('.x.com') ||
+        host === 'twitter.com' || host.endsWith('.twitter.com') ||
+        host === 'api.x.com' || host === 'cdn.syndication.twimg.com';
+      if (!isXHost) return false;
+      return /\/graphql\/|tweet-result|\/i\/api\/.*(timeline|tweet|search|conversation)/i.test(url.pathname);
     } catch { return false; }
   }
 
