@@ -48,7 +48,8 @@
     if (normalized.maxFileSizeMB > 0 && blob?.size > normalized.maxFileSizeMB * 1024 * 1024) return false;
     const mimeByFormat = { original: blob?.type, jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
     if (!blob?.type?.startsWith('image/') || blob.type !== mimeByFormat[normalized.format]) return false;
-    return normalized.format === 'original' || normalized.format === 'png' || normalized.quality === 100;
+    if (normalized.format === 'original') return !(['image/jpeg', 'image/webp'].includes(blob.type) && normalized.quality !== DEFAULTS.quality);
+    return normalized.format === 'png' || normalized.quality === 100;
   }
 
   async function encodeWithinTargetSize(encodeAtQuality, initialQuality, targetBytes) {
@@ -93,7 +94,11 @@
       checkCancelled();
       let dimensions = calculateOutputDimensions(bitmap.width, bitmap.height, settings);
       const withinSizeLimit = !settings.maxFileSizeMB || blob.size <= settings.maxFileSizeMB * 1024 * 1024;
+      const applyOriginalQuality = settings.format === 'original'
+        && ['image/jpeg', 'image/webp'].includes(blob.type)
+        && settings.quality !== DEFAULTS.quality;
       if (settings.format === 'original'
+        && !applyOriginalQuality
         && dimensions.width === bitmap.width
         && dimensions.height === bitmap.height
         && withinSizeLimit) return blob;
