@@ -1981,8 +1981,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if(videoFormatSelect?.selectedOptions?.[0]?.disabled)videoFormatSelect.value='original';
     const s=getVideoProcessingSettings();
     if(videoQualityLabel)videoQualityLabel.textContent=t(s.format==='gif'?'gifQualityLabel':'videoQualityLabel',{value:s.quality});
-    for(const e of [maxVideoWidthInput,maxVideoHeightInput,maxVideoFileSizeInput])if(e)e.disabled=s.disableLimits;
-    if(videoQualityInput)videoQualityInput.disabled=false;
+    for(const e of [videoQualityInput,maxVideoWidthInput,maxVideoHeightInput,maxVideoFileSizeInput])if(e)e.disabled=s.disableLimits;
   }
   function getImageFormat() {
     return imageFormatSelect?.value || 'original';
@@ -2003,8 +2002,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const settings = getImageProcessingSettings();
     if (imageQualityLabel) imageQualityLabel.textContent = t('imageQualityLabel', { value: settings.quality });
     const limitsDisabled = settings.disableLimits;
-    const hasConstraints = settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0;
-    const qualityDisabled = settings.format === 'png';
+    const qualityDisabled = limitsDisabled || settings.format === 'png';
     if (imageQualityInput) imageQualityInput.disabled = qualityDisabled;
     if (maxImageWidthInput) maxImageWidthInput.disabled = limitsDisabled;
     if (maxImageHeightInput) maxImageHeightInput.disabled = limitsDisabled;
@@ -2017,21 +2015,21 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (getExtension(pin?.url, pin?.type) === 'gif') {
       const v=UDVideoProcessing.normalizeVideoSettings(videoSettings||getVideoProcessingSettings());
-      const hasGifProcessing=(v.format!=='original'&&v.format!=='gif')||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0||v.quality!==85;
+      const hasGifProcessing=(v.format!=='original'&&v.format!=='gif')||(!v.disableLimits&&(v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0||v.quality!==85));
       const gifOutputFormat=v.format==='gif'&&!hasGifProcessing?'original':v.format;
       const variant=[gifOutputFormat,hasGifProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
       return {...pin,variant};
     }
     if (pin.type === 'video') {
       const v=UDVideoProcessing.normalizeVideoSettings(videoSettings||getVideoProcessingSettings());
-      const hasVideoProcessing=v.format!=='original'||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0||v.quality!==85;
+      const hasVideoProcessing=v.format!=='original'||(!v.disableLimits&&(v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0||v.quality!==85));
       const variant=[v.format,hasVideoProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
       return {...pin,variant};
     }
 
     const settings = UDMediaProcessing.normalizeImageSettings(imageSettings || getImageProcessingSettings());
     let variant = settings.format;
-    const customQuality = settings.format !== 'png' && settings.quality !== 92;
+    const customQuality = !settings.disableLimits && settings.format !== 'png' && settings.quality !== 92;
     if (customQuality || settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0) {
       variant = [settings.format, customQuality ? `q${settings.quality}` : '', settings.maxWidth ? `w${settings.maxWidth}` : '', settings.maxHeight ? `h${settings.maxHeight}` : '', settings.maxFileSizeMB > 0 && settings.format !== 'png' ? `s${settings.maxFileSizeMB}mb` : ''].filter(Boolean).join('_');
     }
@@ -2198,7 +2196,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if(getExtension(pin?.url,pin?.type)==='gif'){const source=await fetchMediaBlobWithRetry(pin.url,'image',3,job);return UDVideoProcessing.convertGifBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});}
     if(pin.type==='video'){const source=await fetchMediaBlobWithRetry(pin.url,'video',3,job);return UDVideoProcessing.convertVideoBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});}
     const imageSettings = job?.mediaSettings?.image || getImageProcessingSettings();
-    if (imageSettings.format === 'original' && imageSettings.disableLimits && imageSettings.quality === 92) {
+    if (imageSettings.format === 'original' && imageSettings.disableLimits) {
       return fetchMediaBlobWithRetry(pin.url, pin.type, 3, job);
     }
     const source = await fetchMediaBlobWithRetry(pin.url, 'image', 3, job);
