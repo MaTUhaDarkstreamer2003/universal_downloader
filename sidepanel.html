@@ -236,16 +236,6 @@
     -->
 
     <div class="settings-section">
-      <h3 data-i18n="videoDownload">Скачивание видео</h3>
-      <label for="videoFormat" data-i18n="videoFormatLabel">Формат видео</label>
-      <select id="videoFormat"><option value="original" data-i18n="original">Оригинал</option><option value="mp4">MP4</option><option value="webm">WebM</option><option value="gif">GIF</option></select>
-      <label for="videoQuality" id="videoQualityLabel" data-i18n="videoQualityLabel">Качество видео: 85%</label><input id="videoQuality" class="settings-input" type="range" min="10" max="100" value="85">
-      <div class="settings-grid"><div><label for="maxVideoWidth" data-i18n="videoMaxWidth">Макс. ширина</label><input id="maxVideoWidth" class="settings-input" type="number" min="0" max="16384" value="0"></div><div><label for="maxVideoHeight" data-i18n="videoMaxHeight">Макс. высота</label><input id="maxVideoHeight" class="settings-input" type="number" min="0" max="16384" value="0"></div></div>
-      <label for="maxVideoFileSize" data-i18n="videoMaxFileSize">Макс. размер видео в МБ</label><input id="maxVideoFileSize" class="settings-input" type="number" min="0" max="1000" step="0.1" value="0">
-      <label style="display:flex;align-items:center;gap:6px;font-weight:500"><input id="disableVideoLimits" type="checkbox" style="width:auto;margin:0"><span data-i18n="videoDisableLimits">Отключить ограничения</span></label>
-      <div class="settings-help" data-i18n="videoProcessingHelp">Original сохраняет контейнер. Доступность перекодирования зависит от браузера.</div>
-    </div>
-    <div class="settings-section">
       <h3 data-i18n="imageDownload">Скачивание изображений</h3>
       <label for="imageFormat" data-i18n="imageFormatLabel">Формат изображений (видео всегда MP4)</label>
       <select id="imageFormat">
@@ -278,6 +268,16 @@
       <div class="settings-help" data-i18n="imageProcessingHelp">Ограничения действуют и для «Оригинал»: формат сохраняется, но при необходимости файл обрабатывается.</div>
     </div>
 
+    <div class="settings-section">
+      <h3 data-i18n="videoDownload">Скачивание видео</h3>
+      <label for="videoFormat" data-i18n="videoFormatLabel">Формат видео</label>
+      <select id="videoFormat"><option value="original" data-i18n="original">Оригинал</option><option value="mp4">MP4</option><option value="webm">WebM</option><option value="gif">GIF</option></select>
+      <label for="videoQuality" id="videoQualityLabel" data-i18n="videoQualityLabel">Качество видео: 85%</label><div class="range-wrap"><input id="videoQuality" class="preview-range" type="range" min="10" max="100" step="1" value="85"><div class="range-labels"><span>10%</span><span>100%</span></div></div>
+      <div class="settings-grid"><div><label for="maxVideoWidth" data-i18n="videoMaxWidth">Макс. ширина</label><input id="maxVideoWidth" class="settings-input" type="number" min="0" max="16384" value="0"></div><div><label for="maxVideoHeight" data-i18n="videoMaxHeight">Макс. высота</label><input id="maxVideoHeight" class="settings-input" type="number" min="0" max="16384" value="0"></div></div>
+      <label for="maxVideoFileSize" data-i18n="videoMaxFileSize">Макс. размер видео в МБ</label><input id="maxVideoFileSize" class="settings-input" type="number" min="0" max="1000" step="0.1" value="0">
+      <label style="display:flex;align-items:center;gap:6px;font-weight:500"><input id="disableVideoLimits" type="checkbox" style="width:auto;margin:0"><span data-i18n="videoDisableLimits">Отключить ограничения</span></label>
+      <div class="settings-help" data-i18n="videoProcessingHelp">Original сохраняет контейнер. Доступность перекодирования зависит от браузера.</div>
+    </div>
     <div class="settings-section">
       <h3 data-i18n="gallery">Галерея</h3>
       <label for="previewColumns"><span data-i18n="previewColumns">Превью в ряд: </span><span id="previewColumnsValue">3</span></label>
