@@ -54,7 +54,7 @@
   function needsProcessing(blob, inputSettings, metadata) {
     const settings = normalizeVideoSettings(inputSettings);
     return settings.format !== 'original'
-      || settings.quality !== DEFAULTS.quality
+      || (!settings.disableLimits && settings.quality !== DEFAULTS.quality)
       || (settings.maxFileSizeMB > 0 && blob.size > settings.maxFileSizeMB * 1024 * 1024)
       || (settings.maxWidth > 0 && metadata.width > settings.maxWidth)
       || (settings.maxHeight > 0 && metadata.height > settings.maxHeight);
@@ -526,6 +526,13 @@
     const settings = normalizeVideoSettings(inputSettings);
     throwIfCancelled(options);
 
+    if (settings.disableLimits) {
+      if (settings.format === 'original' || settings.format === 'gif') return blob;
+      settings.quality = 100;
+      settings.maxWidth = 0;
+      settings.maxHeight = 0;
+      settings.maxFileSizeMB = 0;
+    }
     const hasLimits = settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0;
     const qualityChanged = settings.quality !== DEFAULTS.quality;
     if (settings.format === 'original' && !hasLimits && !qualityChanged) return blob;
@@ -678,7 +685,13 @@
     const settings = normalizeVideoSettings(inputSettings);
     throwIfCancelled(options);
 
-    if (settings.disableLimits && settings.format === 'original' && settings.quality === DEFAULTS.quality) return blob;
+    if (settings.disableLimits) {
+      if (settings.format === 'original') return blob;
+      settings.quality = 100;
+      settings.maxWidth = 0;
+      settings.maxHeight = 0;
+      settings.maxFileSizeMB = 0;
+    }
     if (settings.format === 'original'
       && settings.quality === DEFAULTS.quality
       && !settings.maxWidth && !settings.maxHeight && !settings.maxFileSizeMB) return blob;
