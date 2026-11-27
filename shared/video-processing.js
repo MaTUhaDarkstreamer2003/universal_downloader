@@ -54,6 +54,7 @@
   function needsProcessing(blob, inputSettings, metadata) {
     const settings = normalizeVideoSettings(inputSettings);
     return settings.format !== 'original'
+      || settings.quality !== DEFAULTS.quality
       || (settings.maxFileSizeMB > 0 && blob.size > settings.maxFileSizeMB * 1024 * 1024)
       || (settings.maxWidth > 0 && metadata.width > settings.maxWidth)
       || (settings.maxHeight > 0 && metadata.height > settings.maxHeight);
@@ -435,7 +436,8 @@
       if (settings.format === 'original'
         && outputSize.width === sourceWidth
         && outputSize.height === sourceHeight
-        && (!targetBytes || blob.size <= targetBytes)) return blob;
+        && (!targetBytes || blob.size <= targetBytes)
+        && settings.quality === DEFAULTS.quality) return blob;
 
       const delays = [];
       for (let index = 0; index < frameCount; index++) {
@@ -451,7 +453,7 @@
       const context = canvas.getContext('2d');
       if (!context) throw new Error('Could not create animated GIF processing canvas.');
       const palette = makeGifPalette(true);
-      let stride = Math.max(1, Math.ceil(frameCount / 1200), Math.ceil((85 - settings.quality) / 20));
+      let stride = Math.max(1, Math.ceil(frameCount / 1200), Math.ceil((100 - settings.quality) / 15));
       let bestResult = null;
 
       for (let attempt = 0; attempt < (targetBytes > 0 ? 3 : 1); attempt++) {
@@ -525,8 +527,9 @@
     throwIfCancelled(options);
 
     const hasLimits = settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0;
-    if (settings.format === 'original' && !hasLimits) return blob;
-    if (settings.format === 'gif' && !hasLimits) return blob;
+    const qualityChanged = settings.quality !== DEFAULTS.quality;
+    if (settings.format === 'original' && !hasLimits && !qualityChanged) return blob;
+    if (settings.format === 'gif' && !hasLimits && !qualityChanged) return blob;
     if (settings.format === 'original' || settings.format === 'gif') {
       return encodeDecodedGifAsGif(blob, settings, options);
     }
@@ -675,8 +678,9 @@
     const settings = normalizeVideoSettings(inputSettings);
     throwIfCancelled(options);
 
-    if (settings.disableLimits && settings.format === 'original') return blob;
+    if (settings.disableLimits && settings.format === 'original' && settings.quality === DEFAULTS.quality) return blob;
     if (settings.format === 'original'
+      && settings.quality === DEFAULTS.quality
       && !settings.maxWidth && !settings.maxHeight && !settings.maxFileSizeMB) return blob;
 
     const loaded = await loadVideo(blob, options);
