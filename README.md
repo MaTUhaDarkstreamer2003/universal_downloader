@@ -13,7 +13,7 @@ Universal Downloader предназначен для поиска и пакет�
 ## 1. Принципы проекта
 
 1. **Сначала надёжность, затем новые функции.** Существующие рабочие адаптеры нельзя ломать ради общей архитектуры.
-2. **Оригинал — исходный формат.** Без активных ограничений файл сохраняется байт-в-байт. Если пользователь включил ограничения ширины, высоты или веса, Original может быть перекодирован/уменьшен, но сохраняет исходный формат, когда браузер умеет его записать.
+2. **Оригинал — исходный формат.** Без активных ограничений и при стандартном качестве файл сохраняется байт-в-байт. Если вручную изменить качество, JPEG/WebP в Original перекодируется с сохранением исходного формата; для PNG параметр качества не применяется. Если пользователь включил ограничения ширины, высоты или веса, Original может быть перекодирован/уменьшен, но сохраняет исходный формат, когда браузер умеет его записать.
 3. **Обработка только по явному выбору.** Сжатие, изменение разрешения и перекодирование не должны происходить незаметно.
 4. **Пакетная загрузка — основной сценарий.** Отдельная функция имитации правого клика / Ctrl+S не является приоритетом.
 5. **Сайт-адаптеры отделены от общей загрузки.** Адаптер находит медиа; общая система отвечает за фильтры, очередь, имена файлов, загрузку и историю.
@@ -119,7 +119,7 @@ Universal Downloader предназначен для поиска и пакет�
 
 Режимы:
 
-- **Original:** исходный формат; без лимитов — исходные байты, с включёнными лимитами — обработка с сохранением формата, если это поддерживается.
+- **Original:** исходный формат; без лимитов и при стандартном качестве — исходные байты. Пользовательское качество запускает перекодирование JPEG/WebP или видео с сохранением контейнера, если браузер это поддерживает; лимиты также запускают обработку.
 - Сжатие без обязательного уменьшения разрешения.
 - Ограничение максимальной ширины/высоты.
 - Пользовательские размеры.
@@ -234,4 +234,4 @@ Universal Downloader предназначен для поиска и пакет�
 
 ### Video processing (initial native-browser support)
 
-Video settings are independent from image settings and include output format, quality, maximum dimensions, maximum file size, and a disable-limits toggle. Direct jobs and queue tasks snapshot these settings. WebM conversion uses the browser's MediaRecorder; MP4 output is offered only if the browser supports it. Video-to-GIF uses a built-in 256-color palette and drops audio; GIF-to-MP4/WebM uses ImageDecoder and MediaRecorder when available. Original GIFs remain byte-preserving when no limits are active. Video size is an estimated bitrate target with up to three lower-bitrate retries, and may still exceed the requested target.
+Video settings are independent from image settings and include output format, quality, maximum dimensions, maximum file size, and a disable-limits toggle. Custom quality also triggers re-encoding in Original mode while keeping the source container when supported; the default quality keeps the original bytes when no limits are active. Direct jobs and queue tasks snapshot these settings. WebM conversion uses the browser's MediaRecorder; MP4 output is offered only if the browser supports it. Video-to-GIF uses a built-in 256-color palette and drops audio; GIF-to-MP4/WebM uses ImageDecoder and MediaRecorder when available. Original GIFs remain byte-preserving when no limits are active. Video size is an estimated bitrate target with up to three lower-bitrate retries, and may still exceed the requested target.
