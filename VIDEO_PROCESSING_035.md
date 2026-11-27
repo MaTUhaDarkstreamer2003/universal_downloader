@@ -9,6 +9,7 @@
 
 ### Ordinary video
 - Video settings are independent from image settings: Original / MP4 / WebM / GIF, quality, maximum width, maximum height, maximum file size, and a per-video "Disable limits" checkbox.
+- When "Disable limits" is enabled, it bypasses every processing control: Original is byte-preserving; a different selected format is converted at maximum quality and source dimensions, without applying bitrate/file-size or resize constraints.
 - Settings are stored locally and copied into each new queue task. Changing settings later does not modify tasks already queued.
 - Direct folder downloads, direct ZIP creation, and the standalone queue use the same video processor.
 - Original with no active constraints is a byte-preserving pass-through. Original with constraints attempts to re-encode into the same container when the browser supports that encoder.
@@ -20,7 +21,7 @@
 ### Images
 - Original retains source bytes when the file already satisfies the active limits.
 - When limits are active, Original can be resized/re-encoded while retaining the original image format, if the browser can encode it.
-- Disabling image limits clears width, height, and file-size caps without cancelling a separately selected format conversion.
+- Disabling image limits bypasses all image processing controls: Original remains byte-preserving; a different selected format is converted at maximum quality and original dimensions, without applying quality, resize, or file-size targets.
 - PNG and Original use progressive dimension reduction when encoder quality controls cannot meet the requested size target.
 - Animated GIF input is routed through the video settings when a non-Original format or active limits are selected. Without processing settings, the original GIF remains unchanged and bypasses the static-image canvas pipeline.
 
