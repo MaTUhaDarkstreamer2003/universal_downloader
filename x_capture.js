@@ -8,18 +8,20 @@
   const MAX_RESPONSE_CHARS = 12 * 1024 * 1024;
   const seenSignatures = new Map();
 
-  function absoluteUrl(value) {
+  function absoluteUrl(value, allowedHost = '') {
     if (typeof value !== 'string' || !value.trim()) return '';
     try {
       const url = new URL(value, location.href);
-      return /^https?:$/.test(url.protocol) ? url.href : '';
+      if (!/^https?:$/.test(url.protocol)) return '';
+      if (allowedHost && url.hostname !== allowedHost) return '';
+      return url.href;
     } catch {
       return '';
     }
   }
 
   function imageUrl(raw, size) {
-    const value = absoluteUrl(raw);
+    const value = absoluteUrl(raw, 'pbs.twimg.com');
     if (!value) return '';
     try {
       const url = new URL(value);
@@ -36,7 +38,7 @@
       ? media.video_info.variants
       : [];
     const mp4 = variants
-      .filter(item => item && /^video\/mp4(?:;|$)/i.test(String(item.content_type || '')) && absoluteUrl(item.url))
+      .filter(item => item && /^video\/mp4(?:;|$)/i.test(String(item.content_type || '')) && absoluteUrl(item.url, 'video.twimg.com'))
       .sort((a, b) => Number(b.bitrate || 0) - Number(a.bitrate || 0));
     return mp4.length ? absoluteUrl(mp4[0].url) : '';
   }
