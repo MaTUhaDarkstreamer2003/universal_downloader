@@ -24,6 +24,7 @@ for (const page of ['popup.html', 'sidepanel.html']) {
   assert.ok(html.includes('shared/video-processing.js'), page + ' must load the shared video processor');
   assert.ok(html.indexOf('data-i18n="imageDownload"') < html.indexOf('data-i18n="videoDownload"'), page + ' must show image settings before video settings');
   assert.match(html, /id="videoQuality" class="preview-range" type="range"/, page + ' video quality must use the same range styling as image quality');
+  assert.ok(html.indexOf('id="videoFormat"') < html.indexOf('id="disableVideoLimits"') && html.indexOf('id="disableVideoLimits"') < html.indexOf('id="videoQuality"'), page + ' video bypass checkbox must be directly below format selection');
   assert.ok(html.includes('<div class="range-labels"><span>10%</span><span>100%</span></div>'), page + ' video quality slider must show its range labels');
 }
 assert.ok(fs.existsSync(path.join(root, 'shared/ugoira-processing.js')));
@@ -50,8 +51,11 @@ assert.equal(mediaApi.canKeepOriginalBlob({type:'image/webp',size:100},{format:'
 assert.equal(mediaApi.canKeepOriginalBlob({type:'image/png',size:100},{format:'original',quality:70}), true, 'Original PNG should remain byte-identical because PNG has no lossy quality setting');
 assert.equal(videoApi.needsProcessing({size:100},{format:'original',quality:85},{width:640,height:480}), false, 'Original video should remain unchanged at default quality without limits');
 assert.equal(videoApi.needsProcessing({size:100},{format:'original',quality:70},{width:640,height:480}), true, 'Original video must be re-encoded when custom quality is selected');
-assert.ok(fs.readFileSync(path.join(root, 'popup.js'), 'utf8').includes('videoQualityInput.disabled=false'), 'Video quality must remain adjustable in Original mode');
-assert.ok(fs.readFileSync(path.join(root, 'popup.js'), 'utf8').includes('const qualityDisabled = settings.format === \'png\';'), 'Original image quality must remain adjustable');
+assert.equal(videoApi.needsProcessing({size:100},{format:'original',quality:70,disableLimits:true},{width:640,height:480}), false, 'Disable-limits must ignore custom quality when Original is selected');
+assert.ok(fs.readFileSync(path.join(root, 'popup.js'), 'utf8').includes('[videoQualityInput,maxVideoWidthInput,maxVideoHeightInput,maxVideoFileSizeInput]'), 'Video bypass must disable quality and every limit control');
+assert.ok(fs.readFileSync(path.join(root, 'popup.js'), 'utf8').includes('const qualityDisabled = limitsDisabled || settings.format === \'png\';'), 'Image bypass must disable quality as well as all limit controls');
+assert.ok(mediaProcessing.includes("if (settings.disableLimits) {") && mediaProcessing.includes("if (settings.format === 'original') return blob;"), 'Image bypass must preserve original bytes or perform format-only conversion');
+assert.ok(videoProcessing.includes("if (settings.disableLimits) {") && videoProcessing.includes("settings.quality = 100;"), 'Video bypass must use source dimensions and maximum quality for format-only conversion');
 assert.equal(typeof videoApi.encodeVideoAsGif, 'function', 'Shared video processor must expose video-to-GIF conversion');
 assert.equal(typeof videoApi.encodeDecodedGifAsGif, 'function', 'Shared video processor must resize/re-encode animated GIFs');
 assert.equal(typeof videoApi.convertGifBlob, 'function', 'Shared video processor must expose GIF-to-video conversion');
