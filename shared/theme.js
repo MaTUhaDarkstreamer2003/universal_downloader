@@ -30,6 +30,7 @@
     'html.ud-theme-dark code { background:#363b44 !important; color:#f3f4f6 !important; }',
     'html.ud-theme-dark input,html.ud-theme-dark select,html.ud-theme-dark textarea,html.ud-theme-dark .settings-input { background:#202329 !important; color:#f3f4f6 !important; border-color:#4a515c !important; }',
     'html.ud-theme-dark button.light,html.ud-theme-dark button.secondary,html.ud-theme-dark .save-mode-btn { background:#383d46 !important; color:#e5e7eb !important; border-color:#505762 !important; }',
+    'html.ud-theme-dark #settingsBtn { background:#383d46 !important; color:#e5e7eb !important; }',
     'html.ud-theme-dark button.light:hover,html.ud-theme-dark button.secondary:hover,html.ud-theme-dark .save-mode-btn:hover { background:#484f5a !important; }',
     'html.ud-theme-dark .save-mode-btn.active { background:#e60023 !important; color:#fff !important; border-color:#e60023 !important; }',
     'html.ud-theme-dark .settings-status { color:#81c995 !important; }',
