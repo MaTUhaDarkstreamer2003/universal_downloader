@@ -350,7 +350,7 @@ async function updateDownloadQueueItem(id, patch) {
   const allowed = ['status', 'progress', 'downloadId', 'attempts', 'error', 'filename', 'canResume'];
   for (const key of allowed) {
     if (!Object.prototype.hasOwnProperty.call(patch || {}, key)) continue;
-    if (key === 'status' && ['completed', 'cancelled'].includes(current[index].status) && patch.status !== current[index].status) continue;
+    if (key === 'status' && (['completed', 'cancelled'].includes(current[index].status) || (current[index].status === 'paused' && patch.status === 'processing'))) continue;
     current[index][key] = patch[key];
   }
   current[index].updatedAt = Date.now();
