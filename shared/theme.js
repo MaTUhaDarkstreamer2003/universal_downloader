@@ -2,20 +2,29 @@
   const STORAGE_KEY = 'theme';
   const DEFAULT_THEME = 'system';
   const translations = {
-    ru: { title: '🎨 Тема оформления', label: 'Цветовая тема', system: 'Как в системе', light: 'Светлая', dark: 'Тёмная', help: 'По умолчанию используется тема операционной системы.' },
-    en: { title: '🎨 Appearance', label: 'Color theme', system: 'Use system setting', light: 'Light', dark: 'Dark', help: 'Follows your operating system by default.' },
-    de: { title: '🎨 Erscheinungsbild', label: 'Farbschema', system: 'Wie im System', light: 'Hell', dark: 'Dunkel', help: 'Standardmäßig wird die Systemeinstellung verwendet.' },
-    fr: { title: '🎨 Apparence', label: 'Thème de couleur', system: 'Comme le système', light: 'Clair', dark: 'Sombre', help: 'Utilise le thème du système par défaut.' },
-    es: { title: '🎨 Apariencia', label: 'Tema de color', system: 'Como el sistema', light: 'Claro', dark: 'Oscuro', help: 'De forma predeterminada sigue el tema del sistema.' },
-    ja: { title: '🎨 外観', label: 'カラーテーマ', system: 'システムに合わせる', light: 'ライト', dark: 'ダーク', help: 'デフォルトではシステムのテーマに合わせます。' },
-    zh: { title: '🎨 外观', label: '颜色主题', system: '跟随系统', light: '浅色', dark: '深色', help: '默认跟随操作系统的主题。' },
-    ko: { title: '🎨 모양', label: '색상 테마', system: '시스템 설정 사용', light: '라이트', dark: '다크', help: '기본적으로 운영 체제 테마를 따릅니다.' },
-    pl: { title: '🎨 Wygląd', label: 'Motyw kolorystyczny', system: 'Jak w systemie', light: 'Jasny', dark: 'Ciemny', help: 'Domyślnie używany jest motyw systemu.' },
+    ru: { title: '🎨 Тема оформления', label: 'Цветовая тема', system: 'Как в системе', light: 'Светлая', dark: 'Тёмная', help: 'По умолчанию используется тема операционной системы.', accent: 'Цвет акцента', compact: 'Компактный режим', compactHelp: 'Уменьшает отступы и высоту элементов интерфейса.', red: 'Красный (по умолчанию)', blue: 'Синий', purple: 'Фиолетовый', green: 'Зелёный' },
+    en: { title: '🎨 Appearance', label: 'Color theme', system: 'Use system setting', light: 'Light', dark: 'Dark', help: 'Follows your operating system by default.', accent: 'Accent color', compact: 'Compact mode', compactHelp: 'Reduces spacing and control height throughout the interface.', red: 'Red (default)', blue: 'Blue', purple: 'Purple', green: 'Green' },
+    de: { title: '🎨 Erscheinungsbild', label: 'Farbschema', system: 'Wie im System', light: 'Hell', dark: 'Dunkel', help: 'Standardmäßig wird die Systemeinstellung verwendet.' , accent: 'Akzentfarbe', compact: 'Kompaktmodus', compactHelp: 'Verringert Abstände und Elementhöhen in der Oberfläche.', red: 'Rot (Standard)', blue: 'Blau', purple: 'Lila', green: 'Grün' },
+    fr: { title: '🎨 Apparence', label: 'Thème de couleur', system: 'Comme le système', light: 'Clair', dark: 'Sombre', help: 'Utilise le thème du système par défaut.' , accent: 'Couleur d’accentuation', compact: 'Mode compact', compactHelp: 'Réduit les espacements et la hauteur des éléments de l’interface.', red: 'Rouge (par défaut)', blue: 'Bleu', purple: 'Violet', green: 'Vert' },
+    es: { title: '🎨 Apariencia', label: 'Tema de color', system: 'Como el sistema', light: 'Claro', dark: 'Oscuro', help: 'De forma predeterminada sigue el tema del sistema.' , accent: 'Color de acento', compact: 'Modo compacto', compactHelp: 'Reduce los espacios y la altura de los controles de la interfaz.', red: 'Rojo (predeterminado)', blue: 'Azul', purple: 'Morado', green: 'Verde' },
+    ja: { title: '🎨 外観', label: 'カラーテーマ', system: 'システムに合わせる', light: 'ライト', dark: 'ダーク', help: 'デフォルトではシステムのテーマに合わせます。' , accent: 'アクセントカラー', compact: 'コンパクトモード', compactHelp: '画面全体の余白とコントロールの高さを小さくします。', red: '赤（デフォルト）', blue: '青', purple: '紫', green: '緑' },
+    zh: { title: '🎨 外观', label: '颜色主题', system: '跟随系统', light: '浅色', dark: '深色', help: '默认跟随操作系统的主题。' , accent: '强调色', compact: '紧凑模式', compactHelp: '缩小界面元素之间的间距和控件高度。', red: '红色（默认）', blue: '蓝色', purple: '紫色', green: '绿色' },
+    ko: { title: '🎨 모양', label: '색상 테마', system: '시스템 설정 사용', light: '라이트', dark: '다크', help: '기본적으로 운영 체제 테마를 따릅니다.' , accent: '강조 색상', compact: '컴팩트 모드', compactHelp: '인터페이스의 간격과 컨트롤 높이를 줄입니다.', red: '빨강(기본값)', blue: '파랑', purple: '보라', green: '초록' },
+    pl: { title: '🎨 Wygląd', label: 'Motyw kolorystyczny', system: 'Jak w systemie', light: 'Jasny', dark: 'Ciemny', help: 'Domyślnie używany jest motyw systemu.' , accent: 'Kolor akcentu', compact: 'Tryb kompaktowy', compactHelp: 'Zmniejsza odstępy i wysokość elementów interfejsu.', red: 'Czerwony (domyślny)', blue: 'Niebieski', purple: 'Fioletowy', green: 'Zielony' },
     pt: { title: '🎨 Aparência', label: 'Tema de cores', system: 'Como no sistema', light: 'Claro', dark: 'Escuro', help: 'Por padrão, segue o tema do sistema.' }
   };
 
+  const accentColors = { red: '#e60023', blue: '#2563eb', purple: '#8b5cf6', green: '#16a34a' };
+
   const darkCss = [
     'html.ud-theme-dark { color-scheme: dark !important; }',
+    'html.ud-compact body { font-size: 13px !important; }',
+    'html.ud-compact button { padding-top: 6px !important; padding-bottom: 6px !important; }',
+    'html.ud-compact .settings-section,html.ud-compact .board-info,html.ud-compact .board-stats,html.ud-compact .gallery,html.ud-compact .board-list,html.ud-compact .panel,html.ud-compact .overall-progress { padding-top: 8px !important; padding-bottom: 8px !important; }',
+    'html.ud-compact .pin-card,html.ud-compact .board-option,html.ud-compact .item { padding: 7px !important; }',
+    'html.ud-compact .settings-section { margin-bottom: 8px !important; }',
+    'html[style*="--ud-accent"] button:not(.light):not(.secondary),html[style*="--ud-accent"] .progress-fill,html[style*="--ud-accent"] .progress-bar,html[style*="--ud-accent"] .save-mode-btn.active { background-color:var(--ud-accent) !important; border-color:var(--ud-accent) !important; }',
+    'html[style*="--ud-accent"] .status.success,html[style*="--ud-accent"] .settings-status { }',
     'html.ud-theme-dark body { background:#17191d !important; color:#e5e7eb !important; }',
     'html.ud-theme-dark h2,html.ud-theme-dark h3,html.ud-theme-dark .board-name,html.ud-theme-dark .board-stats strong { color:#f3f4f6 !important; }',
     'html.ud-theme-dark .settings-section,html.ud-theme-dark .board-info,html.ud-theme-dark .board-stats,html.ud-theme-dark .gallery,html.ud-theme-dark .board-list,html.ud-theme-dark .progress-bar { background:#24272d !important; color:#e5e7eb !important; }',
@@ -79,6 +88,13 @@
     section.querySelector('option[value="light"]').textContent = words.light;
     section.querySelector('option[value="dark"]').textContent = words.dark;
     section.querySelector('.settings-help').textContent = words.help;
+    section.querySelector('label[for="udAccentSelect"]').textContent = words.accent;
+    section.querySelector('option[value="red"]').textContent = words.red;
+    section.querySelector('option[value="blue"]').textContent = words.blue;
+    section.querySelector('option[value="purple"]').textContent = words.purple;
+    section.querySelector('option[value="green"]').textContent = words.green;
+    section.querySelector('.ud-compact-row span').textContent = words.compact;
+    section.querySelector('.ud-compact-help').textContent = words.compactHelp;
   }
 
   function addSettingsControl(language) {
@@ -87,7 +103,7 @@
     const section = document.createElement('div');
     section.className = 'settings-section';
     section.id = 'udThemeSettings';
-    section.innerHTML = '<h3></h3><label for="udThemeSelect"></label><select id="udThemeSelect"><option value="system"></option><option value="light"></option><option value="dark"></option></select><div class="settings-help"></div>';
+    section.innerHTML = '<h3></h3><label for="udThemeSelect"></label><select id="udThemeSelect"><option value="system"></option><option value="light"></option><option value="dark"></option></select><div class="settings-help"></div><label for="udAccentSelect" class="ud-appearance-label"></label><select id="udAccentSelect"><option value="red"></option><option value="blue"></option><option value="purple"></option><option value="green"></option></select><label class="ud-compact-row" style="display:flex;align-items:center;gap:7px;margin-top:10px"><input id="udCompactToggle" type="checkbox" style="width:auto;margin:0"><span></span></label><div class="settings-help ud-compact-help"></div>';
     const firstSection = settingsView.querySelector('.settings-section');
     settingsView.insertBefore(section, firstSection || settingsView.firstChild);
     const select = section.querySelector('#udThemeSelect');
@@ -95,12 +111,36 @@
       applyTheme(select.value);
       chrome.storage.local.set({ [STORAGE_KEY]: selectedTheme });
     });
+    const accentSelect = section.querySelector('#udAccentSelect');
+    accentSelect.addEventListener('change', () => applyAccent(accentSelect.value, true));
+    const compactToggle = section.querySelector('#udCompactToggle');
+    compactToggle.addEventListener('change', () => applyCompact(compactToggle.checked, true));
     renderLabels(language);
   }
 
-  chrome.storage.local.get({ theme: DEFAULT_THEME, language: 'auto' }, result => {
+  function applyAccent(color, persist = false) {
+    const selected = accentColors[color] ? color : 'red';
+    document.documentElement.style.setProperty('--ud-accent', accentColors[selected]);
+    const control = document.getElementById('udAccentSelect');
+    if (control) control.value = selected;
+    if (persist) chrome.storage.local.set({ accentColor: selected });
+  }
+
+  function applyCompact(enabled, persist = false) {
+    const compact = !!enabled;
+    document.documentElement.classList.toggle('ud-compact', compact);
+    const control = document.getElementById('udCompactToggle');
+    if (control) control.checked = compact;
+    if (persist) chrome.storage.local.set({ compactMode: compact });
+  }
+
+  chrome.storage.local.get({ theme: DEFAULT_THEME, language: 'auto', accentColor: 'red', compactMode: false }, result => {
     applyTheme(result.theme);
+    applyAccent(result.accentColor);
+    applyCompact(result.compactMode);
     addSettingsControl(result.language);
+    applyAccent(result.accentColor);
+    applyCompact(result.compactMode);
   });
 
   if (media) {
@@ -116,6 +156,8 @@
       if (areaName !== 'local') return;
       if (changes.theme) applyTheme(changes.theme.newValue || DEFAULT_THEME);
       if (changes.language) renderLabels(changes.language.newValue || 'auto');
+      if (changes.accentColor) applyAccent(changes.accentColor.newValue || 'red');
+      if (changes.compactMode) applyCompact(changes.compactMode.newValue);
     });
   }
 })();
