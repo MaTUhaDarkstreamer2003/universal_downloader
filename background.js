@@ -400,7 +400,8 @@ async function controlDownloadQueueItem(id, action) {
   if (!task) throw new Error('Queue task was not found.');
 
   if (!Number.isInteger(task.downloadId)) {
-    if (action === 'pause' && task.status === 'processing') {
+    if (action === 'pause' && ['queued', 'processing'].includes(task.status)) {
+      // Pausing a batch must also hold items that have not started yet.
       task.status = 'paused';
     } else if (action === 'resume' && task.status === 'paused') {
       task.status = 'queued';
