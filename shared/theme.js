@@ -34,7 +34,10 @@
     'html.ud-compact .overall-progress { padding:10px 12px !important; margin-bottom:10px !important; }',
     'html.ud-compact .notice { margin-top:10px !important; padding:8px 10px !important; }',
     'html.ud-accent-on button:not(.light):not(.secondary):not(.ud-appearance-toggle),html.ud-accent-on .progress-fill,html.ud-accent-on .progress-bar,html.ud-accent-on .save-mode-btn.active,html.ud-accent-on .ud-appearance-toggle { background-color:var(--ud-accent) !important; border-color:var(--ud-accent) !important; }',
-    'html.ud-accent-on h2,html.ud-accent-on .status.processing { color:var(--ud-accent) !important; }',
+    'html.ud-accent-on h1,html.ud-accent-on h2,html.ud-accent-on .status.processing { color:var(--ud-accent) !important; }',
+    'html.ud-accent-on .actions button.secondary,html.ud-accent-on .item-actions button:not(:disabled) { background:color-mix(in srgb,var(--ud-accent) 10%,white) !important; color:var(--ud-accent) !important; border:1px solid color-mix(in srgb,var(--ud-accent) 35%,white) !important; }',
+    'html.ud-accent-on .actions button.secondary:hover,html.ud-accent-on .item-actions button:not(:disabled):hover { background:color-mix(in srgb,var(--ud-accent) 17%,white) !important; }',
+    'html.ud-theme-dark.ud-accent-on .actions button.secondary,html.ud-theme-dark.ud-accent-on .item-actions button:not(:disabled) { background:color-mix(in srgb,var(--ud-accent) 22%,#24272d) !important; color:#f3f4f6 !important; border-color:color-mix(in srgb,var(--ud-accent) 55%,#454b55) !important; }',
     'html.ud-accent-on input[type=checkbox],html.ud-accent-on input[type=radio],html.ud-accent-on input[type=range] { accent-color:var(--ud-accent) !important; }',
     'html.ud-accent-on button.light:hover,html.ud-accent-on button.secondary:hover,html.ud-accent-on .item-actions button:not(:disabled):hover { border-color:var(--ud-accent) !important; color:var(--ud-accent) !important; }',
     'html.ud-accent-on .save-mode-btn.active { color:#fff !important; }',
@@ -122,6 +125,8 @@
     for (const color of ['orange','teal','pink','cyan','amber','graphite']) section.querySelector(`option[value="${color}"]`).textContent = words[color];
     section.querySelector('.ud-compact-row span').textContent = words.compact;
     section.querySelector('.ud-compact-help').textContent = words.compactHelp;
+    const appearanceToggle = document.getElementById('udManagerAppearanceToggle');
+    if (appearanceToggle) { appearanceToggle.title = words.title; appearanceToggle.setAttribute('aria-label', words.title); }
   }
 
   function addManagerAppearanceControl(language) {
