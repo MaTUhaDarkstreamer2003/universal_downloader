@@ -254,6 +254,12 @@
       }
       let url = item.url;
       if (blob) { objectUrl = URL.createObjectURL(blob); url = objectUrl; }
+      const beforeHandoff = await getTaskNow(item.id);
+      if (!beforeHandoff || beforeHandoff.status === 'paused') return;
+      if (beforeHandoff.status === 'cancelled') {
+        if (historyStarted) await finishHistory(item,false,item.filename,(queueUiLabels[language] || queueUiLabels.en).cancelled);
+        return;
+      }
       const downloadId = await startBrowserDownload(url,item.filename,false);
       await patchTask(item.id,{status:'processing',downloadId,progress:0});
       const handedOff = await getTaskNow(item.id);
@@ -557,7 +563,7 @@
       const failed = tasks.filter(task => task.status === 'failed');
       const removable = tasks.filter(task => ['queued','completed','failed','cancelled'].includes(task.status));
       if (queued.length === count) buttons.push('<button class="secondary" data-batch-action="remove" data-batch-id="' + escapeHtml(group.id) + '">' + escapeHtml(labels.remove) + '</button>');
-      if (processing.length) buttons.push('<button class="secondary" data-batch-action="pause" data-batch-id="' + escapeHtml(group.id) + '">' + escapeHtml(labels.pause) + '</button>');
+      if (processing.length || queued.length) buttons.push('<button class="secondary" data-batch-action="pause" data-batch-id="' + escapeHtml(group.id) + '">' + escapeHtml(labels.pause) + '</button>');
       if (paused.length) buttons.push('<button class="secondary" data-batch-action="resume" data-batch-id="' + escapeHtml(group.id) + '">' + escapeHtml(labels.resume) + '</button>');
       if (failed.length) buttons.push('<button class="secondary" data-batch-action="retry" data-batch-id="' + escapeHtml(group.id) + '">' + escapeHtml(labels.retry) + '</button>');
       if (processing.length || paused.length) buttons.push('<button class="secondary" data-batch-action="cancel" data-batch-id="' + escapeHtml(group.id) + '">' + escapeHtml(labels.cancel) + '</button>');
@@ -586,7 +592,7 @@
     button.disabled = true;
     const eligible = group.tasks.filter(task => {
       if (action === 'remove') return ['queued','completed','failed','cancelled'].includes(task.status);
-      if (action === 'pause') return task.status === 'processing';
+      if (action === 'pause') return ['queued','processing'].includes(task.status);
       if (action === 'resume') return task.status === 'paused';
       if (action === 'retry') return task.status === 'failed';
       if (action === 'cancel') return ['processing','paused','queued'].includes(task.status);
