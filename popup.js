@@ -545,9 +545,9 @@ document.addEventListener('DOMContentLoaded', () => {
       renderGallery();
       updateBoardStats(analysisStats, allPins.length, allPins.length, false);
       setOnlyNewSelected(false);
-      showClearHistoryStatus(`🗑️ Очищено записей: ${result.deleted}`);
+      showClearHistoryStatus(t('cleared', { count: result.deleted }));
     } catch (err) {
-      showClearHistoryStatus('❌ ' + (err.message || String(err)), true);
+      showClearHistoryStatus(t('errorPrefix') + (err.message || String(err)), true);
     } finally {
       clearAllHistoryBtn.disabled = false;
     }
