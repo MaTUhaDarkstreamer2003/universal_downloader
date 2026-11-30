@@ -24,7 +24,6 @@
     'html.ud-compact .pin-card,html.ud-compact .board-option,html.ud-compact .item { padding: 7px !important; }',
     'html.ud-compact .settings-section { margin-bottom: 8px !important; }',
     'html[style*="--ud-accent"] button:not(.light):not(.secondary),html[style*="--ud-accent"] .progress-fill,html[style*="--ud-accent"] .progress-bar,html[style*="--ud-accent"] .save-mode-btn.active { background-color:var(--ud-accent) !important; border-color:var(--ud-accent) !important; }',
-    'html[style*="--ud-accent"] .status.success,html[style*="--ud-accent"] .settings-status { }',
     'html.ud-theme-dark body { background:#17191d !important; color:#e5e7eb !important; }',
     'html.ud-theme-dark h2,html.ud-theme-dark h3,html.ud-theme-dark .board-name,html.ud-theme-dark .board-stats strong { color:#f3f4f6 !important; }',
     'html.ud-theme-dark .settings-section,html.ud-theme-dark .board-info,html.ud-theme-dark .board-stats,html.ud-theme-dark .gallery,html.ud-theme-dark .board-list,html.ud-theme-dark .progress-bar { background:#24272d !important; color:#e5e7eb !important; }',
