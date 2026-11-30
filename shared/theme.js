@@ -11,7 +11,7 @@
     zh: { title: '🎨 外观', label: '颜色主题', system: '跟随系统', light: '浅色', dark: '深色', help: '默认跟随操作系统的主题。' , accent: '强调色', compact: '紧凑模式', compactHelp: '缩小界面元素之间的间距和控件高度。', red: '红色（默认）', blue: '蓝色', purple: '紫色', green: '绿色' },
     ko: { title: '🎨 모양', label: '색상 테마', system: '시스템 설정 사용', light: '라이트', dark: '다크', help: '기본적으로 운영 체제 테마를 따릅니다.' , accent: '강조 색상', compact: '컴팩트 모드', compactHelp: '인터페이스의 간격과 컨트롤 높이를 줄입니다.', red: '빨강(기본값)', blue: '파랑', purple: '보라', green: '초록' },
     pl: { title: '🎨 Wygląd', label: 'Motyw kolorystyczny', system: 'Jak w systemie', light: 'Jasny', dark: 'Ciemny', help: 'Domyślnie używany jest motyw systemu.' , accent: 'Kolor akcentu', compact: 'Tryb kompaktowy', compactHelp: 'Zmniejsza odstępy i wysokość elementów interfejsu.', red: 'Czerwony (domyślny)', blue: 'Niebieski', purple: 'Fioletowy', green: 'Zielony' },
-    pt: { title: '🎨 Aparência', label: 'Tema de cores', system: 'Como no sistema', light: 'Claro', dark: 'Escuro', help: 'Por padrão, segue o tema do sistema.' }
+    pt: { title: '🎨 Aparência', label: 'Tema de cores', system: 'Como no sistema', light: 'Claro', dark: 'Escuro', help: 'Por padrão, segue o tema do sistema.', accent: 'Cor de destaque', compact: 'Modo compacto', compactHelp: 'Reduz os espaçamentos e a altura dos controlos da interface.', red: 'Vermelho (predefinição)', blue: 'Azul', purple: 'Roxo', green: 'Verde' }
   };
 
   const accentColors = { red: '#e60023', blue: '#2563eb', purple: '#8b5cf6', green: '#16a34a' };
