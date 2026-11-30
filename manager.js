@@ -363,9 +363,11 @@
     const pickerResult=await pickerPromise;
     if(pickerResult?.error)throw pickerResult.error;
     const handle=pickerResult?.handle || pickerResult;
-    const writable=await handle.createWritable();
+    // Do not create/truncate the destination file until at least one valid media
+    // item has survived fetching and cancellation checks.
+    let writable=null;
+    let zipWriter=null;
     const job={cancelled:false};activeZipJob=job;
-    const zipWriter=buildQueueZipWriter(writable,job);
     const successful=[];
     const usedZipNames=new Set();
     try {
@@ -390,6 +392,11 @@
           if(!state||state.status==='cancelled'||state.status==='paused'){
             if(state?.status==='cancelled'&&historyStarted)await finishHistory(item,false,zipEntryName(item,includeRoot),(queueUiLabels[language]||queueUiLabels.en).cancelled);
             continue;
+          }
+          if(runnerStopRequested||job.cancelled)break;
+          if(!zipWriter){
+            writable=await handle.createWritable();
+            zipWriter=buildQueueZipWriter(writable,job);
           }
           let name=zipEntryName(item,includeRoot);
           if(usedZipNames.has(name)){
@@ -424,6 +431,9 @@
           if(!successful.some(entry=>entry.item.id===item.id))activeRunnerIds.delete(item.id);
         }
       }
+      // If every item was cancelled/invalid before ZIP writing began, leave no
+      // empty archive behind and simply finish the queue run.
+      if(!zipWriter) return;
       if(!successful.length||runnerStopRequested||job.cancelled)throw new Error('ZIP creation was stopped or no files could be added.');
       await zipWriter.finalize();
       for(const entry of successful){
@@ -433,7 +443,7 @@
       }
     } catch(error) {
       job.cancelled=true;
-      try{await writable.abort();}catch{}
+      if(writable)try{await writable.abort();}catch{}
       for(const entry of successful){
         const latest=await getTaskNow(entry.item.id).catch(()=>null);
         if(latest?.status==='processing')await patchTask(entry.item.id,{status:'queued',progress:0,downloadId:null});
