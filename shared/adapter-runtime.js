@@ -48,7 +48,21 @@
     }
 
     const entry = [...adapters.values()].find(item => item.actions[message?.action]);
-    if (!entry) return;
+    if (!entry) {
+      if (message?.action === 'fetchBoardPins') {
+        sendResponse({
+          success: false,
+          errorCode: 'NO_ADAPTER',
+          error: 'No registered site adapter handles fetchBoardPins.',
+          errorInfo: {
+            code: 'NO_ADAPTER',
+            message: 'No registered site adapter handles fetchBoardPins.',
+            registeredAdapters: [...adapters.keys()]
+          }
+        });
+      }
+      return; 
+    }
 
     if (activeAction) {
       sendResponse({
