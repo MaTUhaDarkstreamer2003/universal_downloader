@@ -70,7 +70,7 @@ async function scanJoyReactorApi() {
           }
         }`
       : `{
-          tag(name:"${tagName.replace(/\\\\/g, '\\\\\\\\').replace(/"/g, '\\\\"')}") {
+          tag(name:"${tagName.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}") {
             postPager(type:ALL) {
               posts(page:${page}) {
                 id
