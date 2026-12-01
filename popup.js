@@ -1731,10 +1731,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (/(joyreactor\.(cc|com)|reactor\.cc|safereactor\.cc)$/i.test(url.hostname)) {
         let boardName = url.hostname;
-        if (url.pathname.toLowerCase().startsWith('/tag/')) {
+        let slug = url.hostname;
+        const path = url.pathname.toLowerCase();
+        const postMatch = path.match(/^\/post\/(\d+)(?:\/|$)/);
+        if (postMatch) {
+          const postId = postMatch[1];
+          boardName = `JoyReactor пост #${postId}`;
+          slug = `post-${postId}`;
+        } else if (path.startsWith('/tag/')) {
           const tag = decodeURIComponent(url.pathname.split('/')[2] || '');
           boardName = `JoyReactor: ${tag}`;
-        } else if (url.pathname.toLowerCase().startsWith('/search')) {
+        } else if (path.startsWith('/search')) {
           const params = new URLSearchParams(url.search);
           const q = params.get('q') || '';
           boardName = `JoyReactor Поиск: ${q}`;
@@ -1743,8 +1750,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         return {
           username: 'joyreactor',
-          slug: url.hostname,
-          boardName: boardName
+          slug,
+          boardName
         };
       }
 
