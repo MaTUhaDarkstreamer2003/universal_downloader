@@ -18,7 +18,7 @@ async function scanJoyReactorApi() {
   
   const path = location.pathname.toLowerCase();
   let tagName = '';
-  const postMatch = path.match(/^\\/post\\/(\\d+)(?:\\/|$)/);
+  const postMatch = path.match(/^\/post\/(\d+)(?:\/|$)/);
   const targetPostId = postMatch ? postMatch[1] : '';
 
   // Поддерживаем страницы тегов/поиска и отдельные страницы публикаций.
