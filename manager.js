@@ -186,6 +186,7 @@
         throw error;
       }
       source = new Blob(chunks, {type:response.headers.get('content-type') || ''});
+      if (onProgress) await onProgress(1);
     } else {
       source = await response.blob();
       if (onProgress) await onProgress(1);
@@ -213,7 +214,7 @@
       const source = await fetchQueueSourceBlob(media, controller.signal, onFetchProgress);
       if (!shouldConvert) return source;
       if(isVideo){if(!globalThis.UDVideoProcessing?.convertVideoBlob)throw new Error('Video processing module is not loaded.');return await globalThis.UDVideoProcessing.convertVideoBlob(source,videoSettings,{shouldCancel:()=>controller.signal.aborted,onProgress:f=>patchTask(item.id,{progress:Math.min(94,Math.floor(25+f*69))})});}
-      if(isGif){if(!globalThis.UDVideoProcessing?.convertGifBlob)throw new Error('Animated GIF processing module is not loaded.');return await globalThis.UDVideoProcessing.convertGifBlob(source,videoSettings,{shouldCancel:()=>controller.signal.aborted,onProgress:f=>patchTask(item.id,{progress:Math.min(94,Math.floor(f*90))})});}
+      if(isGif){if(!globalThis.UDVideoProcessing?.convertGifBlob)throw new Error('Animated GIF processing module is not loaded.');return await globalThis.UDVideoProcessing.convertGifBlob(source,videoSettings,{shouldCancel:()=>controller.signal.aborted,onProgress:f=>patchTask(item.id,{progress:Math.min(94,Math.floor(25+f*69))})});}
       if (media.mediaKind === 'ugoira') {
         if (!globalThis.UDUgoira?.renderToWebM) throw new Error('Ugoira processing module is not loaded.');
         let lastProgress = 0;
