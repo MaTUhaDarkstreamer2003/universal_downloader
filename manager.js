@@ -299,7 +299,7 @@
         const nameBytes=encoder.encode(name);
         const dataLength=blob.size;
         const extra=buildZipUnicodeExtra(nameBytes);
-        const crc=await calculateBlobCrc32(blob);
+        const crc=await calculateBlobCrc32(blob,signal);\n         if(job.cancelled||signal?.aborted)throw new Error('Queue stopped or item control requested.');
         const date=new Date();
         const time=(date.getHours()<<11)|(date.getMinutes()<<5)|Math.floor(date.getSeconds()/2);
         const dosDate=((date.getFullYear()-1980)<<9)|((date.getMonth()+1)<<5)|date.getDate();
@@ -313,7 +313,7 @@
         try {
           await this.writeBytes(new Uint8Array(header));await this.writeBytes(nameBytes);await this.writeBytes(extra);
           const reader=blob.stream().getReader();
-          while(true){if(job.cancelled)throw new Error('Queue stopped.');const part=await reader.read();if(part.done)break;await this.writeBytes(part.value);}
+          while(true){if(job.cancelled||signal?.aborted)throw new Error('Queue stopped or item control requested.');const part=await reader.read();if(part.done)break;await this.writeBytes(part.value);}
         } catch(error) { error.queueZipWrite = true; throw error; }
         let zip64=new Uint8Array(0);
         if(needsZip64){zip64=new Uint8Array(12);const z=new DataView(zip64.buffer);z.setUint16(0,1,true);z.setUint16(2,8,true);z.setBigUint64(4,BigInt(localOffset),true);}
@@ -344,9 +344,15 @@
     let crc=0xffffffff;for(let i=0;i<bytes.length;i++){crc^=bytes[i];for(let j=0;j<8;j++)crc=(crc>>>1)^(0xedb88320&-(crc&1));}
     return (crc^0xffffffff)>>>0;
   }
-  async function calculateBlobCrc32(blob) {
+  async function calculateBlobCrc32(blob, signal = null) {
     const reader=blob.stream().getReader();let crc=0xffffffff;
-    while(true){const part=await reader.read();if(part.done)break;for(let i=0;i<part.value.length;i++){crc^=part.value[i];for(let j=0;j<8;j++)crc=(crc>>>1)^(0xedb88320&-(crc&1));}}
+    try {
+      while(true){
+        if(signal?.aborted)throw new Error('Queue item was paused or cancelled.');
+        const part=await reader.read();if(part.done)break;
+        for(let i=0;i<part.value.length;i++){crc^=part.value[i];for(let j=0;j<8;j++)crc=(crc>>>1)^(0xedb88320&-(crc&1));}
+      }
+    } finally { if(signal?.aborted)try{await reader.cancel();}catch{} }
     return (crc^0xffffffff)>>>0;
   }
   function zipEntryName(item, includeRoot) {
@@ -407,14 +413,34 @@
             name=candidate;
           }
           usedZipNames.add(name);
-          await zipWriter.addFile(name,sourceBlob);
+          const writeController=new AbortController();
+          activeControllers.set(item.id,writeController);
+          try {
+            await zipWriter.addFile(name,sourceBlob,writeController.signal);
+          } finally {
+            if(activeControllers.get(item.id)===writeController)activeControllers.delete(item.id);
+          }
+          const afterWrite=await getTaskNow(item.id);
+          if(!afterWrite||['paused','cancelled'].includes(afterWrite.status)){
+            const controlError=new Error('ZIP item was paused or cancelled while being written.');
+            controlError.queueZipWrite=true;
+            controlError.queueZipControl=true;
+            throw controlError;
+          }
           await patchTask(item.id,{progress:95});
           successful.push({item,historyStarted,entryName:name});
         } catch(error) {
           if(error?.queueZipWrite) {
             const latest=await getTaskNow(item.id).catch(()=>null);
-            if(latest?.status==='processing')await patchTask(item.id,{status:runnerStopRequested?'queued':'failed',progress:0,downloadId:null,error:runnerStopRequested?null:String(error?.message||error)});
-            if(historyStarted&&!runnerStopRequested)await finishHistory(item,false,zipEntryName(item,includeRoot),String(error?.message||error));
+            if(latest?.status==='cancelled') {
+              if(historyStarted)await finishHistory(item,false,zipEntryName(item,includeRoot),(queueUiLabels[language]||queueUiLabels.en).cancelled);
+              error.queueZipControl=true;
+            } else if(latest?.status==='paused') {
+              error.queueZipControl=true;
+            } else {
+              if(latest?.status==='processing')await patchTask(item.id,{status:runnerStopRequested?'queued':'failed',progress:0,downloadId:null,error:runnerStopRequested?null:String(error?.message||error)});
+              if(historyStarted&&!runnerStopRequested)await finishHistory(item,false,zipEntryName(item,includeRoot),String(error?.message||error));
+            }
             throw error;
           }
           const latest=await getTaskNow(item.id).catch(()=>null);
@@ -449,7 +475,7 @@
         if(latest?.status==='processing')await patchTask(entry.item.id,{status:'queued',progress:0,downloadId:null});
         activeRunnerIds.delete(entry.item.id);
       }
-      if(!runnerStopRequested)throw error;
+      if(!runnerStopRequested&&!error?.queueZipControl)throw error;
     } finally { activeZipJob=null; }
   }
   async function runQueue(pickerPromise) {
