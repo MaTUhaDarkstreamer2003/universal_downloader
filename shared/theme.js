@@ -37,7 +37,7 @@
     'html.ud-compact .summary { gap:7px !important; margin:14px 0 !important; }',
     'html.ud-compact .overall-progress { padding:10px 12px !important; margin-bottom:10px !important; }',
     'html.ud-compact .notice { margin-top:10px !important; padding:8px 10px !important; }',
-    'html.ud-accent-on button:not(.light):not(.secondary):not(.ud-appearance-toggle),html.ud-accent-on .progress-fill,html.ud-accent-on .progress-bar,html.ud-accent-on .save-mode-btn.active,html.ud-accent-on .ud-appearance-toggle { background-color:var(--ud-accent) !important; border-color:var(--ud-accent) !important; }',
+    'html.ud-accent-on button:not(.light):not(.secondary):not(.ud-appearance-toggle),html.ud-accent-on .progress-fill,html.ud-accent-on .save-mode-btn.active,html.ud-accent-on .ud-appearance-toggle { background-color:var(--ud-accent) !important; border-color:var(--ud-accent) !important; }',
     'html.ud-accent-on h1,html.ud-accent-on h2,html.ud-accent-on .board-name,html.ud-accent-on .status.processing { color:var(--ud-accent) !important; }',
     'html.ud-accent-on .actions button.secondary,html.ud-accent-on .item-actions button:not(:disabled) { background:color-mix(in srgb,var(--ud-accent) 10%,white) !important; color:var(--ud-accent) !important; border:1px solid color-mix(in srgb,var(--ud-accent) 35%,white) !important; }',
     'html.ud-accent-on .actions button.secondary:hover,html.ud-accent-on .item-actions button:not(:disabled):hover { background:color-mix(in srgb,var(--ud-accent) 17%,white) !important; }',
