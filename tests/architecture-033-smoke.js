@@ -231,10 +231,15 @@ assert.ok(managerJs.includes('UDUgoira.renderToWebM'), 'Queue runner must conver
 assert.ok(managerJs.includes('fetchPixivOriginal'), 'Folder queue must fetch Pixiv originals as blobs instead of handing the remote URL to the browser');
 assert.ok(managerJs.includes('validatePixivImageBlob'), 'Queue must reject Pixiv HTML/error responses instead of saving them as image files');
 assert.ok(managerJs.includes('fetchQueueSourceBlob(media'), 'Queue ZIP and folder paths must share the safe media fetch helper');
-assert.ok(managerJs.includes('async addFile(name,blob,signal=null)'), 'ZIP entry writes must observe per-item cancellation');
-assert.ok(managerJs.includes('calculateBlobCrc32(blob, signal)'), 'ZIP CRC calculation must be cancellable');
+assert.ok(managerJs.includes('async addFile(name,blob,signal=null,onProgress=null)'), 'ZIP entry writer must support live progress reporting');
+assert.ok(managerJs.includes('activeZipWritingIds.add(item.id)'), 'ZIP writer must track the currently committed entry separately from cancellable fetches');
+assert.ok(managerJs.includes('activeZipWritingIds.has(task.id)'), 'Cancelling a ZIP batch must not mark an already-writing entry as cancelled');
+assert.ok(managerJs.includes('calculateBlobCrc32(blob,signal,fraction=>onProgress?.(0.25*fraction))'), 'ZIP CRC calculation must report progress while remaining cancellable');
 assert.ok(managerJs.includes('controlError.queueZipControl=true'), 'Pausing/cancelling an item mid-entry must abort the incomplete archive cleanly');
-assert.ok(managerJs.includes('activeControllers.set(item.id,writeController)'), 'ZIP writes must expose a per-item abort controller');
+assert.ok(managerJs.includes('queueRefreshTimer=setInterval'), 'Queue UI must refresh progress while the runner is active');
+assert.ok(managerJs.includes('download.bytesReceived / download.totalBytes'), 'Folder queue progress must follow browser download byte counts');
+assert.ok(managerJs.includes('fetchQueueSourceBlob(media, signal, onProgress = null)'), 'ZIP source fetching must report streamed byte progress');
+assert.ok(managerJs.includes('Math.floor(25+fraction*70)'), 'ZIP writing progress must be reflected in the queue item progress');
 
 assert.ok(managerJs.includes("media.mediaKind === 'ugoira' ||"), 'Ugoira conversion must run even though Ugoira is classified as video');
 assert.ok(managerJs.includes("function buildQueueZipWriter"), 'ZIP queue execution must stream archive data to disk');
