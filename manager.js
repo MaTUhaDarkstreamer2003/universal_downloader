@@ -294,12 +294,13 @@
     const writer = {
       writer:writable,offset:0,centralParts:[],
       async writeBytes(data) { await this.writer.write(data); this.offset += data.byteLength; },
-      async addFile(name,blob) {
-        if (job.cancelled) throw new Error('Queue stopped.');
+      async addFile(name,blob,signal=null) {
+        if (job.cancelled || signal?.aborted) throw new Error('Queue stopped or item control requested.');
         const nameBytes=encoder.encode(name);
         const dataLength=blob.size;
         const extra=buildZipUnicodeExtra(nameBytes);
-        const crc=await calculateBlobCrc32(blob,signal);\n         if(job.cancelled||signal?.aborted)throw new Error('Queue stopped or item control requested.');
+        const crc=await calculateBlobCrc32(blob,signal);
+        if(job.cancelled||signal?.aborted)throw new Error('Queue stopped or item control requested.');
         const date=new Date();
         const time=(date.getHours()<<11)|(date.getMinutes()<<5)|Math.floor(date.getSeconds()/2);
         const dosDate=((date.getFullYear()-1980)<<9)|((date.getMonth()+1)<<5)|date.getDate();
