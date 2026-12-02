@@ -19,6 +19,8 @@
   let activeRunnerIds = new Set();
   const activeControllers = new Map();
   let activeZipJob = null;
+  let queueRefreshTimer = null;
+  let queueRefreshInFlight = false;
   const notices = {
     ru:"Задачи хранятся локально. Нажмите «Запустить очередь»: обычные файлы сохраняются в папки, а задания ZIP собираются в один архив. Очередь работает, пока открыта эта вкладка.",
     en:"Tasks are stored locally. Click “Start queue”: regular files are saved into folders, and ZIP tasks are collected into one archive. Keep this tab open while the queue runs.",
@@ -149,19 +151,42 @@
       throw new Error('Pixiv вернул неизвестный формат вместо изображения. Ответ не будет сохранён.');
     }
   }
-  async function fetchQueueSourceBlob(media, signal) {
+  async function fetchQueueSourceBlob(media, signal, onProgress = null) {
     let response = await fetch(media.url, {credentials:'omit',cache:'no-store',signal});
     if (!response.ok && (response.status === 403 || response.status === 404) && media.url.includes('pximg.net/img-original/')) {
       const alternate = media.url.endsWith('.jpg') ? '.png' : (media.url.endsWith('.png') ? '.jpg' : '');
       if (alternate) response = await fetch(media.url.replace(/\.[a-z]+$/i, alternate), {credentials:'omit',cache:'no-store',signal});
     }
     if (!response.ok) throw new Error('HTTP ' + response.status);
-    const source = await response.blob();
+    let source;
+    if (response.body?.getReader) {
+      const total = Number(response.headers.get('content-length')) || 0;
+      const reader = response.body.getReader();
+      const chunks = [];
+      let received = 0;
+      try {
+        while (true) {
+          if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+          const part = await reader.read();
+          if (part.done) break;
+          chunks.push(part.value);
+          received += part.value.byteLength;
+          if (total > 0 && onProgress) await onProgress(Math.min(1, received / total));
+        }
+      } catch (error) {
+        try { await reader.cancel(); } catch {}
+        throw error;
+      }
+      source = new Blob(chunks, {type:response.headers.get('content-type') || ''});
+    } else {
+      source = await response.blob();
+      if (onProgress) await onProgress(1);
+    }
     if (!source.size) throw new Error('Empty media response.');
     if (isPixivImageMedia(media)) await validatePixivImageBlob(source, response);
     return source;
   }
-  async function fetchTaskBlob(item) {
+  async function fetchTaskBlob(item, onFetchProgress = null) {
     const media = item.media || {url:item.url,type:item.type || 'image'};
     const settings = mediaSettingsFor(item);
     const ext = getFileExtension(media.url);
@@ -177,9 +202,9 @@
     const controller = new AbortController();
     activeControllers.set(item.id, controller);
     try {
-      const source = await fetchQueueSourceBlob(media, controller.signal);
+      const source = await fetchQueueSourceBlob(media, controller.signal, onFetchProgress);
       if (!shouldConvert) return source;
-      if(isVideo){if(!globalThis.UDVideoProcessing?.convertVideoBlob)throw new Error('Video processing module is not loaded.');return await globalThis.UDVideoProcessing.convertVideoBlob(source,videoSettings,{shouldCancel:()=>controller.signal.aborted,onProgress:f=>patchTask(item.id,{progress:Math.min(94,Math.floor(f*90))})});}
+      if(isVideo){if(!globalThis.UDVideoProcessing?.convertVideoBlob)throw new Error('Video processing module is not loaded.');return await globalThis.UDVideoProcessing.convertVideoBlob(source,videoSettings,{shouldCancel:()=>controller.signal.aborted,onProgress:f=>patchTask(item.id,{progress:Math.min(94,Math.floor(25+f*69))})});}
       if(isGif){if(!globalThis.UDVideoProcessing?.convertGifBlob)throw new Error('Animated GIF processing module is not loaded.');return await globalThis.UDVideoProcessing.convertGifBlob(source,videoSettings,{shouldCancel:()=>controller.signal.aborted,onProgress:f=>patchTask(item.id,{progress:Math.min(94,Math.floor(f*90))})});}
       if (media.mediaKind === 'ugoira') {
         if (!globalThis.UDUgoira?.renderToWebM) throw new Error('Ugoira processing module is not loaded.');
@@ -187,7 +212,7 @@
         return await globalThis.UDUgoira.renderToWebM(media, source, {
           shouldCancel:() => controller.signal.aborted,
           onProgress:async fraction => {
-            const progress = Math.min(94, Math.floor(Math.max(0, fraction) * 90));
+            const progress = Math.min(94, Math.floor(25 + Math.max(0, fraction) * 69));
             if (progress >= lastProgress + 5) {
               lastProgress = progress;
               await patchTask(item.id, {progress});
@@ -195,7 +220,10 @@
           }
         });
       }
-      return await globalThis.UDMediaProcessing.convertImageBlob(source, settings, {shouldCancel:() => controller.signal.aborted});
+      const converted = await globalThis.UDMediaProcessing.convertImageBlob(source, settings, {shouldCancel:() => controller.signal.aborted});
+      if(onFetchProgress)await onFetchProgress(1);
+      await patchTask(item.id,{progress:90});
+      return converted;
     } finally {
       activeControllers.delete(item.id);
     }
@@ -222,10 +250,18 @@
       resolve(items?.[0] || null);
     }));
   }
-  async function waitForBrowserDownload(id) {
+  async function waitForBrowserDownload(id, taskId = null) {
+    let lastProgress = -1;
     while (!runnerStopRequested) {
       const download = await getBrowserDownload(id);
       if (!download) throw new Error('Browser download disappeared.');
+      if (download.totalBytes > 0 && taskId) {
+        const progress = Math.max(0, Math.min(95, Math.floor(download.bytesReceived / download.totalBytes * 95)));
+        if (progress >= lastProgress + 2 || (download.state === 'complete' && lastProgress < 100)) {
+          lastProgress = progress;
+          await patchTask(taskId,{progress:download.state === 'complete' ? 100 : progress});
+        }
+      }
       if (download.state === 'complete') return download;
       if (download.state === 'interrupted') throw new Error('Browser download interrupted: ' + (download.error || 'unknown error'));
       await wait(400);
@@ -269,7 +305,7 @@
         if (historyStarted) await finishHistory(item,false,item.filename,(queueUiLabels[language] || queueUiLabels.en).cancelled);
         return;
       }
-      const browserResult = await waitForBrowserDownload(downloadId);
+      const browserResult = await waitForBrowserDownload(downloadId,item.id);
       if (!browserResult) return;
       await patchTask(item.id,{status:'completed',progress:100,error:null});
       await finishHistory(item,true,item.filename,null);
@@ -294,13 +330,14 @@
     const writer = {
       writer:writable,offset:0,centralParts:[],
       async writeBytes(data) { await this.writer.write(data); this.offset += data.byteLength; },
-      async addFile(name,blob,signal=null) {
+      async addFile(name,blob,signal=null,onProgress=null) {
         if (job.cancelled || signal?.aborted) throw new Error('Queue stopped or item control requested.');
         const nameBytes=encoder.encode(name);
         const dataLength=blob.size;
         const extra=buildZipUnicodeExtra(nameBytes);
-        const crc=await calculateBlobCrc32(blob,signal);
+        const crc=await calculateBlobCrc32(blob,signal,fraction=>onProgress?.(0.25*fraction));
         if(job.cancelled||signal?.aborted)throw new Error('Queue stopped or item control requested.');
+        if(onProgress)await onProgress(0.25);
         const date=new Date();
         const time=(date.getHours()<<11)|(date.getMinutes()<<5)|Math.floor(date.getSeconds()/2);
         const dosDate=((date.getFullYear()-1980)<<9)|((date.getMonth()+1)<<5)|date.getDate();
@@ -314,7 +351,8 @@
         try {
           await this.writeBytes(new Uint8Array(header));await this.writeBytes(nameBytes);await this.writeBytes(extra);
           const reader=blob.stream().getReader();
-          while(true){if(job.cancelled||signal?.aborted)throw new Error('Queue stopped or item control requested.');const part=await reader.read();if(part.done)break;await this.writeBytes(part.value);}
+          let written=0;
+          while(true){if(job.cancelled||signal?.aborted)throw new Error('Queue stopped or item control requested.');const part=await reader.read();if(part.done)break;await this.writeBytes(part.value);written+=part.value.byteLength;if(onProgress&&dataLength>0)await onProgress(0.25+0.7*Math.min(1,written/dataLength));}
         } catch(error) { error.queueZipWrite = true; throw error; }
         let zip64=new Uint8Array(0);
         if(needsZip64){zip64=new Uint8Array(12);const z=new DataView(zip64.buffer);z.setUint16(0,1,true);z.setUint16(2,8,true);z.setBigUint64(4,BigInt(localOffset),true);}
@@ -345,13 +383,15 @@
     let crc=0xffffffff;for(let i=0;i<bytes.length;i++){crc^=bytes[i];for(let j=0;j<8;j++)crc=(crc>>>1)^(0xedb88320&-(crc&1));}
     return (crc^0xffffffff)>>>0;
   }
-  async function calculateBlobCrc32(blob, signal = null) {
-    const reader=blob.stream().getReader();let crc=0xffffffff;
+  async function calculateBlobCrc32(blob, signal = null, onProgress = null) {
+    const reader=blob.stream().getReader();let crc=0xffffffff;let processed=0;
     try {
       while(true){
         if(signal?.aborted)throw new Error('Queue item was paused or cancelled.');
         const part=await reader.read();if(part.done)break;
         for(let i=0;i<part.value.length;i++){crc^=part.value[i];for(let j=0;j<8;j++)crc=(crc>>>1)^(0xedb88320&-(crc&1));}
+        processed += part.value.length;
+        if(onProgress && blob.size > 0) await onProgress(Math.min(1, processed / blob.size));
       }
     } finally { if(signal?.aborted)try{await reader.cancel();}catch{} }
     return (crc^0xffffffff)>>>0;
@@ -387,11 +427,11 @@
           if(!latest||latest.status!=='queued')continue;
           await patchTask(item.id,{status:'processing',progress:0,attempts:(item.attempts||0)+1,error:null,downloadId:null});
           await beginHistory(item);historyStarted=true;
-          const blob=await fetchTaskBlob(item);
+          const blob=await fetchTaskBlob(item, fraction => patchTask(item.id,{progress:Math.min(25,Math.floor(fraction*25))}));
           let sourceBlob=blob;
           if(!sourceBlob){
             const controller=new AbortController();activeControllers.set(item.id,controller);
-            try{sourceBlob=await fetchQueueSourceBlob(item.media || {url:item.url,type:item.type || 'image'},controller.signal);}
+            try{sourceBlob=await fetchQueueSourceBlob(item.media || {url:item.url,type:item.type || 'image'},controller.signal,fraction=>patchTask(item.id,{progress:Math.min(25,Math.floor(fraction*25))}));}
             finally{activeControllers.delete(item.id);}
           }
           if(!sourceBlob?.size)throw new Error('Empty media response.');
@@ -414,20 +454,10 @@
             name=candidate;
           }
           usedZipNames.add(name);
-          const writeController=new AbortController();
-          activeControllers.set(item.id,writeController);
-          try {
-            await zipWriter.addFile(name,sourceBlob,writeController.signal);
-          } finally {
-            if(activeControllers.get(item.id)===writeController)activeControllers.delete(item.id);
-          }
-          const afterWrite=await getTaskNow(item.id);
-          if(!afterWrite||['paused','cancelled'].includes(afterWrite.status)){
-            const controlError=new Error('ZIP item was paused or cancelled while being written.');
-            controlError.queueZipWrite=true;
-            controlError.queueZipControl=true;
-            throw controlError;
-          }
+          // A ZIP entry cannot be safely interrupted after its local header/data
+          // has started streaming. Let this one entry finish; pause/cancel applies
+          // to the remaining not-yet-written items in the same batch.
+          await zipWriter.addFile(name,sourceBlob,null,fraction=>patchTask(item.id,{progress:Math.min(95,Math.floor(25+fraction*70))}));
           await patchTask(item.id,{progress:95});
           successful.push({item,historyStarted,entryName:name});
         } catch(error) {
@@ -483,6 +513,8 @@
     if(runnerActive)return;
     if(!queueLoaded)return;
     runnerActive=true;runnerStopRequested=false;
+    if(queueRefreshTimer)clearInterval(queueRefreshTimer);
+    queueRefreshTimer=setInterval(async()=>{if(!runnerActive||queueRefreshInFlight)return;queueRefreshInFlight=true;try{await refresh();}catch(error){console.warn('[Universal Queue] Progress refresh failed:',error);}finally{queueRefreshInFlight=false;}},700);
     $('startQueueBtn').disabled=true;$('stopQueueBtn').disabled=false;
     $('managerNotice').textContent=(queueUiLabels[language]||queueUiLabels.en).running;
     try {
@@ -506,7 +538,9 @@
     } catch(error) {
       $('managerNotice').textContent=String(error?.message||error);
     } finally {
-      runnerActive=false;$('startQueueBtn').disabled=!queueLoaded;$('stopQueueBtn').disabled=true;
+      runnerActive=false;
+      if(queueRefreshTimer){clearInterval(queueRefreshTimer);queueRefreshTimer=null;}
+      $('startQueueBtn').disabled=!queueLoaded;$('stopQueueBtn').disabled=true;
       const response=await send({action:'releaseQueueRunner',ids:Array.from(activeRunnerIds)});
       await refresh();
     }
