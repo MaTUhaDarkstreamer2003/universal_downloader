@@ -19,6 +19,7 @@
   let activeRunnerIds = new Set();
   const activeControllers = new Map();
   let activeZipJob = null;
+  const activeZipWritingIds = new Set();
   let queueRefreshTimer = null;
   let queueRefreshInFlight = false;
   const notices = {
@@ -164,6 +165,7 @@
       const reader = response.body.getReader();
       const chunks = [];
       let received = 0;
+      let lastReported = 0;
       try {
         while (true) {
           if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
@@ -171,7 +173,13 @@
           if (part.done) break;
           chunks.push(part.value);
           received += part.value.byteLength;
-          if (total > 0 && onProgress) await onProgress(Math.min(1, received / total));
+          if (total > 0 && onProgress) {
+            const fraction = Math.min(1, received / total);
+            if (fraction >= lastReported + 0.02 || fraction >= 1) {
+              lastReported = fraction;
+              await onProgress(fraction);
+            }
+          }
         }
       } catch (error) {
         try { await reader.cancel(); } catch {}
@@ -457,7 +465,14 @@
           // A ZIP entry cannot be safely interrupted after its local header/data
           // has started streaming. Let this one entry finish; pause/cancel applies
           // to the remaining not-yet-written items in the same batch.
-          await zipWriter.addFile(name,sourceBlob,null,fraction=>patchTask(item.id,{progress:Math.min(95,Math.floor(25+fraction*70))}));
+          let lastWriteProgress = 0;
+          activeZipWritingIds.add(item.id);
+          try {
+            await zipWriter.addFile(name,sourceBlob,null,async fraction=>{
+              const progress=Math.min(95,Math.floor(25+fraction*70));
+              if(progress>=lastWriteProgress+2||progress===95){lastWriteProgress=progress;await patchTask(item.id,{progress});}
+            });
+          } finally { activeZipWritingIds.delete(item.id); }
           await patchTask(item.id,{progress:95});
           successful.push({item,historyStarted,entryName:name});
         } catch(error) {
@@ -666,7 +681,7 @@
       if (action === 'pause') return ['queued','processing'].includes(task.status);
       if (action === 'resume') return task.status === 'paused';
       if (action === 'retry') return task.status === 'failed';
-      if (action === 'cancel') return ['processing','paused','queued'].includes(task.status);
+      if (action === 'cancel') return ['processing','paused','queued'].includes(task.status) && !activeZipWritingIds.has(task.id);
       return false;
     });
     const errors = [];
