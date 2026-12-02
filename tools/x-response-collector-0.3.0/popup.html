@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X Response Collector 0.3.0</title>
+<style>
+  body{font:14px system-ui,sans-serif;width:360px;margin:0;padding:16px;background:#17191d;color:#f1f3f5}
+  h1{font-size:17px;margin:0 0 8px}
+  p{color:#b8bec8;line-height:1.45;margin:8px 0 14px}
+  .status,.diagnostics{padding:10px;border-radius:8px;background:#252a32;margin:10px 0;line-height:1.5;overflow-wrap:anywhere}
+  .diagnostics{white-space:pre-wrap;font-size:12px;color:#c5d3e6}
+  .hint{color:#b8cce8;min-height:34px;line-height:1.4;margin:8px 0}
+  button{width:100%;border:0;border-radius:7px;padding:10px;margin:5px 0;font-weight:600;cursor:pointer;background:#343b46;color:white}
+  button.primary{background:#1769d2}
+  button.danger{background:#733b42}
+  button:disabled{opacity:.45;cursor:default}
+  small{color:#98a1ad;display:block;margin-top:12px;line-height:1.4}
+</style>
+</head>
+<body>
+<h1>X Response Collector 0.3.0</h1>
+<p>Диагностический сборщик ответов X. Показывает, загрузился ли перехватчик MAIN world и видит ли он сетевые запросы.</p>
+<div class="status" id="status">Загрузка состояния…</div>
+<div class="diagnostics" id="diagnostics">Ожидание диагностики…</div>
+<div class="hint" id="hint">Включи сбор и обнови вкладку X сочетанием Ctrl+R.</div>
+<button class="primary" id="toggle">Включить сбор</button>
+<button id="export">Экспорт JSON</button>
+<button class="danger" id="clear">Очистить записи</button>
+<small>Не сохраняет cookies, заголовки авторизации или тела исходящих запросов. До 16 ответов, до 1,8 млн символов на ответ. Экспорт может содержать тексты постов и имена пользователей — проверь JSON перед отправкой.</small>
+<script src="popup.js"></script>
+</body>
+</html>
