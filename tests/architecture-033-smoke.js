@@ -235,7 +235,8 @@ assert.ok(managerJs.includes('async addFile(name,blob,signal=null,onProgress=nul
 assert.ok(managerJs.includes('activeZipWritingIds.add(item.id)'), 'ZIP writer must track the currently committed entry separately from cancellable fetches');
 assert.ok(managerJs.includes('activeZipWritingIds.has(task.id)'), 'Cancelling a ZIP batch must not mark an already-writing entry as cancelled');
 assert.ok(managerJs.includes('calculateBlobCrc32(blob,signal,fraction=>onProgress?.(0.25*fraction))'), 'ZIP CRC calculation must report progress while remaining cancellable');
-assert.ok(managerJs.includes('controlError.queueZipControl=true'), 'Pausing/cancelling an item mid-entry must abort the incomplete archive cleanly');
+assert.ok(managerJs.includes('Let this one entry finish; pause/cancel applies'), 'Pausing a ZIP batch must finish the active entry and preserve the archive for other batches');
+assert.ok(!managerJs.includes('activeControllers.set(item.id,writeController)'), 'Pausing one ZIP entry must not abort the shared archive writer');
 assert.ok(managerJs.includes('queueRefreshTimer=setInterval'), 'Queue UI must refresh progress while the runner is active');
 assert.ok(managerJs.includes('download.bytesReceived / download.totalBytes'), 'Folder queue progress must follow browser download byte counts');
 assert.ok(managerJs.includes('fetchQueueSourceBlob(media, signal, onProgress = null)'), 'ZIP source fetching must report streamed byte progress');
