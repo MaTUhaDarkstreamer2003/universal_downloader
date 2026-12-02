@@ -175,7 +175,7 @@
           received += part.value.byteLength;
           if (total > 0 && onProgress) {
             const fraction = Math.min(1, received / total);
-            if (fraction >= lastReported + 0.02 || fraction >= 1) {
+            if (fraction >= lastReported + 0.05 || fraction >= 1) {
               lastReported = fraction;
               await onProgress(fraction);
             }
@@ -266,7 +266,7 @@
       if (!download) throw new Error('Browser download disappeared.');
       if (download.totalBytes > 0 && taskId) {
         const progress = Math.max(0, Math.min(95, Math.floor(download.bytesReceived / download.totalBytes * 95)));
-        if (progress >= lastProgress + 2 || (download.state === 'complete' && lastProgress < 100)) {
+        if (progress >= lastProgress + 5 || (download.state === 'complete' && lastProgress < 100)) {
           lastProgress = progress;
           await patchTask(taskId,{progress:download.state === 'complete' ? 100 : progress});
         }
@@ -471,7 +471,7 @@
           try {
             await zipWriter.addFile(name,sourceBlob,null,async fraction=>{
               const progress=Math.min(95,Math.floor(25+fraction*70));
-              if(progress>=lastWriteProgress+2||progress===95){lastWriteProgress=progress;await patchTask(item.id,{progress});}
+              if(progress>=lastWriteProgress+5||progress===95){lastWriteProgress=progress;await patchTask(item.id,{progress});}
             });
           } finally { activeZipWritingIds.delete(item.id); }
           await patchTask(item.id,{progress:95});
