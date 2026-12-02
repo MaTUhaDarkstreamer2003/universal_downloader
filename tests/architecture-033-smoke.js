@@ -185,7 +185,7 @@ assert.ok(managerJs.includes("startQueueBtn').addEventListener('click', startQue
 assert.ok(managerJs.includes("stopQueueBtn').addEventListener('click', stopQueueFromClick"), 'Queue page must expose a stop action');
 assert.ok(managerJs.includes("markHistoryResult"), 'Queue runner must update download history');
 assert.ok(background.includes("if (message.action === 'releaseQueueRunner')"), 'Closing the queue page must release pre-download tasks');
-assert.ok(managerJs.includes("if (action === 'pause') return task.status === 'processing'"), 'Batch controls must target eligible underlying tasks');
+assert.ok(managerJs.includes("if (action === 'pause') return ['queued','processing'].includes(task.status)"), 'Batch pause must target queued and processing tasks only');
 assert.ok(managerJs.includes('data-batch-id="'), 'Rendered queue cards must retain their batch identity');
 
 assert.ok(managerJs.includes('data-batch-action="retry"'), 'Manager must render batch retry controls for failures');
