@@ -290,7 +290,7 @@
         if (historyStarted) await finishHistory(item,false,item.filename,(queueUiLabels[language] || queueUiLabels.en).cancelled);
         return;
       }
-      const blob = await fetchTaskBlob(item);
+      const blob = await fetchTaskBlob(item, fraction => patchTask(item.id,{progress:Math.min(25,Math.floor(fraction*25))}));
       const latest = await getTaskNow(item.id);
       if (!latest || latest.status === 'paused') return;
       if (latest.status === 'cancelled') {
