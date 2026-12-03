@@ -534,7 +534,7 @@
           while(usedZipNames.has(candidate)){suffix++;candidate=folder+stem+' ('+suffix+')'+ext;}
           name=candidate;
         }
-        usedNamesAdd(name);
+        usedZipNames.add(name);
         let lastWriteProgress=0;
         activeZipWritingIds.add(item.id);
         try {
@@ -590,10 +590,6 @@
     }
   }
 
-  function usedNamesAdd(name) {
-    // Kept as a small helper so the ZIP writer's ordered naming stays deterministic.
-    return name;
-  }
   async function runQueue(pickerPromise) {
     if(runnerActive)return;
     if(!queueLoaded)return;
