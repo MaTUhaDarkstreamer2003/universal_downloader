@@ -308,4 +308,14 @@ assert.ok(zipCode.indexOf('const crc = await calculateCrc32Async(blob);') < zipC
 assert.ok(zipCode.indexOf("if (!successful.length) throw new Error('Не удалось загрузить ни одного медиа.')") < zipCode.indexOf('await zipWriter.finalize();'), 'An empty ZIP must never be finalized');
 assert.ok(zipCode.includes('if (writable) try { await writable.abort(); } catch {}'), 'Cancellation must roll back only an opened ZIP destination');
 
+const queueZipStart = managerJs.indexOf('function buildQueueZipWriter(createWritable, job)');
+const queueZipEnd = managerJs.indexOf('function buildZipUnicodeExtra', queueZipStart);
+assert.ok(queueZipStart >= 0 && queueZipEnd > queueZipStart, 'Queue ZIP writer must remain identifiable');
+const queueZipCode = managerJs.slice(queueZipStart, queueZipEnd);
+assert.ok(queueZipCode.includes('async ensureWritable()'), 'Queue ZIP writer must open its destination lazily');
+assert.ok(queueZipCode.indexOf('const crc=cachedCrc===undefined') < queueZipCode.indexOf('await this.ensureWritable();'), 'Queue ZIP CRC must finish before the destination file is created');
+assert.ok(managerJs.includes('buildQueueZipWriter(()=>handle.createWritable(),job)'), 'Queue runner must pass a lazy destination factory');
+assert.ok(!managerJs.includes('writable=await handle.createWritable();'), 'Queue runner must not eagerly create an empty ZIP');
+assert.ok(managerJs.includes('if(zipWriter?.writer)try{await zipWriter.writer.abort();}catch{}'), 'Queue cancellation must roll back only an opened ZIP destination');
+
 console.log('0.33 smoke tests: PASS');
