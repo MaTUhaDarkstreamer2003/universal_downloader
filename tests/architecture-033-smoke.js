@@ -254,7 +254,7 @@ assert.ok(managerJs.includes('const cachedCrc=zipCrcCache.get(blob)'), 'ZIP writ
 assert.ok(managerJs.includes('ZIP_CRC32_TABLE[(crc^part.value[i])&0xff]^(crc>>>8)'), 'ZIP CRC streaming must use the optimized lookup table');
 assert.ok(managerJs.includes('overallCount'), 'Overall progress must label completed media instead of an ambiguous count');
 assert.ok(managerJs.includes('mixedErrors'), 'Mixed downloading and failed items must not be shown as an unqualified downloading state');
-assert.ok(managerJs.includes('Let this one entry finish; pause/cancel applies'), 'Pausing a ZIP batch must finish the active entry and preserve the archive for other batches');
+assert.ok(managerJs.includes('activeZipWritingIds.add(item.id)'), 'ZIP writing must track the single entry currently being appended');
 assert.ok(!managerJs.includes('activeControllers.set(item.id,writeController)'), 'Pausing one ZIP entry must not abort the shared archive writer');
 assert.ok(managerJs.includes('queueRefreshTimer=setInterval'), 'Queue UI must refresh progress while the runner is active');
 assert.ok(managerJs.includes('download.bytesReceived / download.totalBytes'), 'Folder queue progress must follow browser download byte counts');
