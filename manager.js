@@ -632,6 +632,8 @@
     queueRefreshTimer=setInterval(async()=>{if(!runnerActive||queueRefreshInFlight)return;queueRefreshInFlight=true;try{await refresh();}catch(error){console.warn('[Universal Queue] Progress refresh failed:',error);}finally{queueRefreshInFlight=false;}},700);
     $('startQueueBtn').disabled=true;$('stopQueueBtn').disabled=false;
     $('managerNotice').textContent=(queueUiLabels[language]||queueUiLabels.en).running;
+    $('queueList').classList.add('queue-running');
+    refresh().catch(error=>console.warn('[Universal Queue] Initial running-state refresh failed:',error));
     try {
       const initial=await queueItemsNow();
       const zipTasks=initial.filter(item=>item.status==='queued'&&item.saveMode==='zip');
@@ -662,6 +664,7 @@
       runnerActive=false;
       if(queueRefreshTimer){clearInterval(queueRefreshTimer);queueRefreshTimer=null;}
       $('startQueueBtn').disabled=!queueLoaded;$('stopQueueBtn').disabled=true;
+      $('queueList').classList.remove('queue-running');
       const response=await send({action:'releaseQueueRunner',ids:Array.from(activeRunnerIds)});
       await refresh();
     }
@@ -751,22 +754,16 @@
       const progressText = group.counts.completed === count ? '100%' : group.progress + '%';
       const meta = [count + ' media', modes, sites, when, progressText].filter(Boolean).join(' · ');
       const buttons = [];
-      const queued = tasks.filter(task => task.status === 'queued');
-      const processing = tasks.filter(task => task.status === 'processing');
-      const paused = tasks.filter(task => task.status === 'paused');
-      const failed = tasks.filter(task => task.status === 'failed');
       const removable = tasks.filter(task => ['queued','completed','failed','cancelled'].includes(task.status));
-      if (processing.length || queued.length) buttons.push('<button class="secondary" data-batch-action="pause" data-batch-id="' + escapeHtml(group.id) + '">' + escapeHtml(labels.pause) + '</button>');
-      if (paused.length) buttons.push('<button class="secondary" data-batch-action="resume" data-batch-id="' + escapeHtml(group.id) + '">' + escapeHtml(labels.resume) + '</button>');
-      if (failed.length) buttons.push('<button class="secondary" data-batch-action="retry" data-batch-id="' + escapeHtml(group.id) + '">' + escapeHtml(labels.retry) + '</button>');
-      if (processing.length || paused.length) buttons.push('<button class="secondary" data-batch-action="cancel" data-batch-id="' + escapeHtml(group.id) + '">' + escapeHtml(labels.cancel) + '</button>');
-      if (removable.length === count) buttons.push('<button class="secondary" data-batch-action="remove" data-batch-id="' + escapeHtml(group.id) + '">' + escapeHtml(labels.remove) + '</button>');
+      if (!runnerActive && removable.length === count && !tasks.some(task => activeZipWritingIds.has(task.id))) {
+        buttons.push('<button class="secondary" data-batch-action="remove" data-batch-id="' + escapeHtml(group.id) + '">' + escapeHtml(labels.remove) + '</button>');
+      }
       const error = tasks.find(task => task.error)?.error;
       const statusText = group.counts.completed === count ? statusLabels.completed
         : (group.counts.processing && group.counts.failed
           ? (translations[language]||translations.en).mixedErrors.replace('{count}',String(group.counts.failed))
           : (group.counts.completed ? statusLabels[group.status] + ' · ' + group.counts.completed + '/' + count : statusLabels[group.status]));
-      return '<article class="item"><div><div class="filename">' + escapeHtml(root) + ' — ' + count + ' media</div><div class="meta">' + escapeHtml(meta) + '</div>' + (error ? '<div class="meta">' + escapeHtml(error) + '</div>' : '') + '</div><div class="status ' + escapeHtml(group.status) + '">' + escapeHtml(statusText || '') + '</div><div class="item-actions">' + buttons.join('') + '</div></article>';
+      return '<article class="item"><div><div class="filename">' + escapeHtml(root) + ' — ' + count + ' media</div><div class="meta">' + escapeHtml(meta) + '</div>' + (error ? '<div class="meta">' + escapeHtml(error) + '</div>' : '') + '</div><div class="status ' + escapeHtml(group.status) + '">' + escapeHtml(statusText || '') + '</div><div class="item-progress"><div class="item-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + group.progress + '"><div class="item-progress-bar" style="width:' + group.progress + '%"></div></div></div><div class="item-actions">' + buttons.join('') + '</div></article>';
     }).join('');
   }
   async function init() {
@@ -778,38 +775,17 @@
     await refresh();
   }
   $('queueList').addEventListener('click', async event => {
-    const button = event.target.closest('button[data-batch-action][data-batch-id]');
-    if (!button || button.disabled) return;
-    const action = button.dataset.batchAction;
+    const button = event.target.closest('button[data-batch-action="remove"][data-batch-id]');
+    if (!button || button.disabled || runnerActive) return;
     const batchId = button.dataset.batchId;
     const group = groupQueueItems(queueCache).find(entry => entry.id === batchId);
     if (!group) return;
     button.disabled = true;
-    const eligible = group.tasks.filter(task => {
-      if (action === 'remove') return ['queued','completed','failed','cancelled'].includes(task.status);
-      if (action === 'pause') return ['queued','processing'].includes(task.status);
-      if (action === 'resume') return task.status === 'paused';
-      if (action === 'retry') return task.status === 'failed';
-      if (action === 'cancel') return ['processing','paused','queued'].includes(task.status) && (!activeZipWritingIds.has(task.id) || runnerStopRequested);
-      return false;
-    });
-    const errors = [];
-    if (action === 'remove') {
-      const response = await send({action:'removeDownloadQueueItems',ids:eligible.map(task => task.id)});
-      if (!response.success) errors.push(response.error || 'Action failed.');
-    } else if (action === 'cancel') {
-      const response = await send({action:'cancelDownloadQueueItems',ids:eligible.map(task=>task.id)});
-      if (!response.success) errors.push((response.errors||[])[0] || response.error || 'Action failed.');
-      if (response.success) for (const task of eligible) activeControllers.get(task.id)?.abort();
-    } else {
-      const messageAction = action + 'DownloadQueueItem';
-      for (const task of eligible) {
-        const response = await send({action:messageAction,id:task.id});
-        if (!response.success) errors.push(response.error || 'Action failed.');
-        if (response.success && action === 'pause') activeControllers.get(task.id)?.abort();
-      }
-    }
-    if (errors.length) $('managerNotice').textContent = errors[0];
+    const eligible = group.tasks.filter(task =>
+      ['queued','completed','failed','cancelled'].includes(task.status) && !activeZipWritingIds.has(task.id)
+    );
+    const response = await send({action:'removeDownloadQueueItems',ids:eligible.map(task => task.id)});
+    if (!response.success) $('managerNotice').textContent = response.error || 'Action failed.';
     await refresh();
   });
   $('startQueueBtn').addEventListener('click', startQueueFromClick);
