@@ -481,6 +481,7 @@
     let stagingFile=null;
     const job={cancelled:false};activeZipJob=job;
     const successful=[];
+    const historyStartedIds=new Set();
     const usedZipNames=new Set();
     const pending=new Map();
     let nextIndex=0;
@@ -493,7 +494,7 @@
         const latest=await getTaskNow(item.id);
         if(!latest||latest.status!=='queued')return {item,skip:true};
         await patchTask(item.id,{status:'processing',progress:0,attempts:(latest.attempts||0)+1,error:null,downloadId:null});
-        await beginHistory(item);historyStarted=true;
+        await beginHistory(item);historyStarted=true;historyStartedIds.add(item.id);
         const blob=await fetchTaskBlob(item,fraction=>patchTask(item.id,{progress:Math.min(25,Math.floor(fraction*25))}),true);
         let sourceBlob=blob;
         if(!sourceBlob){
@@ -504,12 +505,13 @@
         if(!sourceBlob?.size)throw new Error('Empty media response.');
         const state=await getTaskNow(item.id);
         if(!state||state.status==='cancelled'||state.status==='paused'){
-          if(state?.status==='cancelled'&&historyStarted)await finishHistory(item,false,zipEntryName(item,includeRoot),(queueUiLabels[language]||queueUiLabels.en).cancelled);
+          if(state?.status==='cancelled'&&historyStarted)await cancelHistory(item);
           activeRunnerIds.delete(item.id);
           return {item,skip:true};
         }
         if(runnerStopRequested||job.cancelled){
           if(state.status==='processing')await patchTask(item.id,{status:'queued',progress:0,downloadId:null});
+          if(historyStarted)await cancelHistory(item);
           activeRunnerIds.delete(item.id);
           return {item,skip:true,stopped:true};
         }
@@ -517,7 +519,7 @@
       } catch(error) {
         const latest=await getTaskNow(item.id).catch(()=>null);
         if(latest?.status==='cancelled'||latest?.status==='paused'){
-          if(latest.status==='cancelled'&&historyStarted)await finishHistory(item,false,zipEntryName(item,includeRoot),(queueUiLabels[language]||queueUiLabels.en).cancelled);
+          if(latest.status==='cancelled'&&historyStarted)await cancelHistory(item);
         } else if(runnerStopRequested||error?.name==='AbortError'){
           if(latest?.status==='processing')await patchTask(item.id,{status:'queued',progress:0,downloadId:null});
         } else {
@@ -548,7 +550,7 @@
         if(prepared.skip)continue;
         const latest=await getTaskNow(item.id);
         if(!latest||latest.status==='cancelled'||latest.status==='paused'){
-          if(latest?.status==='cancelled'&&prepared.historyStarted)await finishHistory(item,false,zipEntryName(item,includeRoot),(queueUiLabels[language]||queueUiLabels.en).cancelled);
+          if(latest?.status==='cancelled'&&prepared.historyStarted)await cancelHistory(item);
           activeRunnerIds.delete(item.id);
           continue;
         }
@@ -595,7 +597,10 @@
         successful.push({item,historyStarted:prepared.historyStarted,entryName:name});
       }
       if(pending.size)await Promise.allSettled(Array.from(pending.values()));
-      if(!zipWriter)return;
+      if(!zipWriter){
+        if(runnerStopRequested||job.cancelled)for(const item of tasks)if(historyStartedIds.has(item.id))await cancelHistory(item);
+        return;
+      }
       if(!successful.length||runnerStopRequested||job.cancelled)throw new Error('ZIP creation was stopped or no files could be added.');
       await zipWriter.finalize();
       if(runnerStopRequested||job.cancelled)throw new Error('ZIP creation was stopped before saving.');
@@ -619,6 +624,11 @@
         const latest=await getTaskNow(entry.item.id).catch(()=>null);
         if(latest?.status==='processing')await patchTask(entry.item.id,{status:'queued',progress:0,downloadId:null});
         activeRunnerIds.delete(entry.item.id);
+      }
+      for(const item of tasks) {
+        if(!historyStartedIds.has(item.id))continue;
+        if(runnerStopRequested||job.cancelled)await cancelHistory(item);
+        else await finishHistory(item,false,zipEntryName(item,includeRoot),String(error?.message||error));
       }
       if(!runnerStopRequested&&!error?.queueZipControl)throw error;
     } finally {
