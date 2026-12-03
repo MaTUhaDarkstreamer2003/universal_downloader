@@ -186,6 +186,7 @@ assert.ok(managerJs.includes("stopQueueBtn').addEventListener('click', stopQueue
 assert.ok(managerJs.includes("markHistoryResult"), 'Queue runner must update download history');
 assert.ok(background.includes("if (message.action === 'releaseQueueRunner')"), 'Closing the queue page must release pre-download tasks');
 assert.ok(managerJs.includes("if (action === 'pause') return ['queued','processing'].includes(task.status)"), 'Batch pause must target queued and processing tasks only');
+assert.ok(managerJs.indexOf("data-batch-action=\"pause\"") < managerJs.indexOf("data-batch-action=\"remove\""), 'Queue group buttons must use a stable Pause then Remove order');
 assert.ok(managerJs.includes('data-batch-id="'), 'Rendered queue cards must retain their batch identity');
 
 assert.ok(managerJs.includes('data-batch-action="retry"'), 'Manager must render batch retry controls for failures');
@@ -235,6 +236,9 @@ assert.ok(managerJs.includes('async addFile(name,blob,signal=null,onProgress=nul
 assert.ok(managerJs.includes('activeZipWritingIds.add(item.id)'), 'ZIP writer must track the currently committed entry separately from cancellable fetches');
 assert.ok(managerJs.includes('activeZipWritingIds.has(task.id)'), 'Cancelling a ZIP batch must not mark an already-writing entry as cancelled');
 assert.ok(managerJs.includes('const ZIP_CRC32_TABLE = (() =>'), 'ZIP CRC must use a lookup table rather than eight bit-steps per byte');
+assert.ok(managerJs.includes('const zipCrcCache = new WeakMap()'), 'ZIP downloads should reuse CRC computed during the response stream');
+assert.ok(managerJs.includes('zipCrcCache.set(source,(crc^0xffffffff)>>>0)'), 'ZIP source fetching must compute CRC in the same pass as network streaming');
+assert.ok(managerJs.includes('const cachedCrc=zipCrcCache.get(blob)'), 'ZIP writer must skip the redundant CRC pass when a streamed checksum exists');
 assert.ok(managerJs.includes('ZIP_CRC32_TABLE[(crc^part.value[i])&0xff]^(crc>>>8)'), 'ZIP CRC streaming must use the optimized lookup table');
 assert.ok(managerJs.includes('overallCount'), 'Overall progress must label completed media instead of an ambiguous count');
 assert.ok(managerJs.includes('mixedErrors'), 'Mixed downloading and failed items must not be shown as an unqualified downloading state');
