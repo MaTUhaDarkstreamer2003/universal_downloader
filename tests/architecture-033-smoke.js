@@ -177,6 +177,7 @@ assert.ok(background.includes('Processing was left unfinished for over 2 hours')
 assert.ok(background.includes('No active browser download was found after 2 hours'), 'Missing browser downloads must eventually be marked failed');
 
 const managerHtml = fs.readFileSync(path.join(root, 'manager.html'), 'utf8');
+const queueHtml = fs.readFileSync(path.join(root, 'queue.html'), 'utf8');
 const managerJs = fs.readFileSync(path.join(root, 'manager.js'), 'utf8');
 new vm.Script(managerJs, { filename: 'manager.js' });
 assert.ok(managerHtml.includes('<script src="manager.js"></script>'));
@@ -189,8 +190,11 @@ assert.ok(!managerJs.includes('data-batch-action="pause"'), 'Grouped queue entri
 assert.ok(managerJs.includes('data-batch-action="remove"'), 'Grouped queue entries must expose only the remove action');
 assert.ok(managerJs.includes('if (!runnerActive && removable.length === count'), 'Queue item controls must be hidden while the runner is active');
 assert.ok(managerJs.includes('item-progress-track'), 'Each grouped queue entry must render its own progress bar');
-assert.ok(managerHtml.includes('.queue-running .item-actions'), 'Queue item buttons must be hidden immediately when the runner starts');
-assert.ok(managerHtml.includes('.item-progress-track'), 'Queue item progress bars must have visible styling');
+assert.ok(queueHtml.includes('.queue-running .item-actions'), 'Queue item buttons must be hidden immediately on the actual queue page');
+assert.ok(queueHtml.includes('.item-progress-track{display:block;width:100%;height:8px'), 'Per-task progress bars must be visible on the actual queue page');
+assert.ok(managerJs.includes("historyAction('markHistoryCancelled'"), 'Queue cancellation must update local history');
+assert.ok(managerJs.includes("const hasVideoProcessing=v.format!=='original'||(!v.disableLimits&&"), 'Queue history keys must match the sidebar video variant rules');
+assert.ok(background.includes("if (message.action === 'markHistoryCancelled')"), 'Background must handle cancellation history updates');
 assert.ok(managerJs.includes("async function processFolderTask(item)"), 'Queue runner must execute folder-mode tasks');
 assert.ok(managerJs.includes("async function processZipTasks(tasks, pickerPromise)"), 'Queue runner must execute ZIP-mode tasks');
 assert.ok(managerJs.includes('const prefetchLimit=3'), 'ZIP queue must prefetch several media items while writing the current entry');
