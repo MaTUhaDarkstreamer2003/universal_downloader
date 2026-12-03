@@ -325,7 +325,10 @@
         return;
       }
       const browserResult = await waitForBrowserDownload(downloadId,item.id);
-      if (!browserResult) return;
+      if (!browserResult) {
+        if (historyStarted) await cancelHistory(item);
+        return;
+      }
       await patchTask(item.id,{status:'completed',progress:100,error:null});
       await finishHistory(item,true,item.filename,null);
     } catch (error) {
