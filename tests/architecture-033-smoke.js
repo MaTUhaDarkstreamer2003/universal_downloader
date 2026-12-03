@@ -185,7 +185,12 @@ assert.ok(managerJs.includes("action:'clearFinishedDownloadQueue'"));
 assert.ok(managerJs.includes('function groupQueueItems(items)'), 'Queue UI must group media by selection batch');
 assert.ok(managerJs.includes("overallProgressBar').style.width"), 'Queue UI must render an overall progress bar');
 assert.ok(managerJs.includes("action:'removeDownloadQueueItems'"), 'Removing a batch must use one bulk background action');
-assert.ok(managerJs.includes('data-batch-action="pause"'), 'Grouped queue entries must expose batch pause controls');
+assert.ok(!managerJs.includes('data-batch-action="pause"'), 'Grouped queue entries must not expose individual pause controls');
+assert.ok(managerJs.includes('data-batch-action="remove"'), 'Grouped queue entries must expose only the remove action');
+assert.ok(managerJs.includes('if (!runnerActive && removable.length === count'), 'Queue item controls must be hidden while the runner is active');
+assert.ok(managerJs.includes('item-progress-track'), 'Each grouped queue entry must render its own progress bar');
+assert.ok(managerHtml.includes('.queue-running .item-actions'), 'Queue item buttons must be hidden immediately when the runner starts');
+assert.ok(managerHtml.includes('.item-progress-track'), 'Queue item progress bars must have visible styling');
 assert.ok(managerJs.includes("async function processFolderTask(item)"), 'Queue runner must execute folder-mode tasks');
 assert.ok(managerJs.includes("async function processZipTasks(tasks, pickerPromise)"), 'Queue runner must execute ZIP-mode tasks');
 assert.ok(managerJs.includes('const prefetchLimit=3'), 'ZIP queue must prefetch several media items while writing the current entry');
@@ -197,12 +202,9 @@ assert.ok(managerJs.includes("startQueueBtn').addEventListener('click', startQue
 assert.ok(managerJs.includes("stopQueueBtn').addEventListener('click', stopQueueFromClick"), 'Queue page must expose a stop action');
 assert.ok(managerJs.includes("markHistoryResult"), 'Queue runner must update download history');
 assert.ok(background.includes("if (message.action === 'releaseQueueRunner')"), 'Closing the queue page must release pre-download tasks');
-assert.ok(managerJs.includes("if (action === 'pause') return ['queued','processing'].includes(task.status)"), 'Batch pause must target queued and processing tasks only');
-assert.ok(managerJs.indexOf("data-batch-action=\"pause\"") < managerJs.indexOf("data-batch-action=\"remove\""), 'Queue group buttons must use a stable Pause then Remove order');
 assert.ok(managerJs.includes('data-batch-id="'), 'Rendered queue cards must retain their batch identity');
-
-assert.ok(managerJs.includes('data-batch-action="retry"'), 'Manager must render batch retry controls for failures');
-assert.ok(managerJs.includes('data-batch-action="cancel"'), 'Manager must render batch cancel controls');
+assert.ok(!managerJs.includes('data-batch-action="retry"'), 'Manager must not expose individual retry controls');
+assert.ok(!managerJs.includes('data-batch-action="cancel"'), 'Manager must not expose individual cancel controls');
 assert.ok(managerJs.includes("removeDownloadQueueItem"), 'Manager must allow removing finished task records');
 
 assert.ok(managerJs.includes('escapeHtml'));
