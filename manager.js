@@ -708,19 +708,23 @@
       if (action === 'pause') return ['queued','processing'].includes(task.status);
       if (action === 'resume') return task.status === 'paused';
       if (action === 'retry') return task.status === 'failed';
-      if (action === 'cancel') return ['processing','paused','queued'].includes(task.status) && !activeZipWritingIds.has(task.id);
+      if (action === 'cancel') return ['processing','paused','queued'].includes(task.status) && (!activeZipWritingIds.has(task.id) || runnerStopRequested);
       return false;
     });
     const errors = [];
     if (action === 'remove') {
       const response = await send({action:'removeDownloadQueueItems',ids:eligible.map(task => task.id)});
       if (!response.success) errors.push(response.error || 'Action failed.');
+    } else if (action === 'cancel') {
+      const response = await send({action:'cancelDownloadQueueItems',ids:eligible.map(task=>task.id)});
+      if (!response.success) errors.push((response.errors||[])[0] || response.error || 'Action failed.');
+      if (response.success) for (const task of eligible) activeControllers.get(task.id)?.abort();
     } else {
       const messageAction = action + 'DownloadQueueItem';
       for (const task of eligible) {
         const response = await send({action:messageAction,id:task.id});
         if (!response.success) errors.push(response.error || 'Action failed.');
-        if (response.success && ['pause','cancel'].includes(action)) activeControllers.get(task.id)?.abort();
+        if (response.success && action === 'pause') activeControllers.get(task.id)?.abort();
       }
     }
     if (errors.length) $('managerNotice').textContent = errors[0];
