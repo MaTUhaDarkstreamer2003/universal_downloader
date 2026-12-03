@@ -307,6 +307,9 @@ assert.ok(!zipCode.includes('const writable = await fileHandle.createWritable()'
 assert.ok(zipCode.indexOf('const crc = await calculateCrc32Async(blob);') < zipCode.indexOf('await this.ensureWritable();'), 'ZIP CRC must finish before the destination file is created');
 assert.ok(zipCode.indexOf("if (!successful.length) throw new Error('Не удалось загрузить ни одного медиа.')") < zipCode.indexOf('await zipWriter.finalize();'), 'An empty ZIP must never be finalized');
 assert.ok(zipCode.includes('if (writable) try { await writable.abort(); } catch {}'), 'Cancellation must roll back only an opened ZIP destination');
+assert.ok(zipCode.includes('successfulHistory.push({ media: outputMedia, filename: name })'), 'ZIP history must retain media until the archive is committed');
+assert.ok(zipCode.indexOf('await zipWriter.finalize();') < zipCode.indexOf('await markHistoryResult(entry.media, true'), 'ZIP media must be marked downloaded only after the archive is committed');
+assert.ok(zipCode.includes('await markHistoryCancelled(entry.media)'), 'Cancelling ZIP creation must not leave temporary entries marked as downloaded');
 
 const queueZipStart = managerJs.indexOf('function buildQueueZipWriter(createWritable, job)');
 const queueZipEnd = managerJs.indexOf('function buildZipUnicodeExtra', queueZipStart);
