@@ -188,6 +188,11 @@ assert.ok(managerJs.includes("action:'removeDownloadQueueItems'"), 'Removing a b
 assert.ok(managerJs.includes('data-batch-action="pause"'), 'Grouped queue entries must expose batch pause controls');
 assert.ok(managerJs.includes("async function processFolderTask(item)"), 'Queue runner must execute folder-mode tasks');
 assert.ok(managerJs.includes("async function processZipTasks(tasks, pickerPromise)"), 'Queue runner must execute ZIP-mode tasks');
+assert.ok(managerJs.includes('const prefetchLimit=3'), 'ZIP queue must prefetch several media items while writing the current entry');
+assert.ok(managerJs.includes('pending.set(item.id,prepareZipItem(item))'), 'ZIP prefetch workers must prepare items before their ordered write turn');
+assert.ok(managerJs.includes('await zipWriter.addFile(name,prepared.blob'), 'ZIP entries must still be written sequentially in queue order');
+assert.ok(managerJs.includes('Math.min(4,folderItems.length)'), 'Folder queue must use bounded parallel downloads like the sidebar');
+assert.ok(managerJs.includes('await Promise.all(Array.from({length:Math.min(4,folderItems.length)},()=>folderWorker()))'), 'Folder queue workers must finish before the runner releases the queue');
 assert.ok(managerJs.includes("startQueueBtn').addEventListener('click', startQueueFromClick"), 'Queue page must expose a start-all action');
 assert.ok(managerJs.includes("stopQueueBtn').addEventListener('click', stopQueueFromClick"), 'Queue page must expose a stop action');
 assert.ok(managerJs.includes("markHistoryResult"), 'Queue runner must update download history');
