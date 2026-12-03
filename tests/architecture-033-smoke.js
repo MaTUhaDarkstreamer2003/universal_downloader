@@ -246,7 +246,7 @@ assert.ok(managerJs.includes('Let this one entry finish; pause/cancel applies'),
 assert.ok(!managerJs.includes('activeControllers.set(item.id,writeController)'), 'Pausing one ZIP entry must not abort the shared archive writer');
 assert.ok(managerJs.includes('queueRefreshTimer=setInterval'), 'Queue UI must refresh progress while the runner is active');
 assert.ok(managerJs.includes('download.bytesReceived / download.totalBytes'), 'Folder queue progress must follow browser download byte counts');
-assert.ok(managerJs.includes('fetchQueueSourceBlob(media, signal, onProgress = null)'), 'ZIP source fetching must report streamed byte progress');
+assert.ok(managerJs.includes('fetchQueueSourceBlob(media, signal, onProgress = null, calculateZipCrc = false)'), 'ZIP source fetching must report streamed byte progress and optionally calculate CRC in one pass');
 assert.ok(managerJs.includes('Math.floor(25+fraction*70)'), 'ZIP writing progress must be reflected in the queue item progress');
 
 assert.ok(managerJs.includes("media.mediaKind === 'ugoira' ||"), 'Ugoira conversion must run even though Ugoira is classified as video');
