@@ -153,6 +153,10 @@ assert.ok(background.includes('chrome.downloads.onChanged.addListener'), 'Manage
 assert.ok(background.includes('async function reconcileDownloadQueue()'), 'Manager queue must reconcile persisted tasks against browser download state');
 assert.ok(background.includes('reconcileDownloadQueue().catch(error => console.warn'), 'Persisted queue must be reconciled when the browser starts');
 assert.ok(background.includes('async function controlDownloadQueueItem(id, action)'), 'Manager must expose safe per-download controls');
+assert.ok(background.includes('async function cancelDownloadQueueItems(ids)'), 'Cancelling a grouped selection must update queue state in one batch');
+assert.ok(background.includes("if (message.action === 'cancelDownloadQueueItems')"), 'Background must expose the atomic batch-cancel action');
+assert.ok(managerJs.includes("action:'cancelDownloadQueueItems',ids:eligible.map(task=>task.id)"), 'Manager must use one bulk request to cancel a group');
+assert.ok(managerJs.includes('|| runnerStopRequested'), 'A stopped ZIP writer must allow its in-flight item to be cancelled');
 assert.ok(background.includes("['completed', 'cancelled'].includes(current[index].status)"), 'Late popup updates must not overwrite completed or manager-cancelled tasks');
 for (const action of ['pauseDownloadQueueItem', 'resumeDownloadQueueItem', 'retryDownloadQueueItem', 'cancelDownloadQueueItem']) {
   assert.ok(background.includes("'" + action + "'"), 'Missing manager control action: ' + action);
