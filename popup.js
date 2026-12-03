@@ -2576,7 +2576,7 @@ document.addEventListener('DOMContentLoaded', () => {
       async ensureWritable() {
         if (job.cancelled) throw cancelledError();
         if (!this.writer) {
-          const candidate = await fileHandle.createWritable();
+          const candidate = await (stagingFile ? stagingFile.handle : fileHandle).createWritable();
           if (job.cancelled) {
             try { await candidate.abort(); } catch {}
             throw cancelledError();
@@ -2730,8 +2730,10 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     let writePromise = Promise.resolve();
+    let stagingFile = null;
 
     try {
+      stagingFile = await createZipStagingFile();
       await runWithConcurrency(
         pins,
         3, // Lower concurrency to prevent memory spikes while streaming
@@ -2798,6 +2800,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (job.cancelled) throw cancelledError();
       if (!successful.length) throw new Error('Не удалось загрузить ни одного медиа.');
       await zipWriter.finalize();
+      if (job.cancelled) throw cancelledError();
+      if (stagingFile) await commitStagedZip(stagingFile.handle, fileHandle);
 
     } catch (err) {
       const historyError = String(err?.message || err);
@@ -2808,9 +2812,12 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (historyErr) { console.warn('[Universal] Could not roll back ZIP history:', historyErr); }
       }
       await updateManagerTask(managerTask, { status: job.cancelled ? 'cancelled' : 'failed', error: historyError });
-      if (writable) try { await writable.abort(); } catch {} // Roll back the uncommitted archive
+      if (writable) try { await writable.abort(); } catch {} // Roll back the uncommitted staging archive
+      if (stagingFile) await removeZipStagingFile(stagingFile);
       throw err;
     }
+
+    if (stagingFile) await removeZipStagingFile(stagingFile);
 
     // A media item is downloaded only after the complete ZIP has been committed.
     for (const entry of successfulHistory) {
@@ -2819,6 +2826,38 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     await updateManagerTask(managerTask, { status: 'completed', progress: 100, error: null });
     return successful;
+  }
+
+  async function createZipStagingFile() {
+    if (!navigator.storage?.getDirectory) return null;
+    const root = await navigator.storage.getDirectory();
+    const directory = await root.getDirectoryHandle('universal-downloader-staging', { create: true });
+    const name = `archive-${crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`}.zip`;
+    const handle = await directory.getFileHandle(name, { create: true });
+    return { directory, name, handle };
+  }
+
+  async function removeZipStagingFile(stagingFile) {
+    try { await stagingFile.directory.removeEntry(stagingFile.name); }
+    catch (error) { console.warn('[Universal] Could not remove temporary ZIP:', error); }
+  }
+
+  async function commitStagedZip(stagingHandle, destinationHandle) {
+    const sourceFile = await stagingHandle.getFile();
+    const reader = sourceFile.stream().getReader();
+    const destination = await destinationHandle.createWritable();
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        await destination.write(value);
+      }
+      await destination.close();
+    } catch (error) {
+      try { await reader.cancel(); } catch {}
+      try { await destination.abort(); } catch {}
+      throw error;
+    }
   }
 
   async function calculateCrc32Async(blob) {
