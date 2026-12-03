@@ -154,6 +154,9 @@ assert.ok(background.includes('async function reconcileDownloadQueue()'), 'Manag
 assert.ok(background.includes('reconcileDownloadQueue().catch(error => console.warn'), 'Persisted queue must be reconciled when the browser starts');
 assert.ok(background.includes('async function controlDownloadQueueItem(id, action)'), 'Manager must expose safe per-download controls');
 assert.ok(background.includes('async function cancelDownloadQueueItems(ids)'), 'Cancelling a grouped selection must update queue state in one batch');
+assert.ok(background.includes('function mutateDownloadQueue(mutator)'), 'Queue state changes must serialize the complete read-modify-write transaction');
+assert.ok(background.includes('return mutateDownloadQueue(current => {'), 'Progress/status updates must use the serialized queue mutation path');
+assert.ok(background.includes('const cancelled = await mutateDownloadQueue(current => {'), 'Batch cancellation must re-read current states atomically before marking items cancelled');
 assert.ok(background.includes("if (message.action === 'cancelDownloadQueueItems')"), 'Background must expose the atomic batch-cancel action');
 assert.ok(managerJs.includes("action:'cancelDownloadQueueItems',ids:eligible.map(task=>task.id)"), 'Manager must use one bulk request to cancel a group');
 assert.ok(managerJs.includes('|| runnerStopRequested'), 'A stopped ZIP writer must allow its in-flight item to be cancelled');
