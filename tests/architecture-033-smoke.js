@@ -158,7 +158,7 @@ assert.ok(background.includes('function mutateDownloadQueue(mutator)'), 'Queue s
 assert.ok(background.includes('return mutateDownloadQueue(current => {'), 'Progress/status updates must use the serialized queue mutation path');
 assert.ok(background.includes('const cancelled = await mutateDownloadQueue(current => {'), 'Batch cancellation must re-read current states atomically before marking items cancelled');
 assert.ok(background.includes("if (message.action === 'cancelDownloadQueueItems')"), 'Background must expose the atomic batch-cancel action');
-assert.ok(managerJs.includes("action:'cancelDownloadQueueItems',ids:eligible.map(task=>task.id)"), 'Manager must use one bulk request to cancel a group');
+assert.ok(!managerJs.includes("action:'cancelDownloadQueueItems'"), 'Manager UI must not expose individual cancel controls');
 assert.ok(managerJs.includes('|| runnerStopRequested'), 'A stopped ZIP writer must allow its in-flight item to be cancelled');
 assert.ok(background.includes("['completed', 'cancelled'].includes(current[index].status)"), 'Late popup updates must not overwrite completed or manager-cancelled tasks');
 for (const action of ['pauseDownloadQueueItem', 'resumeDownloadQueueItem', 'retryDownloadQueueItem', 'cancelDownloadQueueItem']) {
