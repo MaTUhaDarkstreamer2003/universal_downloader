@@ -375,6 +375,39 @@ async function removeDownloadQueueItems(ids) {
   return deleted;
 }
 
+async function cancelDownloadQueueItems(ids) {
+  const idSet = new Set((Array.isArray(ids) ? ids : []).filter(id => typeof id === 'string').slice(0, 5000));
+  if (!idSet.size) return {cancelled:0,errors:[]};
+  const items = await readDownloadQueue();
+  const downloadIds = new Set();
+  const targets = items.filter(item => idSet.has(item.id) && ['queued','processing','paused'].includes(item.status));
+  const errors = [];
+  for (const item of targets) {
+    if (!Number.isInteger(item.downloadId)) continue;
+    if (downloadIds.has(item.downloadId)) continue;
+    downloadIds.add(item.downloadId);
+    try {
+      const download = await findBrowserDownload(item.downloadId);
+      if (download?.state === 'in_progress') await runDownloadApi('cancel', item.downloadId);
+      else if (download?.state !== 'complete' && download?.state !== 'interrupted') {
+        errors.push('Browser download ' + item.downloadId + ' is no longer available.');
+      }
+    } catch (error) {
+      errors.push(String(error?.message || error));
+    }
+  }
+  let cancelled = 0;
+  for (const item of targets) {
+    if (Number.isInteger(item.downloadId) && errors.length) continue;
+    item.status = 'cancelled';
+    item.error = null;
+    item.updatedAt = Date.now();
+    cancelled++;
+  }
+  if (cancelled) await writeDownloadQueue(items);
+  return {cancelled,errors};
+}
+
 async function clearFinishedDownloadQueue() {
   const current = await readDownloadQueue();
   const next = current.filter(item => !['completed', 'failed', 'cancelled'].includes(item.status));
@@ -523,6 +556,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message.action === 'removeDownloadQueueItems') {
     removeDownloadQueueItems(message.ids).then(deleted => sendResponse({success:true,deleted})).catch(error => sendResponse({success:false,error:String(error)}));
+    return true;
+  }
+  if (message.action === 'cancelDownloadQueueItems') {
+    cancelDownloadQueueItems(message.ids).then(result => sendResponse({success:result.errors.length===0,...result})).catch(error => sendResponse({success:false,error:String(error),cancelled:0,errors:[String(error)]}));
     return true;
   }
   if (message.action === 'clearFinishedDownloadQueue') {
