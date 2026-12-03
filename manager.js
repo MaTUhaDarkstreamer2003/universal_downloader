@@ -341,7 +341,7 @@
     }
   }
   async function createQueueZipStagingFile() {
-    if(!navigator.storage?.getDirectory)return null;
+    if(!navigator.storage?.getDirectory)throw new Error('Safe ZIP creation requires browser OPFS temporary storage.');
     const root=await navigator.storage.getDirectory();
     const directory=await root.getDirectoryHandle('universal-downloader-staging',{create:true});
     const name=`queue-${crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random().toString(16).slice(2)}`}.zip`;
