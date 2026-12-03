@@ -20,6 +20,7 @@
   const activeControllers = new Map();
   let activeZipJob = null;
   const activeZipWritingIds = new Set();
+  const zipCrcCache = new WeakMap();
   let queueRefreshTimer = null;
   let queueRefreshInFlight = false;
   const notices = {
@@ -152,7 +153,7 @@
       throw new Error('Pixiv вернул неизвестный формат вместо изображения. Ответ не будет сохранён.');
     }
   }
-  async function fetchQueueSourceBlob(media, signal, onProgress = null) {
+  async function fetchQueueSourceBlob(media, signal, onProgress = null, calculateZipCrc = false) {
     let response = await fetch(media.url, {credentials:'omit',cache:'no-store',signal});
     if (!response.ok && (response.status === 403 || response.status === 404) && media.url.includes('pximg.net/img-original/')) {
       const alternate = media.url.endsWith('.jpg') ? '.png' : (media.url.endsWith('.png') ? '.jpg' : '');
@@ -166,6 +167,7 @@
       const chunks = [];
       let received = 0;
       let lastReported = 0;
+      let crc = 0xffffffff;
       try {
         while (true) {
           if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
@@ -173,6 +175,9 @@
           if (part.done) break;
           chunks.push(part.value);
           received += part.value.byteLength;
+          if (calculateZipCrc) {
+            for (let i=0;i<part.value.length;i++) crc=ZIP_CRC32_TABLE[(crc^part.value[i])&0xff]^(crc>>>8);
+          }
           if (total > 0 && onProgress) {
             const fraction = Math.min(1, received / total);
             if (fraction >= lastReported + 0.05 || fraction >= 1) {
@@ -186,6 +191,7 @@
         throw error;
       }
       source = new Blob(chunks, {type:response.headers.get('content-type') || ''});
+      if (calculateZipCrc) zipCrcCache.set(source,(crc^0xffffffff)>>>0);
       if (onProgress) await onProgress(1);
     } else {
       source = await response.blob();
@@ -195,7 +201,7 @@
     if (isPixivImageMedia(media)) await validatePixivImageBlob(source, response);
     return source;
   }
-  async function fetchTaskBlob(item, onFetchProgress = null) {
+  async function fetchTaskBlob(item, onFetchProgress = null, forZip = false) {
     const media = item.media || {url:item.url,type:item.type || 'image'};
     const settings = mediaSettingsFor(item);
     const ext = getFileExtension(media.url);
@@ -211,7 +217,7 @@
     const controller = new AbortController();
     activeControllers.set(item.id, controller);
     try {
-      const source = await fetchQueueSourceBlob(media, controller.signal, onFetchProgress);
+      const source = await fetchQueueSourceBlob(media, controller.signal, onFetchProgress, forZip);
       if (!shouldConvert) return source;
       if(isVideo){if(!globalThis.UDVideoProcessing?.convertVideoBlob)throw new Error('Video processing module is not loaded.');return await globalThis.UDVideoProcessing.convertVideoBlob(source,videoSettings,{shouldCancel:()=>controller.signal.aborted,onProgress:f=>patchTask(item.id,{progress:Math.min(94,Math.floor(25+f*69))})});}
       if(isGif){if(!globalThis.UDVideoProcessing?.convertGifBlob)throw new Error('Animated GIF processing module is not loaded.');return await globalThis.UDVideoProcessing.convertGifBlob(source,videoSettings,{shouldCancel:()=>controller.signal.aborted,onProgress:f=>patchTask(item.id,{progress:Math.min(94,Math.floor(25+f*69))})});}
@@ -344,7 +350,11 @@
         const nameBytes=encoder.encode(name);
         const dataLength=blob.size;
         const extra=buildZipUnicodeExtra(nameBytes);
-        const crc=await calculateBlobCrc32(blob,signal,fraction=>onProgress?.(0.25*fraction));
+        const cachedCrc=zipCrcCache.get(blob);
+        const crc=cachedCrc===undefined
+          ? await calculateBlobCrc32(blob,signal,fraction=>onProgress?.(0.25*fraction))
+          : cachedCrc;
+        if(cachedCrc!==undefined&&onProgress)await onProgress(0.25);
         if(job.cancelled||signal?.aborted)throw new Error('Queue stopped or item control requested.');
         if(onProgress)await onProgress(0.25);
         const date=new Date();
@@ -449,11 +459,11 @@
           if(!latest||latest.status!=='queued')continue;
           await patchTask(item.id,{status:'processing',progress:0,attempts:(item.attempts||0)+1,error:null,downloadId:null});
           await beginHistory(item);historyStarted=true;
-          const blob=await fetchTaskBlob(item, fraction => patchTask(item.id,{progress:Math.min(25,Math.floor(fraction*25))}));
+          const blob=await fetchTaskBlob(item, fraction => patchTask(item.id,{progress:Math.min(25,Math.floor(fraction*25))}), true);
           let sourceBlob=blob;
           if(!sourceBlob){
             const controller=new AbortController();activeControllers.set(item.id,controller);
-            try{sourceBlob=await fetchQueueSourceBlob(item.media || {url:item.url,type:item.type || 'image'},controller.signal,fraction=>patchTask(item.id,{progress:Math.min(25,Math.floor(fraction*25))}));}
+            try{sourceBlob=await fetchQueueSourceBlob(item.media || {url:item.url,type:item.type || 'image'},controller.signal,fraction=>patchTask(item.id,{progress:Math.min(25,Math.floor(fraction*25))}),true);}
             finally{activeControllers.delete(item.id);}
           }
           if(!sourceBlob?.size)throw new Error('Empty media response.');
@@ -664,12 +674,11 @@
       const paused = tasks.filter(task => task.status === 'paused');
       const failed = tasks.filter(task => task.status === 'failed');
       const removable = tasks.filter(task => ['queued','completed','failed','cancelled'].includes(task.status));
-      if (queued.length === count) buttons.push('<button class="secondary" data-batch-action="remove" data-batch-id="' + escapeHtml(group.id) + '">' + escapeHtml(labels.remove) + '</button>');
       if (processing.length || queued.length) buttons.push('<button class="secondary" data-batch-action="pause" data-batch-id="' + escapeHtml(group.id) + '">' + escapeHtml(labels.pause) + '</button>');
       if (paused.length) buttons.push('<button class="secondary" data-batch-action="resume" data-batch-id="' + escapeHtml(group.id) + '">' + escapeHtml(labels.resume) + '</button>');
       if (failed.length) buttons.push('<button class="secondary" data-batch-action="retry" data-batch-id="' + escapeHtml(group.id) + '">' + escapeHtml(labels.retry) + '</button>');
       if (processing.length || paused.length) buttons.push('<button class="secondary" data-batch-action="cancel" data-batch-id="' + escapeHtml(group.id) + '">' + escapeHtml(labels.cancel) + '</button>');
-      if (removable.length === count && queued.length !== count) buttons.push('<button class="secondary" data-batch-action="remove" data-batch-id="' + escapeHtml(group.id) + '">' + escapeHtml(labels.remove) + '</button>');
+      if (removable.length === count) buttons.push('<button class="secondary" data-batch-action="remove" data-batch-id="' + escapeHtml(group.id) + '">' + escapeHtml(labels.remove) + '</button>');
       const error = tasks.find(task => task.error)?.error;
       const statusText = group.counts.completed === count ? statusLabels.completed
         : (group.counts.processing && group.counts.failed
