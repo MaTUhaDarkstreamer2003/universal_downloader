@@ -380,6 +380,7 @@ async function cancelDownloadQueueItems(ids) {
   if (!idSet.size) return {cancelled:0,errors:[]};
   const items = await readDownloadQueue();
   const downloadIds = new Set();
+  const failedDownloadIds = new Set();
   const targets = items.filter(item => idSet.has(item.id) && ['queued','processing','paused'].includes(item.status));
   const errors = [];
   for (const item of targets) {
@@ -390,15 +391,17 @@ async function cancelDownloadQueueItems(ids) {
       const download = await findBrowserDownload(item.downloadId);
       if (download?.state === 'in_progress') await runDownloadApi('cancel', item.downloadId);
       else if (download?.state !== 'complete' && download?.state !== 'interrupted') {
+        failedDownloadIds.add(item.downloadId);
         errors.push('Browser download ' + item.downloadId + ' is no longer available.');
       }
     } catch (error) {
+      failedDownloadIds.add(item.downloadId);
       errors.push(String(error?.message || error));
     }
   }
   let cancelled = 0;
   for (const item of targets) {
-    if (Number.isInteger(item.downloadId) && errors.length) continue;
+    if (Number.isInteger(item.downloadId) && failedDownloadIds.has(item.downloadId)) continue;
     item.status = 'cancelled';
     item.error = null;
     item.updatedAt = Date.now();
