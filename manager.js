@@ -609,14 +609,14 @@
         zipPicker=Promise.resolve(pickerResult.handle || pickerResult);
       }
       const folderItems=initial.filter(item=>item.status==='queued'&&item.saveMode!=='zip');
-      let folderIndex=0;
+      const claimedFolderIds=new Set();
       const folderWorker=async()=>{
         while(!runnerStopRequested){
-          const index=folderIndex++;
-          if(index>=folderItems.length)return;
-          const latest=await getTaskNow(folderItems[index].id).catch(()=>null);
-          if(!latest||latest.status!=='queued')continue;
-          await processFolderTask(latest);
+          const current=await queueItemsNow();
+          const next=current.find(item=>item.status==='queued'&&item.saveMode!=='zip'&&!claimedFolderIds.has(item.id));
+          if(!next)return;
+          claimedFolderIds.add(next.id);
+          await processFolderTask(next);
         }
       };
       await Promise.all(Array.from({length:Math.min(4,folderItems.length)},()=>folderWorker()));
