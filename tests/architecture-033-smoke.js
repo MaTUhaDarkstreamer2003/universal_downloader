@@ -297,4 +297,15 @@ assert.ok(popupJs.includes('async function buildStoreZip(files, job = null)'));
 assert.ok(/if \(job\?\.cancelled\) throw cancelledError\(\);\s*const crc/.test(popupJs));
 assert.ok(popupJs.includes('await updateManagerTask(managerTask, { status: job.cancelled ? \'cancelled\' : \'failed\''));
 
+const zipStart = popupJs.indexOf('async function downloadAsZip(');
+const zipEnd = popupJs.indexOf('async function downloadAsZipLegacy(', zipStart);
+assert.ok(zipStart >= 0 && zipEnd > zipStart, 'Main ZIP download path must remain identifiable');
+const zipCode = popupJs.slice(zipStart, zipEnd);
+assert.ok(zipCode.includes('let writable = null;'), 'ZIP destination must not be opened before media is ready');
+assert.ok(zipCode.includes('async ensureWritable()'), 'ZIP writer must open its destination lazily');
+assert.ok(!zipCode.includes('const writable = await fileHandle.createWritable()'), 'ZIP writer must not eagerly create an empty destination');
+assert.ok(zipCode.indexOf('const crc = await calculateCrc32Async(blob);') < zipCode.indexOf('await this.ensureWritable();'), 'ZIP CRC must finish before the destination file is created');
+assert.ok(zipCode.indexOf("if (!successful.length) throw new Error('Не удалось загрузить ни одного медиа.')") < zipCode.indexOf('await zipWriter.finalize();'), 'An empty ZIP must never be finalized');
+assert.ok(zipCode.includes('if (writable) try { await writable.abort(); } catch {}'), 'Cancellation must roll back only an opened ZIP destination');
+
 console.log('0.33 smoke tests: PASS');
