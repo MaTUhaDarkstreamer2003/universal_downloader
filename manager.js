@@ -340,10 +340,19 @@
       activeRunnerIds.delete(item.id);
     }
   }
-  function buildQueueZipWriter(writable, job) {
+  function buildQueueZipWriter(createWritable, job) {
     const encoder = new TextEncoder();
     const writer = {
-      writer:writable,offset:0,centralParts:[],
+      writer:null,offset:0,centralParts:[],
+      async ensureWritable() {
+        if(job.cancelled)throw new Error('Queue stopped.');
+        if(!this.writer){
+          const candidate=await createWritable();
+          if(job.cancelled){try{await candidate.abort();}catch{}throw new Error('Queue stopped.');}
+          this.writer=candidate;
+        }
+        return this.writer;
+      },
       async writeBytes(data) { await this.writer.write(data); this.offset += data.byteLength; },
       async addFile(name,blob,signal=null,onProgress=null) {
         if (job.cancelled || signal?.aborted) throw new Error('Queue stopped or item control requested.');
@@ -357,6 +366,8 @@
         if(cachedCrc!==undefined&&onProgress)await onProgress(0.25);
         if(job.cancelled||signal?.aborted)throw new Error('Queue stopped or item control requested.');
         if(onProgress)await onProgress(0.25);
+        await this.ensureWritable();
+        if(job.cancelled||signal?.aborted)throw new Error('Queue stopped or item control requested.');
         const date=new Date();
         const time=(date.getHours()<<11)|(date.getMinutes()<<5)|Math.floor(date.getSeconds()/2);
         const dosDate=((date.getFullYear()-1980)<<9)|((date.getMonth()+1)<<5)|date.getDate();
@@ -442,7 +453,6 @@
     const pickerResult=await pickerPromise;
     if(pickerResult?.error)throw pickerResult.error;
     const handle=pickerResult?.handle || pickerResult;
-    let writable=null;
     let zipWriter=null;
     const job={cancelled:false};activeZipJob=job;
     const successful=[];
@@ -522,10 +532,7 @@
           activeRunnerIds.delete(item.id);
           break;
         }
-        if(!zipWriter){
-          writable=await handle.createWritable();
-          zipWriter=buildQueueZipWriter(writable,job);
-        }
+        if(!zipWriter)zipWriter=buildQueueZipWriter(()=>handle.createWritable(),job);
         let name=zipEntryName(item,includeRoot);
         if(usedZipNames.has(name)){
           const slash=name.lastIndexOf('/');const folder=slash>=0?name.slice(0,slash+1):'';const leaf=slash>=0?name.slice(slash+1):name;
@@ -577,7 +584,7 @@
       job.cancelled=true;
       for(const controller of activeControllers.values())controller.abort();
       if(pending.size)await Promise.allSettled(Array.from(pending.values()));
-      if(writable)try{await writable.abort();}catch{}
+      if(zipWriter?.writer)try{await zipWriter.writer.abort();}catch{}
       for(const entry of successful){
         const latest=await getTaskNow(entry.item.id).catch(()=>null);
         if(latest?.status==='processing')await patchTask(entry.item.id,{status:'queued',progress:0,downloadId:null});
