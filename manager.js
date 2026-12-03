@@ -101,22 +101,22 @@
     const media = item.media || {url:item.url,type:item.type || 'image'};
     const settings = mediaSettingsFor(item);
     let variant = 'original';
-    if (media.mediaKind === 'ugoira') variant = 'webm';
-    else if (media.type === 'video') {
-      const v=globalThis.UDVideoProcessing?.normalizeVideoSettings(item.settingsSnapshot?.video||{})||{format:'original',quality:85,maxWidth:0,maxHeight:0,maxFileSizeMB:0};
-      const hasVideoProcessing=v.format!=='original'||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0||v.quality!==85;
-      variant=[v.format,hasVideoProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
-    } else if (getFileExtension(media.url)==='gif') {
-      const v=globalThis.UDVideoProcessing?.normalizeVideoSettings(item.settingsSnapshot?.video||{})||{format:'original',quality:85,maxWidth:0,maxHeight:0,maxFileSizeMB:0};
-      const hasGifProcessing=(v.format!=='original'&&v.format!=='gif')||v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0||v.quality!==85;
+    if (media.mediaKind === 'ugoira') {
+      variant = 'webm';
+    } else if (getFileExtension(media.url) === 'gif') {
+      const v=globalThis.UDVideoProcessing?.normalizeVideoSettings(item.settingsSnapshot?.video||{})||{format:'original',quality:85,maxWidth:0,maxHeight:0,maxFileSizeMB:0,disableLimits:false};
+      const hasGifProcessing=(v.format!=='original'&&v.format!=='gif')||(!v.disableLimits&&(v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0||v.quality!==85));
       const gifOutputFormat=v.format==='gif'&&!hasGifProcessing?'original':v.format;
       variant=[gifOutputFormat,hasGifProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
-    }
-    else if (getFileExtension(media.url) !== 'gif' && (settings.format !== 'original' || settings.quality !== 92 || (!settings.disableLimits && (settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0)))) {
+    } else if (media.type === 'video') {
+      const v=globalThis.UDVideoProcessing?.normalizeVideoSettings(item.settingsSnapshot?.video||{})||{format:'original',quality:85,maxWidth:0,maxHeight:0,maxFileSizeMB:0,disableLimits:false};
+      const hasVideoProcessing=v.format!=='original'||(!v.disableLimits&&(v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0||v.quality!==85));
+      variant=[v.format,hasVideoProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
+    } else {
       variant = settings.format;
       const customQuality = !settings.disableLimits && settings.format !== 'png' && settings.quality !== 92;
-      if (customQuality || settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0) {
-        variant = [settings.format, customQuality ? 'q' + settings.quality : '', settings.maxWidth ? 'w' + settings.maxWidth : '', settings.maxHeight ? 'h' + settings.maxHeight : '', settings.maxFileSizeMB > 0 ? 's' + settings.maxFileSizeMB + 'mb' : ''].filter(Boolean).join('_');
+      if (customQuality || settings.maxWidth > 0 || settings.maxHeight > 0 || (settings.maxFileSizeMB > 0 && settings.format !== 'png')) {
+        variant = [settings.format, customQuality ? 'q' + settings.quality : '', settings.maxWidth ? 'w' + settings.maxWidth : '', settings.maxHeight ? 'h' + settings.maxHeight : '', settings.maxFileSizeMB > 0 && settings.format !== 'png' ? 's' + settings.maxFileSizeMB + 'mb' : ''].filter(Boolean).join('_');
       }
     }
     return {...media, sourceSite:item.sourceSite || media.sourceSite || '', variant};
@@ -250,6 +250,10 @@
     try {
       await historyAction('markHistoryResult', historyMediaFor(item), success, {filename:filename || null, error:error || null});
     } catch (historyError) { console.warn('[Universal Queue] History result could not be recorded:', historyError); }
+  }
+  async function cancelHistory(item) {
+    try { await historyAction('markHistoryCancelled', historyMediaFor(item)); }
+    catch (historyError) { console.warn('[Universal Queue] Cancelled history state could not be recorded:', historyError); }
   }
   function startBrowserDownload(url, filename, saveAs = false) {
     return new Promise((resolve, reject) => chrome.downloads.download({url,filename,saveAs,conflictAction:'uniquify'}, id => {
