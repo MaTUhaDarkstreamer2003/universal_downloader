@@ -340,6 +340,26 @@
       activeRunnerIds.delete(item.id);
     }
   }
+  async function createQueueZipStagingFile() {
+    if(!navigator.storage?.getDirectory)return null;
+    const root=await navigator.storage.getDirectory();
+    const directory=await root.getDirectoryHandle('universal-downloader-staging',{create:true});
+    const name=`queue-${crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random().toString(16).slice(2)}`}.zip`;
+    const handle=await directory.getFileHandle(name,{create:true});
+    return {directory,name,handle};
+  }
+  async function removeQueueZipStagingFile(stagingFile) {
+    try{await stagingFile.directory.removeEntry(stagingFile.name);}catch(error){console.warn('[Universal Queue] Could not remove temporary ZIP:',error);}
+  }
+  async function commitQueueStagedZip(stagingHandle,destinationHandle) {
+    const sourceFile=await stagingHandle.getFile();
+    const reader=sourceFile.stream().getReader();
+    const destination=await destinationHandle.createWritable();
+    try{
+      while(true){const part=await reader.read();if(part.done)break;await destination.write(part.value);}
+      await destination.close();
+    }catch(error){try{await reader.cancel();}catch{}try{await destination.abort();}catch{}throw error;}
+  }
   function buildQueueZipWriter(createWritable, job) {
     const encoder = new TextEncoder();
     const writer = {
@@ -454,6 +474,7 @@
     if(pickerResult?.error)throw pickerResult.error;
     const handle=pickerResult?.handle || pickerResult;
     let zipWriter=null;
+    let stagingFile=null;
     const job={cancelled:false};activeZipJob=job;
     const successful=[];
     const usedZipNames=new Set();
@@ -532,7 +553,10 @@
           activeRunnerIds.delete(item.id);
           break;
         }
-        if(!zipWriter)zipWriter=buildQueueZipWriter(()=>handle.createWritable(),job);
+        if(!zipWriter){
+          stagingFile=await createQueueZipStagingFile();
+          zipWriter=buildQueueZipWriter(()=>(stagingFile?.handle||handle).createWritable(),job);
+        }
         let name=zipEntryName(item,includeRoot);
         if(usedZipNames.has(name)){
           const slash=name.lastIndexOf('/');const folder=slash>=0?name.slice(0,slash+1):'';const leaf=slash>=0?name.slice(slash+1):name;
@@ -570,6 +594,8 @@
       if(!zipWriter)return;
       if(!successful.length||runnerStopRequested||job.cancelled)throw new Error('ZIP creation was stopped or no files could be added.');
       await zipWriter.finalize();
+      if(runnerStopRequested||job.cancelled)throw new Error('ZIP creation was stopped before saving.');
+      if(stagingFile)await commitQueueStagedZip(stagingFile.handle,handle);
       for(const entry of successful){
         const state=await getTaskNow(entry.item.id);
         if(state?.status==='cancelled'){
@@ -593,6 +619,7 @@
       if(!runnerStopRequested&&!error?.queueZipControl)throw error;
     } finally {
       if(pending.size)await Promise.allSettled(Array.from(pending.values()));
+      if(stagingFile)await removeQueueZipStagingFile(stagingFile);
       activeZipJob=null;
     }
   }
