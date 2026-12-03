@@ -2829,7 +2829,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function createZipStagingFile() {
-    if (!navigator.storage?.getDirectory) return null;
+    if (!navigator.storage?.getDirectory) throw new Error('Безопасное создание ZIP недоступно: браузер не поддерживает временное хранилище OPFS.');
     const root = await navigator.storage.getDirectory();
     const directory = await root.getDirectoryHandle('universal-downloader-staging', { create: true });
     const name = `archive-${crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`}.zip`;
