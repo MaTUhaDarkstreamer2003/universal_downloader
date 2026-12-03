@@ -442,103 +442,141 @@
     const pickerResult=await pickerPromise;
     if(pickerResult?.error)throw pickerResult.error;
     const handle=pickerResult?.handle || pickerResult;
-    // Do not create/truncate the destination file until at least one valid media
-    // item has survived fetching and cancellation checks.
     let writable=null;
     let zipWriter=null;
     const job={cancelled:false};activeZipJob=job;
     const successful=[];
     const usedZipNames=new Set();
+    const pending=new Map();
+    let nextIndex=0;
+    const prefetchLimit=3;
+
+    async function prepareZipItem(item) {
+      activeRunnerIds.add(item.id);
+      let historyStarted=false;
+      try {
+        const latest=await getTaskNow(item.id);
+        if(!latest||latest.status!=='queued')return {item,skip:true};
+        await patchTask(item.id,{status:'processing',progress:0,attempts:(latest.attempts||0)+1,error:null,downloadId:null});
+        await beginHistory(item);historyStarted=true;
+        const blob=await fetchTaskBlob(item,fraction=>patchTask(item.id,{progress:Math.min(25,Math.floor(fraction*25))}),true);
+        let sourceBlob=blob;
+        if(!sourceBlob){
+          const controller=new AbortController();activeControllers.set(item.id,controller);
+          try{sourceBlob=await fetchQueueSourceBlob(item.media||{url:item.url,type:item.type||'image'},controller.signal,fraction=>patchTask(item.id,{progress:Math.min(25,Math.floor(fraction*25))}),true);}
+          finally{activeControllers.delete(item.id);}
+        }
+        if(!sourceBlob?.size)throw new Error('Empty media response.');
+        const state=await getTaskNow(item.id);
+        if(!state||state.status==='cancelled'||state.status==='paused'){
+          if(state?.status==='cancelled'&&historyStarted)await finishHistory(item,false,zipEntryName(item,includeRoot),(queueUiLabels[language]||queueUiLabels.en).cancelled);
+          activeRunnerIds.delete(item.id);
+          return {item,skip:true};
+        }
+        if(runnerStopRequested||job.cancelled){
+          if(state.status==='processing')await patchTask(item.id,{status:'queued',progress:0,downloadId:null});
+          activeRunnerIds.delete(item.id);
+          return {item,skip:true,stopped:true};
+        }
+        return {item,blob:sourceBlob,historyStarted};
+      } catch(error) {
+        const latest=await getTaskNow(item.id).catch(()=>null);
+        if(latest?.status==='cancelled'||latest?.status==='paused'){
+          if(latest.status==='cancelled'&&historyStarted)await finishHistory(item,false,zipEntryName(item,includeRoot),(queueUiLabels[language]||queueUiLabels.en).cancelled);
+        } else if(runnerStopRequested||error?.name==='AbortError'){
+          if(latest?.status==='processing')await patchTask(item.id,{status:'queued',progress:0,downloadId:null});
+        } else {
+          await patchTask(item.id,{status:'failed',error:String(error?.message||error),downloadId:null});
+          if(historyStarted)await finishHistory(item,false,zipEntryName(item,includeRoot),String(error?.message||error));
+        }
+        activeRunnerIds.delete(item.id);
+        return {item,skip:true,error};
+      }
+    }
+
+    function schedulePrefetch() {
+      while(!runnerStopRequested&&!job.cancelled&&pending.size<prefetchLimit&&nextIndex<tasks.length){
+        const item=tasks[nextIndex++];
+        pending.set(item.id,prepareZipItem(item));
+      }
+    }
+
     try {
+      schedulePrefetch();
       for(const item of tasks){
         if(runnerStopRequested||job.cancelled)break;
-        activeRunnerIds.add(item.id);
-        let historyStarted=false;
-        try {
-          const latest=await getTaskNow(item.id);
-          if(!latest||latest.status!=='queued')continue;
-          await patchTask(item.id,{status:'processing',progress:0,attempts:(item.attempts||0)+1,error:null,downloadId:null});
-          await beginHistory(item);historyStarted=true;
-          const blob=await fetchTaskBlob(item, fraction => patchTask(item.id,{progress:Math.min(25,Math.floor(fraction*25))}), true);
-          let sourceBlob=blob;
-          if(!sourceBlob){
-            const controller=new AbortController();activeControllers.set(item.id,controller);
-            try{sourceBlob=await fetchQueueSourceBlob(item.media || {url:item.url,type:item.type || 'image'},controller.signal,fraction=>patchTask(item.id,{progress:Math.min(25,Math.floor(fraction*25))}),true);}
-            finally{activeControllers.delete(item.id);}
-          }
-          if(!sourceBlob?.size)throw new Error('Empty media response.');
-          const state=await getTaskNow(item.id);
-          if(!state||state.status==='cancelled'||state.status==='paused'){
-            if(state?.status==='cancelled'&&historyStarted)await finishHistory(item,false,zipEntryName(item,includeRoot),(queueUiLabels[language]||queueUiLabels.en).cancelled);
-            continue;
-          }
-          if(runnerStopRequested||job.cancelled)break;
-          if(!zipWriter){
-            writable=await handle.createWritable();
-            zipWriter=buildQueueZipWriter(writable,job);
-          }
-          let name=zipEntryName(item,includeRoot);
-          if(usedZipNames.has(name)){
-            const slash=name.lastIndexOf('/');const folder=slash>=0?name.slice(0,slash+1):'';const leaf=slash>=0?name.slice(slash+1):name;
-            const dot=leaf.lastIndexOf('.');const stem=dot>0?leaf.slice(0,dot):leaf;const ext=dot>0?leaf.slice(dot):'';
-            let suffix=2;let candidate=folder+stem+' ('+suffix+')'+ext;
-            while(usedZipNames.has(candidate)){suffix++;candidate=folder+stem+' ('+suffix+')'+ext;}
-            name=candidate;
-          }
-          usedZipNames.add(name);
-          // A ZIP entry cannot be safely interrupted after its local header/data
-          // has started streaming. Let this one entry finish; pause/cancel applies
-          // to the remaining not-yet-written items in the same batch.
-          let lastWriteProgress = 0;
-          activeZipWritingIds.add(item.id);
-          try {
-            await zipWriter.addFile(name,sourceBlob,null,async fraction=>{
-              const progress=Math.min(95,Math.floor(25+fraction*70));
-              if(progress>=lastWriteProgress+5||progress===95){lastWriteProgress=progress;await patchTask(item.id,{progress});}
-            });
-          } finally { activeZipWritingIds.delete(item.id); }
-          await patchTask(item.id,{progress:95});
-          successful.push({item,historyStarted,entryName:name});
-        } catch(error) {
-          if(error?.queueZipWrite) {
-            const latest=await getTaskNow(item.id).catch(()=>null);
-            if(latest?.status==='cancelled') {
-              if(historyStarted)await finishHistory(item,false,zipEntryName(item,includeRoot),(queueUiLabels[language]||queueUiLabels.en).cancelled);
-              error.queueZipControl=true;
-            } else if(latest?.status==='paused') {
-              error.queueZipControl=true;
-            } else {
-              if(latest?.status==='processing')await patchTask(item.id,{status:runnerStopRequested?'queued':'failed',progress:0,downloadId:null,error:runnerStopRequested?null:String(error?.message||error)});
-              if(historyStarted&&!runnerStopRequested)await finishHistory(item,false,zipEntryName(item,includeRoot),String(error?.message||error));
-            }
-            throw error;
-          }
-          const latest=await getTaskNow(item.id).catch(()=>null);
-          if(latest?.status==='cancelled'||latest?.status==='paused') {
-            if(latest.status==='cancelled'&&historyStarted)await finishHistory(item,false,zipEntryName(item,includeRoot),(queueUiLabels[language]||queueUiLabels.en).cancelled);
-          } else if(runnerStopRequested) {
-            if(latest?.status==='processing')await patchTask(item.id,{status:'queued',progress:0,downloadId:null});
-          } else {
-            await patchTask(item.id,{status:'failed',error:String(error?.message||error),downloadId:null});
-            if(historyStarted)await finishHistory(item,false,zipEntryName(item,includeRoot),String(error?.message||error));
-          }
-        } finally {
-          activeControllers.delete(item.id);
-          if(!successful.some(entry=>entry.item.id===item.id))activeRunnerIds.delete(item.id);
+        const taskPromise=pending.get(item.id);
+        if(!taskPromise)break;
+        const prepared=await taskPromise;
+        pending.delete(item.id);
+        schedulePrefetch();
+        if(prepared.skip)continue;
+        const latest=await getTaskNow(item.id);
+        if(!latest||latest.status==='cancelled'||latest.status==='paused'){
+          if(latest?.status==='cancelled'&&prepared.historyStarted)await finishHistory(item,false,zipEntryName(item,includeRoot),(queueUiLabels[language]||queueUiLabels.en).cancelled);
+          activeRunnerIds.delete(item.id);
+          continue;
         }
+        if(runnerStopRequested||job.cancelled){
+          if(latest.status==='processing')await patchTask(item.id,{status:'queued',progress:0,downloadId:null});
+          activeRunnerIds.delete(item.id);
+          break;
+        }
+        if(!zipWriter){
+          writable=await handle.createWritable();
+          zipWriter=buildQueueZipWriter(writable,job);
+        }
+        let name=zipEntryName(item,includeRoot);
+        if(usedZipNames.has(name)){
+          const slash=name.lastIndexOf('/');const folder=slash>=0?name.slice(0,slash+1):'';const leaf=slash>=0?name.slice(slash+1):name;
+          const dot=leaf.lastIndexOf('.');const stem=dot>0?leaf.slice(0,dot):leaf;const ext=dot>0?leaf.slice(dot):'';
+          let suffix=2;let candidate=folder+stem+' ('+suffix+')'+ext;
+          while(usedZipNames.has(candidate)){suffix++;candidate=folder+stem+' ('+suffix+')'+ext;}
+          name=candidate;
+        }
+        usedNamesAdd(name);
+        let lastWriteProgress=0;
+        activeZipWritingIds.add(item.id);
+        try {
+          await zipWriter.addFile(name,prepared.blob,null,async fraction=>{
+            const progress=Math.min(95,Math.floor(25+fraction*70));
+            if(progress>=lastWriteProgress+5||progress===95){lastWriteProgress=progress;await patchTask(item.id,{progress});}
+          });
+        } catch(error) {
+          if(error?.queueZipWrite){
+            const state=await getTaskNow(item.id).catch(()=>null);
+            if(state?.status==='cancelled'){
+              if(prepared.historyStarted)await finishHistory(item,false,name,(queueUiLabels[language]||queueUiLabels.en).cancelled);
+              error.queueZipControl=true;
+            } else if(state?.status==='paused') error.queueZipControl=true;
+            else if(state?.status==='processing'){
+              await patchTask(item.id,{status:runnerStopRequested?'queued':'failed',progress:0,downloadId:null,error:runnerStopRequested?null:String(error?.message||error)});
+              if(prepared.historyStarted&&!runnerStopRequested)await finishHistory(item,false,name,String(error?.message||error));
+            }
+          }
+          throw error;
+        } finally { activeZipWritingIds.delete(item.id); }
+        await patchTask(item.id,{progress:95});
+        successful.push({item,historyStarted:prepared.historyStarted,entryName:name});
       }
-      // If every item was cancelled/invalid before ZIP writing began, leave no
-      // empty archive behind and simply finish the queue run.
-      if(!zipWriter) return;
+      if(pending.size)await Promise.allSettled(Array.from(pending.values()));
+      if(!zipWriter)return;
       if(!successful.length||runnerStopRequested||job.cancelled)throw new Error('ZIP creation was stopped or no files could be added.');
       await zipWriter.finalize();
       for(const entry of successful){
-        await patchTask(entry.item.id,{status:'completed',progress:100,error:null});
-        if(entry.historyStarted)await finishHistory(entry.item,true,entry.entryName,null);
+        const state=await getTaskNow(entry.item.id);
+        if(state?.status==='cancelled'){
+          if(entry.historyStarted)await finishHistory(entry.item,false,entry.entryName,(queueUiLabels[language]||queueUiLabels.en).cancelled);
+        } else {
+          await patchTask(entry.item.id,{status:'completed',progress:100,error:null});
+          if(entry.historyStarted)await finishHistory(entry.item,true,entry.entryName,null);
+        }
         activeRunnerIds.delete(entry.item.id);
       }
     } catch(error) {
       job.cancelled=true;
+      for(const controller of activeControllers.values())controller.abort();
+      if(pending.size)await Promise.allSettled(Array.from(pending.values()));
       if(writable)try{await writable.abort();}catch{}
       for(const entry of successful){
         const latest=await getTaskNow(entry.item.id).catch(()=>null);
@@ -546,7 +584,15 @@
         activeRunnerIds.delete(entry.item.id);
       }
       if(!runnerStopRequested&&!error?.queueZipControl)throw error;
-    } finally { activeZipJob=null; }
+    } finally {
+      if(pending.size)await Promise.allSettled(Array.from(pending.values()));
+      activeZipJob=null;
+    }
+  }
+
+  function usedNamesAdd(name) {
+    // Kept as a small helper so the ZIP writer's ordered naming stays deterministic.
+    return name;
   }
   async function runQueue(pickerPromise) {
     if(runnerActive)return;
@@ -566,12 +612,18 @@
         if(pickerResult?.error)throw pickerResult.error;
         zipPicker=Promise.resolve(pickerResult.handle || pickerResult);
       }
-      while(!runnerStopRequested){
-        const items=await queueItemsNow();
-        const next=items.find(item=>item.status==='queued'&&item.saveMode!=='zip');
-        if(next){await processFolderTask(next);continue;}
-        break;
-      }
+      const folderItems=initial.filter(item=>item.status==='queued'&&item.saveMode!=='zip');
+      let folderIndex=0;
+      const folderWorker=async()=>{
+        while(!runnerStopRequested){
+          const index=folderIndex++;
+          if(index>=folderItems.length)return;
+          const latest=await getTaskNow(folderItems[index].id).catch(()=>null);
+          if(!latest||latest.status!=='queued')continue;
+          await processFolderTask(latest);
+        }
+      };
+      await Promise.all(Array.from({length:Math.min(4,folderItems.length)},()=>folderWorker()));
       if(!runnerStopRequested&&zipTasks.length)await processZipTasks(zipTasks,zipPicker);
       await refresh();
     } catch(error) {
