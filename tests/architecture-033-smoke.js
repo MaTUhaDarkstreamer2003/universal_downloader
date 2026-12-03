@@ -311,6 +311,7 @@ assert.ok(zipCode.includes('stagingFile = await createZipStagingFile();'), 'Main
 assert.ok(zipCode.includes('if (stagingFile) await commitStagedZip(stagingFile.handle, fileHandle);'), 'Main ZIP destination must be written only after staging archive finalizes');
 assert.ok(zipCode.includes('await removeZipStagingFile(stagingFile)'), 'Main ZIP staging file must be removed after success or cancellation');
 assert.ok(popupJs.includes('async function commitStagedZip(stagingHandle, destinationHandle)'), 'Main ZIP must stream staged data into the selected file');
+assert.ok(popupJs.includes('браузер не поддерживает временное хранилище OPFS'), 'Main ZIP must fail safely instead of writing directly when OPFS is unavailable');
 assert.ok(zipCode.includes('successfulHistory.push({ media: outputMedia, filename: name })'), 'ZIP history must retain media until the archive is committed');
 assert.ok(zipCode.indexOf('await zipWriter.finalize();') < zipCode.indexOf('await markHistoryResult(entry.media, true'), 'ZIP media must be marked downloaded only after the archive is committed');
 assert.ok(zipCode.includes('await markHistoryCancelled(entry.media)'), 'Cancelling ZIP creation must not leave temporary entries marked as downloaded');
@@ -324,6 +325,7 @@ assert.ok(queueZipCode.indexOf('const crc=cachedCrc===undefined') < queueZipCode
 assert.ok(managerJs.includes('buildQueueZipWriter(()=>(stagingFile?.handle||handle).createWritable(),job)'), 'Queue runner must write to the staging file before the selected destination');
 assert.ok(managerJs.includes('if(stagingFile)await commitQueueStagedZip(stagingFile.handle,handle);'), 'Queue ZIP destination must be committed only after archive finalization');
 assert.ok(managerJs.includes('async function createQueueZipStagingFile()'), 'Queue ZIP must create an OPFS staging file');
+assert.ok(managerJs.includes('Safe ZIP creation requires browser OPFS temporary storage.'), 'Queue ZIP must fail safely instead of writing directly when OPFS is unavailable');
 assert.ok(managerJs.includes('async function commitQueueStagedZip(stagingHandle,destinationHandle)'), 'Queue ZIP must stream the staged archive into the selected file');
 assert.ok(!managerJs.includes('writable=await handle.createWritable();'), 'Queue runner must not eagerly create an empty ZIP');
 assert.ok(managerJs.includes('if(zipWriter?.writer)try{await zipWriter.writer.abort();}catch{}'), 'Queue cancellation must roll back only an opened ZIP destination');
