@@ -2565,11 +2565,26 @@ document.addEventListener('DOMContentLoaded', () => {
       throw new Error('Не удалось получить доступ к файловой системе для сохранения ZIP.');
     }
 
-    const writable = await fileHandle.createWritable();
+    // Do not create/truncate the destination file until the first media blob is ready.
+    // Cancelling during fetch/CRC must not leave an empty ZIP behind.
+    let writable = null;
     
     // AsyncZipWriter implementation for streaming to disk
     const zipWriter = {
-      writer: writable,
+      writer: null,
+      async ensureWritable() {
+        if (job.cancelled) throw cancelledError();
+        if (!this.writer) {
+          const candidate = await fileHandle.createWritable();
+          if (job.cancelled) {
+            try { await candidate.abort(); } catch {}
+            throw cancelledError();
+          }
+          writable = candidate;
+          this.writer = candidate;
+        }
+        return this.writer;
+      },
       offset: 0,
       centralParts: [],
       encoder: new TextEncoder(),
@@ -2583,6 +2598,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const dataLength = blob.size;
         const unicodePathExtra = buildUnicodePathExtra(nameBytes);
         const crc = await calculateCrc32Async(blob);
+        if (job.cancelled) throw cancelledError();
+        await this.ensureWritable();
+        if (job.cancelled) throw cancelledError();
         
         const now = new Date();
         const dosTime = toDosTime(now);
@@ -2777,17 +2795,13 @@ document.addEventListener('DOMContentLoaded', () => {
       if (statusDiv) statusDiv.textContent = '📦 Завершение записи ZIP...';
       await writePromise; // wait for all pending writes
       if (job.cancelled) throw cancelledError();
+      if (!successful.length) throw new Error('Не удалось загрузить ни одного медиа.');
       await zipWriter.finalize();
 
     } catch (err) {
       await updateManagerTask(managerTask, { status: job.cancelled ? 'cancelled' : 'failed', error: String(err?.message || err) });
-      try { await writable.abort(); } catch {} // Cleanup if aborted
+      if (writable) try { await writable.abort(); } catch {} // Roll back the uncommitted archive
       throw err;
-    }
-
-    if (!successful.length) {
-      await updateManagerTask(managerTask, { status: 'failed', error: 'Не удалось загрузить ни одного медиа.' });
-      throw new Error('Не удалось загрузить ни одного медиа.');
     }
 
     await updateManagerTask(managerTask, { status: 'completed', progress: 100, error: null });
