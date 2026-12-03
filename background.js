@@ -122,6 +122,32 @@ async function markHistoryAttempt(media) {
   }]);
 }
 
+async function markHistoryCancelled(media) {
+  media = globalThis.UDMedia.normalizeItem(media) || media;
+  const key = canonicalHistoryKey(media?.url, media?.type, media?.variant);
+  if (!key) return;
+  const db = await openHistoryDb();
+  const previous = await new Promise((resolve, reject) => {
+    const tx = db.transaction(HISTORY_STORE, 'readonly');
+    const request = tx.objectStore(HISTORY_STORE).get(key);
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error);
+  });
+  if (previous?.status === 'success') return;
+  const now = Date.now();
+  await putHistoryRecords([{
+    ...(previous || {}),
+    key, url: media.url, type: media.type || 'image', variant: media.variant || 'original',
+    pinId: media.pinId || previous?.pinId || null, pinUrl: media.pinUrl || previous?.pinUrl || null,
+    sourceSite: media.sourceSite || previous?.sourceSite || null,
+    title: media.title || previous?.title || null,
+    status: 'cancelled', attempts: Number(previous?.attempts || 1),
+    updatedAt: now, lastAttemptAt: previous?.lastAttemptAt || now,
+    lastError: null, downloadedAt: previous?.downloadedAt || null,
+    filename: previous?.filename || null
+  }]);
+}
+
 async function markHistoryResult(media, success, extra = {}) {
   media = globalThis.UDMedia.normalizeItem(media) || media;
   const key = canonicalHistoryKey(media?.url, media?.type, media?.variant);
@@ -540,6 +566,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message.action === 'markHistoryResult') {
     markHistoryResult(message.media, Boolean(message.success), message).then(() => sendResponse({ success: true })).catch(error => sendResponse({ success: false, error: String(error) }));
+    return true;
+  }
+  if (message.action === 'markHistoryCancelled') {
+    markHistoryCancelled(message.media).then(() => sendResponse({ success: true })).catch(error => sendResponse({ success: false, error: String(error) }));
     return true;
   }
 
