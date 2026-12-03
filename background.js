@@ -193,6 +193,20 @@ function writeDownloadQueue(items) {
   });
 }
 
+// Serialize queue read-modify-write operations, not only the final storage.set.
+// Otherwise a progress update that read an old snapshot can overwrite a cancel.
+let downloadQueueMutation = Promise.resolve();
+function mutateDownloadQueue(mutator) {
+  const operation = downloadQueueMutation.catch(() => {}).then(async () => {
+    const current = await readDownloadQueue();
+    const result = await mutator(current);
+    if (result?.changed) await writeDownloadQueue(result.items || current);
+    return result?.value;
+  });
+  downloadQueueMutation = operation.then(() => undefined, () => undefined);
+  return operation;
+}
+
 function makeQueueId() {
   return globalThis.crypto?.randomUUID?.() || `ud-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
@@ -344,18 +358,19 @@ function normalizeQueueUrl(value) {
 }
 
 async function updateDownloadQueueItem(id, patch) {
-  const current = await readDownloadQueue();
-  const index = current.findIndex(item => item.id === id);
-  if (index < 0) return null;
-  const allowed = ['status', 'progress', 'downloadId', 'attempts', 'error', 'filename', 'canResume'];
-  for (const key of allowed) {
-    if (!Object.prototype.hasOwnProperty.call(patch || {}, key)) continue;
-    if (key === 'status' && (['completed', 'cancelled'].includes(current[index].status) || (current[index].status === 'paused' && patch.status === 'processing'))) continue;
-    current[index][key] = patch[key];
-  }
-  current[index].updatedAt = Date.now();
-  await writeDownloadQueue(current);
-  return current[index];
+  return mutateDownloadQueue(current => {
+    const index = current.findIndex(item => item.id === id);
+    if (index < 0) return {value:null,changed:false};
+    const allowed = ['status', 'progress', 'downloadId', 'attempts', 'error', 'filename', 'canResume'];
+    let changed = false;
+    for (const key of allowed) {
+      if (!Object.prototype.hasOwnProperty.call(patch || {}, key)) continue;
+      if (key === 'status' && (['completed', 'cancelled'].includes(current[index].status) || (current[index].status === 'paused' && patch.status === 'processing'))) continue;
+      current[index][key] = patch[key]; changed = true;
+    }
+    if (changed) current[index].updatedAt = Date.now();
+    return {value:current[index],changed};
+  });
 }
 
 async function removeDownloadQueueItem(id) {
@@ -368,11 +383,10 @@ async function removeDownloadQueueItem(id) {
 async function removeDownloadQueueItems(ids) {
   const idSet = new Set((Array.isArray(ids) ? ids : []).filter(id => typeof id === 'string').slice(0, 5000));
   if (!idSet.size) return 0;
-  const current = await readDownloadQueue();
-  const next = current.filter(item => !(idSet.has(item.id) && ['queued','completed','failed','cancelled'].includes(item.status)));
-  const deleted = current.length - next.length;
-  if (deleted) await writeDownloadQueue(next);
-  return deleted;
+  return mutateDownloadQueue(current => {
+    const next = current.filter(item => !(idSet.has(item.id) && ['queued','completed','failed','cancelled'].includes(item.status)));
+    return {value:current.length-next.length,changed:next.length!==current.length,items:next};
+  });
 }
 
 async function cancelDownloadQueueItems(ids) {
@@ -399,16 +413,16 @@ async function cancelDownloadQueueItems(ids) {
       errors.push(String(error?.message || error));
     }
   }
-  let cancelled = 0;
-  for (const item of targets) {
-    if (Number.isInteger(item.downloadId) && failedDownloadIds.has(item.downloadId)) continue;
-    item.status = 'cancelled';
-    item.error = null;
-    item.updatedAt = Date.now();
-    cancelled++;
-  }
-  if (cancelled) await writeDownloadQueue(items);
-  return {cancelled,errors};
+  const cancelled = await mutateDownloadQueue(current => {
+    let count = 0;
+    for (const item of current) {
+      if (!idSet.has(item.id) || !['queued','processing','paused'].includes(item.status)) continue;
+      if (Number.isInteger(item.downloadId) && failedDownloadIds.has(item.downloadId)) continue;
+      item.status = 'cancelled'; item.error = null; item.updatedAt = Date.now(); count++;
+    }
+    return {value:count,changed:count>0};
+  });
+  return {cancelled:cancelled||0,errors};
 }
 
 async function clearFinishedDownloadQueue() {
