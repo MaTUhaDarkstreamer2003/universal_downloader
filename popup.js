@@ -2535,6 +2535,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const managerTask = await registerManagerTask({ filename: zipFilename, title: zipFilename, type: 'other', sourceSite: 'archive' });
     await updateManagerTask(managerTask, { status: 'processing', progress: 0 });
     const successful = [];
+    const successfulHistory = [];
     let completed = 0;
     const startingNumbers = new Map();
     const folderIndices = new Map();
@@ -2769,8 +2770,8 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             successful.push(pin);
+            successfulHistory.push({ media: outputMedia, filename: name });
             addLog(`📦 ${name}`);
-            await markHistoryResult(outputMedia, true, { filename: name });
 
           } catch (err) {
             if (err && err.name === 'PBD_CANCELLED') {
@@ -2799,11 +2800,23 @@ document.addEventListener('DOMContentLoaded', () => {
       await zipWriter.finalize();
 
     } catch (err) {
-      await updateManagerTask(managerTask, { status: job.cancelled ? 'cancelled' : 'failed', error: String(err?.message || err) });
+      const historyError = String(err?.message || err);
+      for (const entry of successfulHistory) {
+        try {
+          if (job.cancelled || err?.name === 'PBD_CANCELLED') await markHistoryCancelled(entry.media);
+          else await markHistoryResult(entry.media, false, { error: historyError });
+        } catch (historyErr) { console.warn('[Universal] Could not roll back ZIP history:', historyErr); }
+      }
+      await updateManagerTask(managerTask, { status: job.cancelled ? 'cancelled' : 'failed', error: historyError });
       if (writable) try { await writable.abort(); } catch {} // Roll back the uncommitted archive
       throw err;
     }
 
+    // A media item is downloaded only after the complete ZIP has been committed.
+    for (const entry of successfulHistory) {
+      try { await markHistoryResult(entry.media, true, { filename: entry.filename }); }
+      catch (historyErr) { console.warn('[Universal] Could not finalize ZIP history:', historyErr); }
+    }
     await updateManagerTask(managerTask, { status: 'completed', progress: 100, error: null });
     return successful;
   }
