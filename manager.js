@@ -297,14 +297,14 @@
       const state = await getTaskNow(item.id);
       if (!state || state.status === 'paused') return;
       if (state.status === 'cancelled') {
-        if (historyStarted) await finishHistory(item,false,item.filename,(queueUiLabels[language] || queueUiLabels.en).cancelled);
+        if (historyStarted) await cancelHistory(item);
         return;
       }
       const blob = await fetchTaskBlob(item, fraction => patchTask(item.id,{progress:Math.min(25,Math.floor(fraction*25))}));
       const latest = await getTaskNow(item.id);
       if (!latest || latest.status === 'paused') return;
       if (latest.status === 'cancelled') {
-        if (historyStarted) await finishHistory(item,false,item.filename,(queueUiLabels[language] || queueUiLabels.en).cancelled);
+        if (historyStarted) await cancelHistory(item);
         return;
       }
       let url = item.url;
@@ -312,7 +312,7 @@
       const beforeHandoff = await getTaskNow(item.id);
       if (!beforeHandoff || beforeHandoff.status === 'paused') return;
       if (beforeHandoff.status === 'cancelled') {
-        if (historyStarted) await finishHistory(item,false,item.filename,(queueUiLabels[language] || queueUiLabels.en).cancelled);
+        if (historyStarted) await cancelHistory(item);
         return;
       }
       const downloadId = await startBrowserDownload(url,item.filename,false);
@@ -321,7 +321,7 @@
       if (handedOff?.status === 'paused') await send({action:'pauseDownloadQueueItem',id:item.id});
       if (handedOff?.status === 'cancelled') {
         await send({action:'cancelDownloadQueueItem',id:item.id});
-        if (historyStarted) await finishHistory(item,false,item.filename,(queueUiLabels[language] || queueUiLabels.en).cancelled);
+        if (historyStarted) await cancelHistory(item);
         return;
       }
       const browserResult = await waitForBrowserDownload(downloadId,item.id);
@@ -333,6 +333,7 @@
       if (latest?.status === 'cancelled' || latest?.status === 'paused') {
         if (latest.status === 'cancelled' && historyStarted) await finishHistory(item,false,item.filename,(queueUiLabels[language] || queueUiLabels.en).cancelled);
       } else if (runnerStopRequested || error?.name === 'AbortError') {
+        if (historyStarted) await cancelHistory(item);
         if (latest?.status === 'processing') await patchTask(item.id,{status:'queued',progress:0,downloadId:null});
       } else {
         await patchTask(item.id,{status:'failed',error:String(error?.message || error),downloadId:null});
