@@ -6,6 +6,12 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
+const popupMarkup = fs.readFileSync(path.join(root, 'popup.html'), 'utf8');
+assert.ok(popupMarkup.includes('booruLimitRange') && popupMarkup.includes('booruLimitUnlimitedToggle'), 'Scan limit must expose a slider and unlimited toggle');
+const backgroundSource = fs.readFileSync(path.join(root, 'background.js'), 'utf8');
+assert.ok(backgroundSource.includes('const countRequest = store.count();') && backgroundSource.includes('store.clear();'), 'Clearing all history must count records before clearing IndexedDB');
+const themeSource = fs.readFileSync(path.join(root, 'shared/theme.js'), 'utf8');
+assert.ok(themeSource.includes("yellow: '#eab308'") && themeSource.includes("indigo: '#4f46e5'") && themeSource.includes("brown: '#92400e'"), 'Accent palette must include yellow and additional basic colors');
 assert.equal(manifest.manifest_version, 3);
 assert.equal(manifest.background.service_worker, 'background.js');
 assert.ok(manifest.permissions.includes('storage'));
