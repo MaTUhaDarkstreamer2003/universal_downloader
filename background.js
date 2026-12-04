@@ -180,9 +180,14 @@ async function clearHistoryRecords(message) {
   if (message.all) {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(HISTORY_STORE, 'readwrite');
-      const request = tx.objectStore(HISTORY_STORE).clear();
-      request.onsuccess = () => resolve(request.result || 0);
-      request.onerror = () => reject(request.error);
+      const store = tx.objectStore(HISTORY_STORE);
+      let deleted = 0;
+      const countRequest = store.count();
+      countRequest.onsuccess = () => { deleted = Number(countRequest.result || 0); };
+      store.clear();
+      tx.oncomplete = () => resolve(deleted);
+      tx.onerror = () => reject(tx.error || new Error('Не удалось очистить историю.'));
+      tx.onabort = () => reject(tx.error || new Error('Очистка истории отменена.'));
     });
   }
   const pinIds = new Set((Array.isArray(message.pinIds) ? message.pinIds : []).filter(Boolean).map(String));
