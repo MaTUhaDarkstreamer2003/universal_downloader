@@ -1,67 +1,68 @@
-# Внутренняя дорожная карта разработки
+# Internal Development Roadmap
 
-> Рабочий документ проекта. Это не руководство для пользователей и не обещание сроков выпуска. Здесь сохраняются направления и задачи, которые мы обсуждаем в ходе разработки.
+> This is a working project document. It is not a user guide or a release schedule. It records development directions and tasks discussed during the project.
 
-## Дорожная карта
+## Roadmap
 
-План намеренно короткий. Новые функции не добавляются «на всякий случай»: сначала исправляются подтверждённые проблемы, затем делается то, что необходимо для следующей реальной задачи.
+The plan is intentionally short. New features should not be added “just in case”: fix confirmed problems first, then work on what is needed for the next real task.
 
-### A. Стабилизация существующей загрузки — текущий приоритет
+### A. Stabilize existing downloads — current priority
 
-- [ ] Проверить отмену ZIP в Edge: не должно оставаться пустых или незавершённых архивов.
-  - [x] Отложить создание временного архива до готовности первого медиа и не финализировать пустой архив (обычная загрузка и очередь).
-  - [x] Собирать ZIP во временном OPFS-файле; выбранный пользователем файл открывать только после успешной финализации архива (обычная загрузка и очередь).
-  - [x] Помечать медиа скачанным только после успешного закрытия итогового ZIP; при отмене до этапа сохранения возвращать записанные во временный архив элементы в статус отменённых.
-  - [ ] Вручную проверить отмену до первого файла, во время записи, после нескольких файлов и во время финального копирования в Edge.
-  - [ ] Проверить поведение при нехватке квоты OPFS и корректный отказ вместо прямой записи, если OPFS недоступен.
-- [ ] Проверить паузу/продолжение отдельных задач и всей очереди, в том числе на границах между файлами.
-- [ ] Проверить, что ошибка одного файла не останавливает всю подборку.
-- [ ] Проверить Retry: повторяются только неудачные элементы, а не вся завершённая задача.
-- [ ] Проверить восстановление/согласование состояния очереди после перезапуска Edge и закрытия интерфейса.
-- [ ] Проверить большие очереди, несколько ZIP-задач, папку и ZIP, смешанные сайты и режимы.
-- [ ] Проверить, что отмена не создаёт нулевой архив и не оставляет продолжающуюся фоновую загрузку.
+- [ ] Verify ZIP cancellation in Edge: no empty or incomplete archives should be left behind.
+  - [x] Delay creation of the temporary archive until the first media item is ready; do not finalize an empty archive (regular downloads and queue).
+  - [x] Build ZIP files in a temporary OPFS file; expose the user-selected destination file only after successful archive finalization (regular downloads and queue).
+  - [x] Mark media as downloaded only after the final ZIP has been closed successfully; if cancelled before the save stage, return items written to the temporary archive to the cancelled state.
+  - [ ] Manually test cancellation before the first file, during writing, after several files, and during the final copy in Edge.
+  - [ ] Test behavior when the OPFS quota is exhausted and verify a clean failure instead of direct writing when OPFS is unavailable.
+- [ ] Test pause / resume for individual tasks and the entire queue, including transitions between files.
+- [ ] Verify that one file failing does not stop the rest of a batch.
+- [ ] Verify Retry: only failed items should be retried, not the entire completed task.
+- [ ] Verify queue state reconciliation after Edge restarts and the UI is closed.
+- [ ] Test large queues, multiple ZIP tasks, folder and ZIP output, mixed websites, and mixed modes.
+- [ ] Verify that cancellation does not create a zero-byte archive or leave a background download running.
 
-**Не добавлять новые кнопки или настройки, пока не проверены уже существующие.**
+**Do not add more buttons or settings until the existing workflows have been tested.**
 
-### B. Точность сканирования — текущий приоритет
+### B. Scanning accuracy — current priority
 
-- [ ] Исправлять конкретные подтверждённые пропуски в постах, галереях, каруселях и отдельных страницах.
-- [ ] Разделять три разных результата: сайт не отдал данные; адаптер не извлёк медиа; медиа найдено, но не скачалось.
-- [ ] Уточнять счётчики так, чтобы служебные изображения, аватары и превью не выдавались за полезные оригиналы.
-- [ ] Сохранять найденные оригинальные URL и метаданные, когда сайт их предоставляет.
-- [ ] Проверять большие подборки и пагинацию без автоматической прокрутки.
+- [ ] Fix specific, confirmed omissions on posts, galleries, carousels, and individual pages.
+- [ ] Distinguish three different outcomes: the website did not return data; the adapter failed to extract media; media was found but did not download.
+- [ ] Make counters accurate so that utility images, avatars, and previews are not reported as useful originals.
+- [ ] Preserve original media URLs and metadata when the website provides them.
+- [ ] Test large collections and pagination without automatic scrolling.
 
-Не строить отдельную тяжёлую систему аналитики: достаточно понятной диагностики, которая помогает найти причину конкретного сбоя.
+Do not build a separate heavyweight analytics system. Clear diagnostics that help identify the cause of a specific failure are sufficient.
 
-### C. X / Twitter — основная новая интеграция после исследования
+### C. X / Twitter — next major integration after research
 
-- [ ] Продолжить исследование реальных GraphQL-ответов X отдельным сборщиком.
-- [ ] Определить структуру TweetDetail, ленты/профилей, курсоров пагинации и вложений.
-- [ ] На основании захватов реализовать адаптер X в основном расширении.
-- [ ] Проверить отдельные посты, ленту, профили, изображения, видео и карусели.
-- [ ] Проверить пагинацию и дедупликацию между страницами.
-- [ ] Не считать X поддерживаемым, пока адаптер не прошёл реальные тесты в Edge.
+- [ ] Continue researching real X GraphQL responses with the separate collector.
+- [ ] Identify the structures for TweetDetail, timelines / profiles, pagination cursors, and attachments.
+- [ ] Implement the X adapter in the main extension based on captured responses.
+- [ ] Test individual posts, timelines, profiles, images, video, and carousels.
+- [ ] Test pagination and deduplication across pages.
+- [ ] Do not consider X supported until the adapter passes real tests in Edge.
 
-**Сборщик X — отдельный тестовый инструмент.** Он передаётся пользователю ZIP-архивом в чате и не коммитится в основной репозиторий. В основной проект попадает только проверенный адаптер.
+**The X collector is a separate research tool.** It is delivered to the user as a ZIP archive in chat and is not committed to the main repository. Only the verified adapter belongs in the main project.
 
-### D. Архитектура — только по необходимости
+### D. Architecture — only when necessary
 
-Общая модель медиа, runtime адаптеров и очередь уже существуют. Не переписывать их ради абстрактной универсальности.
+The shared media model, adapter runtime, and queue already exist. Do not rewrite them for abstract “universality”.
 
-Изменять общую архитектуру только если:
-- это необходимо для адаптера X или другого согласованного сайта;
-- обнаружена конкретная ошибка, которую нельзя надёжно исправить локально;
-- одинаковая логика действительно дублируется и мешает сопровождению.
+Change shared architecture only when:
 
-Сначала применять новый подход на одном адаптере, проверять совместимость, затем переносить его на остальные постепенно.
+- It is required for the X adapter or another agreed website.
+- A concrete bug cannot be fixed reliably at the local level.
+- The same logic is genuinely duplicated and makes maintenance harder.
 
-## Что сознательно не планируем сейчас
+Try a new approach in one adapter first, verify compatibility, and then migrate the others gradually.
 
-- Автоматическую прокрутку страниц.
-- Новую систему облачной истории или синхронизацию между устройствами.
-- Поиск дубликатов по содержимому/хешам без подтверждённой проблемы.
-- Большую переработку интерфейса и новые настройки ради количества настроек.
-- Массовый рефакторинг всех адаптеров.
-- Новые сайты до стабилизации текущих и продвижения X.
-- Отдельный формальный бенчмарк производительности.
-- Автоматическую загрузку всего содержимого без предварительного сканирования и выбора.
+## Explicitly out of scope for now
+
+- Automatic page scrolling.
+- A cloud history system or cross-device synchronization.
+- Content / hash-based duplicate detection without a confirmed need.
+- A major UI redesign or settings added merely to increase the number of options.
+- A mass refactor of all adapters.
+- New websites before current integrations are stable and work on X has progressed.
+- A separate formal performance benchmark.
+- Automatically downloading all content without scanning and user selection first.
