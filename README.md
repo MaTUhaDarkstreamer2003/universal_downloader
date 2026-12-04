@@ -1,61 +1,65 @@
 # Universal Downloader
 
-Расширение для Chromium-браузеров, которое помогает находить и скачивать изображения, анимированные изображения и видео с поддерживаемых сайтов. Основной браузер разработки и проверки — **Microsoft Edge**.
+A Chromium browser extension for finding and downloading images, animated images, and videos from supported websites. **Microsoft Edge** is the primary development and testing browser.
 
-Universal Downloader объединяет сканирование страниц, отбор медиа, пакетную загрузку, сохранение в папку или ZIP и обработку файлов. Сайтовые адаптеры отвечают за поиск контента, а общие модули — за очередь, загрузку, конвертацию и локальную историю.
+Universal Downloader combines page scanning, media selection, batch downloads, folder or ZIP output, and media processing. Site adapters discover content; shared modules handle the download queue, file processing, and local history.
 
-> **Статус проекта:** активная разработка. Поддержка отдельных сайтов и сценариев может отличаться; наличие сайта в списке не гарантирует работу каждой страницы или каждого типа вложений.
+> **Project status:** actively developed. Support varies by website, page type, and media type. A website appearing in the list does not guarantee that every page or attachment type is supported.
 
-## Возможности
+## Features
 
-- Поиск медиа на поддерживаемых страницах без автоматической прокрутки.
-- Предварительный просмотр и выбор найденных файлов перед загрузкой.
-- Сохранение напрямую, в папку или в ZIP-архив.
-- Очередь загрузок с паузой, продолжением, отменой и повтором неудачных элементов.
-- Пакетная загрузка с ограниченной параллельностью.
-- Обработка изображений: JPEG, PNG и WebP, изменение размера и качества.
-- Обработка видео и GIF — в пределах возможностей браузера и доступных кодеков.
-- Локальная история загрузок и настройки.
-- Светлая/тёмная тема, цветовой акцент и компактный режим.
+- Find media on supported pages without automatic page scrolling.
+- Preview and select discovered media before downloading.
+- Save files directly, into a folder, or into a ZIP archive.
+- Grouped download queue with overall and per-task progress.
+- Batch downloads with bounded concurrency.
+- Image processing: JPEG, PNG, and WebP output, resizing, and quality controls where supported.
+- Video and GIF processing, subject to browser codec and API support.
+- Local download history and extension settings.
+- Light/dark/system appearance, accent colors, and compact mode.
 
-Расширение не должно самостоятельно прокручивать страницы, обходить CAPTCHA, платный доступ или ограничения приватности. Оно работает с контентом, доступным пользователю в обычной сессии браузера.
+The extension does not automatically scroll pages, bypass CAPTCHAs, paid access, or privacy restrictions. It works with content available to the user in their normal browser session.
 
-## Поддерживаемые сайты
+## Supported websites
 
-| Сайт / семейство | Состояние |
+| Website / family | Supported scenarios |
 |---|---|
-| Pinterest | Доски, разделы, профили и доступные адаптеру медиа |
-| Pixiv | Иллюстрации, манга, закладки и Ugoira в поддерживаемых сценариях |
-| Booru-сайты | Danbooru, Gelbooru, Yande.re, Safebooru, Konachan, Xbooru, Realbooru, TBIB, Hypnohub, e621 и e926 |
-| JoyReactor | Страницы тегов/поиска и отдельные публикации |
+| Pinterest | Boards, sections, profiles, and media exposed to the adapter |
+| Pixiv | Artwork, manga, bookmarks, and supported Ugoira workflows |
+| Booru sites | Danbooru, Gelbooru, Yande.re, Safebooru, Konachan, Xbooru, Realbooru, TBIB, Hypnohub, e621, and e926 |
+| JoyReactor | Tag/search pages and individual posts |
 
-Некоторые сайты ограничивают API, меняют разметку или требуют авторизацию. Поэтому отдельные разделы могут работать не так, как остальные. Если сканирование или загрузка не срабатывают, это может быть связано как с сайтом, так и с конкретным адаптером.
+Some websites restrict APIs, change their page structure, or require authentication. As a result, support may differ between sections of the same website. If scanning or downloading fails, the cause may be site-side behavior or an adapter limitation.
 
-## Установка для разработки
+## Development installation
 
-Пока проект не опубликован в магазине расширений, его можно загрузить вручную:
+Until the extension is published in a browser extension store, install it manually:
 
-1. Скачайте или клонируйте репозиторий.
-2. Откройте страницу расширений браузера: `edge://extensions` в Microsoft Edge или `chrome://extensions` в Google Chrome.
-3. Включите **Режим разработчика**.
-4. Нажмите **Загрузить распакованное расширение**.
-5. Выберите папку проекта, в которой находится `manifest.json`.
+1. Download or clone this repository.
+2. Open the extensions page: `edge://extensions` in Microsoft Edge or `chrome://extensions` in Google Chrome.
+3. Enable **Developer mode**.
+4. Select **Load unpacked**.
+5. Choose the project directory containing `manifest.json`.
 
-После обновления исходников нажмите кнопку обновления карточки расширения на странице управления расширениями.
+After updating the source files, use the extension card's **Reload** button on the extensions page.
 
-## Конфиденциальность и хранение данных
+## Privacy and local data
 
-История, очередь и настройки сохраняются локально в профиле браузера. Скачанные файлы сохраняются средствами браузера в выбранное пользователем место. Основное расширение не отправляет историю загрузок или сами скачанные файлы на сервер проекта.
+Download history, queue metadata, and settings are stored locally in the browser profile. Downloaded files are saved by the browser to the location selected by the user. The core extension does not upload download history or downloaded files to a project server.
 
-Сайтовые адаптеры могут обращаться к сайтам от имени текущей сессии браузера, если этого требует сам сайт. Это не означает, что расширение сохраняет пароль или cookies.
+Site adapters may make requests to websites using the current browser session when the website requires it. This does not mean that the extension stores the user's password or cookies.
 
-Подробно о локальных данных, форматах и ограничениях обработки: [Данные, форматы и хранение](docs/DATA_AND_FORMATS.md).
+See [Data, Formats, and Storage](docs/DATA_AND_FORMATS.md) for details about recognized media types, output formats, processing limitations, and local data.
 
-## Документация
+## Documentation
 
-- [Данные, форматы и хранение](docs/DATA_AND_FORMATS.md) — какие типы медиа распознаются, какие форматы доступны для сохранения и где хранятся локальные данные.
-- [План развития](docs/development/ROADMAP.md) — внутренний рабочий документ, не пользовательская документация.
+- [Data, Formats, and Storage](docs/DATA_AND_FORMATS.md) — recognized media types, available output formats, processing limitations, and local storage.
+- [Development Roadmap](docs/development/ROADMAP.md) — an internal working document, not a user guide.
 
-## Участие в разработке
+Additional architecture and implementation notes are kept in the other Markdown and text files in the repository.
 
-Перед отправкой изменений проверьте, что они не нарушают существующие сценарии сканирования и загрузки. Для изменений поведения желательно приложить шаги воспроизведения, ожидаемый результат и фактический результат. Проект пока находится в активной разработке. Перед публикацией репозитория будут отдельно проверены лицензия, состав файлов, история Git и отсутствие секретов или персональных данных.
+## Contributing
+
+Before submitting changes, check that existing scanning and download workflows are not broken. For behavior changes, include reproduction steps, the expected result, and the actual result.
+
+The project is under active development. Before a public release, the license, repository contents, Git history, and absence of secrets or personal data must be reviewed.
