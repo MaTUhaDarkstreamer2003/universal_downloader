@@ -23,6 +23,8 @@
   const zipCrcCache = new WeakMap();
   let queueRefreshTimer = null;
   let queueRefreshInFlight = false;
+  let refreshInFlight = false;
+  let refreshPending = false;
   const notices = {
     ru:"Задачи хранятся локально. Нажмите «Запустить очередь»: обычные файлы сохраняются в папки, а задания ZIP собираются в один архив. Очередь работает, пока открыта эта вкладка.",
     en:"Tasks are stored locally. Click “Start queue”: regular files are saved into folders, and ZIP tasks are collected into one archive. Keep this tab open while the queue runs.",
@@ -740,6 +742,9 @@
     }).sort((a,b) => b.createdAt - a.createdAt);
   }
   async function refresh() {
+    if (refreshInFlight) { refreshPending = true; return; }
+    refreshInFlight = true;
+    try {
     const list = $('queueList');
     const response = await send({action:'getDownloadQueue'});
     if (!response.success) {
@@ -797,6 +802,13 @@
           : (group.counts.completed ? statusLabels[group.status] + ' · ' + group.counts.completed + '/' + count : statusLabels[group.status]));
       return '<article class="item"><div><div class="filename">' + escapeHtml(root) + ' — ' + escapeHtml(mediaCount) + '</div><div class="meta">' + escapeHtml(meta) + '</div>' + (error ? '<div class="meta">' + escapeHtml(error) + '</div>' : '') + '</div><div class="status ' + escapeHtml(group.status) + '">' + escapeHtml(statusText || '') + '</div><div class="item-progress"><div class="item-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + group.progress + '"><div class="item-progress-bar" style="width:' + group.progress + '%"></div></div></div><div class="item-actions">' + buttons.join('') + '</div></article>';
     }).join('');
+    } finally {
+      refreshInFlight = false;
+      if (refreshPending) {
+        refreshPending = false;
+        setTimeout(() => refresh().catch(error => console.warn('[Universal Queue] Deferred refresh failed:', error)), 0);
+      }
+    }
   }
   async function init() {
     try {
@@ -839,5 +851,5 @@
     if (area === 'local' && changes.language) init();
   });
   init();
-  setInterval(refresh, 5000);
+  setInterval(() => { if (!runnerActive) refresh(); }, 5000);
 })();
