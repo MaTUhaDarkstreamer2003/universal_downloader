@@ -25,6 +25,7 @@
   let queueRefreshInFlight = false;
   let refreshInFlight = false;
   let refreshPending = false;
+  let lastRenderedQueueStructure = null;
   const notices = {
     ru:"Задачи хранятся локально. Нажмите «Запустить очередь»: обычные файлы сохраняются в папки, а задания ZIP собираются в один архив. Очередь работает, пока открыта эта вкладка.",
     en:"Tasks are stored locally. Click “Start queue”: regular files are saved into folders, and ZIP tasks are collected into one archive. Keep this tab open while the queue runs.",
@@ -71,6 +72,7 @@
   }
   function tr(key) { return (translations[language] || translations.en)[key] || translations.en[key] || key; }
   function applyLanguage() {
+    lastRenderedQueueStructure = null;
     document.documentElement.lang = language;
     document.title = tr('title') + ' — Universal Downloader';
     $('pageTitle').textContent = tr('title');
@@ -750,6 +752,7 @@
     if (!response.success) {
       queueLoaded = false;
       $('startQueueBtn').disabled = true;
+      lastRenderedQueueStructure = null;
       list.innerHTML = '<div class="empty">' + escapeHtml(tr('loadError')) + '<br><small>' + escapeHtml(response.error || '') + '</small></div>';
       return;
     }
@@ -774,11 +777,31 @@
       .replace('{done}',String(completedTasks)).replace('{total}',String(items.length));
     $('overallProgressText').textContent = items.length ? overallCountText + ' · ' + overallProgress + '%' : '0 / 0 · 0%';
     if (!groups.length) {
+      lastRenderedQueueStructure = null;
       list.innerHTML = '<div class="empty">' + escapeHtml(tr('empty')) + '<br>' + escapeHtml(tr('emptyHint')) + '</div>';
       return;
     }
     const statusLabels = {queued:tr('queued'),processing:tr('processing'),completed:tr('completed'),failed:tr('errors'),cancelled:tr('cancelled'),paused:tr('paused')};
     const labels = actionLabels[language] || actionLabels.en;
+    const structureKey = JSON.stringify({language,runnerActive,groups:groups.map(group=>({
+      id:group.id,status:group.status,counts:group.counts,
+      tasks:group.tasks.map(task=>[task.id,task.status,task.error||'',task.rootName||'',task.sourceSite||'',task.saveMode||''])
+    }))});
+    if (structureKey === lastRenderedQueueStructure) {
+      for (const group of groups) {
+        const card = Array.from(list.querySelectorAll('.item[data-group-id]')).find(node => node.dataset.groupId === String(group.id));
+        if (!card) continue;
+        const progress = group.counts.completed === group.tasks.length ? 100 : group.progress;
+        const track = card.querySelector('.item-progress-track');
+        const bar = card.querySelector('.item-progress-bar');
+        const progressLabel = card.querySelector('.progress-label');
+        if (track) track.setAttribute('aria-valuenow', String(progress));
+        if (bar) bar.style.width = progress + '%';
+        if (progressLabel) progressLabel.textContent = progress + '%';
+      }
+      return;
+    }
+    lastRenderedQueueStructure = structureKey;
     list.innerHTML = groups.map(group => {
       const tasks = group.tasks;
       const first = tasks[0];
@@ -789,7 +812,7 @@
       const when = group.createdAt ? new Date(group.createdAt).toLocaleString() : '';
       const progressText = group.counts.completed === count ? '100%' : group.progress + '%';
       const mediaCount = count + ' ' + displayLabel('countMedia');
-      const meta = [mediaCount, modes, sites, when, progressText].filter(Boolean).join(' · ');
+      const meta = [mediaCount, modes, sites, when].filter(Boolean).join(' · ');
       const buttons = [];
       const removable = tasks.filter(task => ['queued','completed','failed','cancelled'].includes(task.status));
       if (!runnerActive && removable.length === count && !tasks.some(task => activeZipWritingIds.has(task.id))) {
@@ -800,7 +823,7 @@
         : (group.counts.processing && group.counts.failed
           ? (translations[language]||translations.en).mixedErrors.replace('{count}',String(group.counts.failed))
           : (group.counts.completed ? statusLabels[group.status] + ' · ' + group.counts.completed + '/' + count : statusLabels[group.status]));
-      return '<article class="item"><div><div class="filename">' + escapeHtml(root) + ' — ' + escapeHtml(mediaCount) + '</div><div class="meta">' + escapeHtml(meta) + '</div>' + (error ? '<div class="meta">' + escapeHtml(error) + '</div>' : '') + '</div><div class="status ' + escapeHtml(group.status) + '">' + escapeHtml(statusText || '') + '</div><div class="item-progress"><div class="item-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + group.progress + '"><div class="item-progress-bar" style="width:' + group.progress + '%"></div></div></div><div class="item-actions">' + buttons.join('') + '</div></article>';
+      return '<article class="item" data-group-id="' + escapeHtml(group.id) + '"><div><div class="filename">' + escapeHtml(root) + ' — ' + escapeHtml(mediaCount) + '</div><div class="meta">' + escapeHtml(meta) + (meta ? ' · ' : '') + '<span class="progress-label">' + escapeHtml(progressText) + '</span></div>' + (error ? '<div class="meta">' + escapeHtml(error) + '</div>' : '') + '</div><div class="status ' + escapeHtml(group.status) + '">' + escapeHtml(statusText || '') + '</div><div class="item-progress"><div class="item-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + group.progress + '"><div class="item-progress-bar" style="width:' + group.progress + '%"></div></div></div><div class="item-actions">' + buttons.join('') + '</div></article>';
     }).join('');
     } finally {
       refreshInFlight = false;
