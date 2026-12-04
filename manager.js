@@ -53,16 +53,16 @@
   };
   let language = 'en';
   const displayLabels = {
-    ru:{folder:'Папка',countMedia:'медиа',actionFailed:'Не удалось выполнить действие'},
-    en:{folder:'Folder',countMedia:'media',actionFailed:'Action failed.'},
-    de:{folder:'Ordner',countMedia:'Medien',actionFailed:'Aktion fehlgeschlagen.'},
-    fr:{folder:'Dossier',countMedia:'médias',actionFailed:'Échec de l’action.'},
-    es:{folder:'Carpeta',countMedia:'medios',actionFailed:'La acción ha fallado.'},
-    ja:{folder:'フォルダー',countMedia:'件のメディア',actionFailed:'操作に失敗しました。'},
-    zh:{folder:'文件夹',countMedia:'个媒体',actionFailed:'操作失败。'},
-    ko:{folder:'폴더',countMedia:'개 미디어',actionFailed:'작업에 실패했습니다.'},
-    pl:{folder:'Folder',countMedia:'multimediów',actionFailed:'Nie udało się wykonać działania.'},
-    pt:{folder:'Pasta',countMedia:'mídias',actionFailed:'Falha ao executar a ação.'}
+    ru:{folder:'Папка',countMedia:'медиа',actionFailed:'Не удалось выполнить действие',loading:'Загрузка…',progressLabel:'Общий прогресс очереди'},
+    en:{folder:'Folder',countMedia:'media',actionFailed:'Action failed.',loading:'Loading…',progressLabel:'Overall queue progress'},
+    de:{folder:'Ordner',countMedia:'Medien',actionFailed:'Aktion fehlgeschlagen.',loading:'Wird geladen…',progressLabel:'Gesamtfortschritt der Warteschlange'},
+    fr:{folder:'Dossier',countMedia:'médias',actionFailed:'Échec de l’action.',loading:'Chargement…',progressLabel:'Progression globale de la file'},
+    es:{folder:'Carpeta',countMedia:'medios',actionFailed:'La acción ha fallado.',loading:'Cargando…',progressLabel:'Progreso general de la cola'},
+    ja:{folder:'フォルダー',countMedia:'件のメディア',actionFailed:'操作に失敗しました。',loading:'読み込み中…',progressLabel:'キュー全体の進捗'},
+    zh:{folder:'文件夹',countMedia:'个媒体',actionFailed:'操作失败。',loading:'正在加载…',progressLabel:'队列总体进度'},
+    ko:{folder:'폴더',countMedia:'개 미디어',actionFailed:'작업에 실패했습니다.',loading:'불러오는 중…',progressLabel:'대기열 전체 진행률'},
+    pl:{folder:'Folder',countMedia:'multimediów',actionFailed:'Nie udało się wykonać działania.',loading:'Ładowanie…',progressLabel:'Ogólny postęp kolejki'},
+    pt:{folder:'Pasta',countMedia:'mídias',actionFailed:'Falha ao executar a ação.',loading:'A carregar…',progressLabel:'Progresso geral da fila'}
   };
   function displayLabel(key) { return (displayLabels[language] || displayLabels.en)[key] || displayLabels.en[key] || key; }
   const languageAliases = { 'zh-CN':'zh', 'zh-TW':'zh', 'pt-BR':'pt', 'pt-PT':'pt' };
@@ -78,6 +78,8 @@
     $('pageTitle').textContent = tr('title');
     $('subtitle').textContent = tr('subtitle');
     $('overallProgressLabel').textContent = tr('overallProgress');
+    $('overallProgressTrack').setAttribute('aria-label', displayLabel('progressLabel'));
+    if (!queueLoaded) $('queueList').textContent = displayLabel('loading');
     $('refreshBtn').textContent = tr('refresh');
     $('clearBtn').textContent = tr('clear');
     $('totalLabel').textContent = tr('total');
@@ -809,7 +811,7 @@
       const root = first.rootName || first.sourceSite || first.filename || tr('media');
       const modes = [...new Set(tasks.map(task => task.saveMode === 'zip' ? 'ZIP' : displayLabel('folder')))].join(' + ');
       const sites = [...new Set(tasks.map(task => task.sourceSite).filter(Boolean))].join(', ');
-      const when = group.createdAt ? new Date(group.createdAt).toLocaleString() : '';
+      const when = group.createdAt ? new Date(group.createdAt).toLocaleString(language) : '';
       const progressText = group.counts.completed === count ? '100%' : group.progress + '%';
       const mediaCount = count + ' ' + displayLabel('countMedia');
       const meta = [mediaCount, modes, sites, when].filter(Boolean).join(' · ');
