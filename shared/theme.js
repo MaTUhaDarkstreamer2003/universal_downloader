@@ -144,7 +144,7 @@
     toggle.type = 'button';
     toggle.id = 'udManagerAppearanceToggle';
     toggle.className = 'secondary ud-appearance-toggle';
-    toggle.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.8 1.8 0 0 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 0 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 0 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3h-.2a1.8 1.8 0 0 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 0 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 0 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 0 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 0 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3Z"/></svg>';
+    toggle.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9.6 2.8h4.8l.55 2.05a7.5 7.5 0 0 1 1.55.9l2.02-.62 2.4 4.16-1.47 1.53a7.7 7.7 0 0 1 0 1.8l1.47 1.53-2.4 4.16-2.02-.62a7.5 7.5 0 0 1-1.55.9l-.55 2.05H9.6l-.55-2.05a7.5 7.5 0 0 1-1.55-.9l-2.02.62-2.4-4.16 1.47-1.53a7.7 7.7 0 0 1 0-1.8L3.08 9.29l2.4-4.16 2.02.62a7.5 7.5 0 0 1 1.55-.9L9.6 2.8Z"/><circle cx="12" cy="11.72" r="3.05"/></svg>';
     toggle.title = 'Appearance settings';
     toggle.setAttribute('aria-label', 'Appearance settings');
     actions?.appendChild(toggle);
