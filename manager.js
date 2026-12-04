@@ -49,6 +49,19 @@
     pt:{pause:'Pausar',resume:'Retomar',retry:'Tentar novamente',cancel:'Cancelar',remove:'Remover',waitForBrowser:'Disponível após o envio do download ao navegador'}
   };
   let language = 'en';
+  const displayLabels = {
+    ru:{folder:'Папка',countMedia:'медиа',actionFailed:'Не удалось выполнить действие'},
+    en:{folder:'Folder',countMedia:'media',actionFailed:'Action failed.'},
+    de:{folder:'Ordner',countMedia:'Medien',actionFailed:'Aktion fehlgeschlagen.'},
+    fr:{folder:'Dossier',countMedia:'médias',actionFailed:'Échec de l’action.'},
+    es:{folder:'Carpeta',countMedia:'medios',actionFailed:'La acción ha fallado.'},
+    ja:{folder:'フォルダー',countMedia:'件のメディア',actionFailed:'操作に失敗しました。'},
+    zh:{folder:'文件夹',countMedia:'个媒体',actionFailed:'操作失败。'},
+    ko:{folder:'폴더',countMedia:'개 미디어',actionFailed:'작업에 실패했습니다.'},
+    pl:{folder:'Folder',countMedia:'multimediów',actionFailed:'Nie udało się wykonać działania.'},
+    pt:{folder:'Pasta',countMedia:'mídias',actionFailed:'Falha ao executar a ação.'}
+  };
+  function displayLabel(key) { return (displayLabels[language] || displayLabels.en)[key] || displayLabels.en[key] || key; }
   const languageAliases = { 'zh-CN':'zh', 'zh-TW':'zh', 'pt-BR':'pt', 'pt-PT':'pt' };
   function detectLanguage() {
     const raw = chrome.i18n?.getUILanguage?.() || navigator.language || 'en';
@@ -647,7 +660,7 @@
     if(!queueLoaded)return;
     runnerActive=true;runnerStopRequested=false;
     if(queueRefreshTimer)clearInterval(queueRefreshTimer);
-    queueRefreshTimer=setInterval(async()=>{if(!runnerActive||queueRefreshInFlight)return;queueRefreshInFlight=true;try{await refresh();}catch(error){console.warn('[Universal Queue] Progress refresh failed:',error);}finally{queueRefreshInFlight=false;}},700);
+    queueRefreshTimer=setInterval(async()=>{if(!runnerActive||queueRefreshInFlight)return;queueRefreshInFlight=true;try{await refresh();}catch(error){console.warn('[Universal Queue] Progress refresh failed:',error);}finally{queueRefreshInFlight=false;}},1200);
     $('startQueueBtn').disabled=true;$('stopQueueBtn').disabled=false;
     $('managerNotice').textContent=(queueUiLabels[language]||queueUiLabels.en).running;
     $('queueList').classList.add('queue-running');
@@ -766,11 +779,12 @@
       const first = tasks[0];
       const count = tasks.length;
       const root = first.rootName || first.sourceSite || first.filename || tr('media');
-      const modes = [...new Set(tasks.map(task => task.saveMode === 'zip' ? 'ZIP' : 'Folder'))].join(' + ');
+      const modes = [...new Set(tasks.map(task => task.saveMode === 'zip' ? 'ZIP' : displayLabel('folder')))].join(' + ');
       const sites = [...new Set(tasks.map(task => task.sourceSite).filter(Boolean))].join(', ');
       const when = group.createdAt ? new Date(group.createdAt).toLocaleString() : '';
       const progressText = group.counts.completed === count ? '100%' : group.progress + '%';
-      const meta = [count + ' media', modes, sites, when, progressText].filter(Boolean).join(' · ');
+      const mediaCount = count + ' ' + displayLabel('countMedia');
+      const meta = [mediaCount, modes, sites, when, progressText].filter(Boolean).join(' · ');
       const buttons = [];
       const removable = tasks.filter(task => ['queued','completed','failed','cancelled'].includes(task.status));
       if (!runnerActive && removable.length === count && !tasks.some(task => activeZipWritingIds.has(task.id))) {
@@ -781,7 +795,7 @@
         : (group.counts.processing && group.counts.failed
           ? (translations[language]||translations.en).mixedErrors.replace('{count}',String(group.counts.failed))
           : (group.counts.completed ? statusLabels[group.status] + ' · ' + group.counts.completed + '/' + count : statusLabels[group.status]));
-      return '<article class="item"><div><div class="filename">' + escapeHtml(root) + ' — ' + count + ' media</div><div class="meta">' + escapeHtml(meta) + '</div>' + (error ? '<div class="meta">' + escapeHtml(error) + '</div>' : '') + '</div><div class="status ' + escapeHtml(group.status) + '">' + escapeHtml(statusText || '') + '</div><div class="item-progress"><div class="item-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + group.progress + '"><div class="item-progress-bar" style="width:' + group.progress + '%"></div></div></div><div class="item-actions">' + buttons.join('') + '</div></article>';
+      return '<article class="item"><div><div class="filename">' + escapeHtml(root) + ' — ' + escapeHtml(mediaCount) + '</div><div class="meta">' + escapeHtml(meta) + '</div>' + (error ? '<div class="meta">' + escapeHtml(error) + '</div>' : '') + '</div><div class="status ' + escapeHtml(group.status) + '">' + escapeHtml(statusText || '') + '</div><div class="item-progress"><div class="item-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + group.progress + '"><div class="item-progress-bar" style="width:' + group.progress + '%"></div></div></div><div class="item-actions">' + buttons.join('') + '</div></article>';
     }).join('');
   }
   async function init() {
@@ -803,7 +817,7 @@
       ['queued','completed','failed','cancelled'].includes(task.status) && !activeZipWritingIds.has(task.id)
     );
     const response = await send({action:'removeDownloadQueueItems',ids:eligible.map(task => task.id)});
-    if (!response.success) $('managerNotice').textContent = response.error || 'Action failed.';
+    if (!response.success) $('managerNotice').textContent = response.error || displayLabel('actionFailed');
     await refresh();
   });
   $('startQueueBtn').addEventListener('click', startQueueFromClick);
