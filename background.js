@@ -117,8 +117,34 @@ async function markHistoryAttempt(media) {
     pinId: media.pinId || null, pinUrl: media.pinUrl || null,
     sourceSite: media.sourceSite || previous?.sourceSite || null,
     title: media.title || previous?.title || null,
-    status: 'pending', attempts: Number(previous?.attempts || 0) + 1,
+    status: previous?.status === 'success' ? 'success' : 'pending', attempts: Number(previous?.attempts || 0) + 1,
     lastAttemptAt: now, updatedAt: now, lastError: null
+  }]);
+}
+
+async function markHistoryCancelled(media) {
+  media = globalThis.UDMedia.normalizeItem(media) || media;
+  const key = canonicalHistoryKey(media?.url, media?.type, media?.variant);
+  if (!key) return;
+  const db = await openHistoryDb();
+  const previous = await new Promise((resolve, reject) => {
+    const tx = db.transaction(HISTORY_STORE, 'readonly');
+    const request = tx.objectStore(HISTORY_STORE).get(key);
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error);
+  });
+  if (previous?.status === 'success') return;
+  const now = Date.now();
+  await putHistoryRecords([{
+    ...(previous || {}),
+    key, url: media.url, type: media.type || 'image', variant: media.variant || 'original',
+    pinId: media.pinId || previous?.pinId || null, pinUrl: media.pinUrl || previous?.pinUrl || null,
+    sourceSite: media.sourceSite || previous?.sourceSite || null,
+    title: media.title || previous?.title || null,
+    status: 'cancelled', attempts: Number(previous?.attempts || 1),
+    updatedAt: now, lastAttemptAt: previous?.lastAttemptAt || now,
+    lastError: null, downloadedAt: previous?.downloadedAt || null,
+    filename: previous?.filename || null
   }]);
 }
 
@@ -140,7 +166,7 @@ async function markHistoryResult(media, success, extra = {}) {
     pinId: media.pinId || previous?.pinId || null, pinUrl: media.pinUrl || previous?.pinUrl || null,
     sourceSite: media.sourceSite || previous?.sourceSite || null,
     title: media.title || previous?.title || null,
-    status: success ? 'success' : 'failed', attempts: Number(previous?.attempts || 1),
+    status: success || previous?.status === 'success' ? 'success' : 'failed', attempts: Number(previous?.attempts || 1),
     updatedAt: now, lastAttemptAt: previous?.lastAttemptAt || now,
     lastError: success ? null : String(extra.error || 'Неизвестная ошибка'),
     downloadedAt: success ? now : (previous?.downloadedAt || null),
@@ -154,9 +180,14 @@ async function clearHistoryRecords(message) {
   if (message.all) {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(HISTORY_STORE, 'readwrite');
-      const request = tx.objectStore(HISTORY_STORE).clear();
-      request.onsuccess = () => resolve(request.result || 0);
-      request.onerror = () => reject(request.error);
+      const store = tx.objectStore(HISTORY_STORE);
+      let deleted = 0;
+      const countRequest = store.count();
+      countRequest.onsuccess = () => { deleted = Number(countRequest.result || 0); };
+      store.clear();
+      tx.oncomplete = () => resolve(deleted);
+      tx.onerror = () => reject(tx.error || new Error('Не удалось очистить историю.'));
+      tx.onabort = () => reject(tx.error || new Error('Очистка истории отменена.'));
     });
   }
   const pinIds = new Set((Array.isArray(message.pinIds) ? message.pinIds : []).filter(Boolean).map(String));
@@ -191,6 +222,20 @@ function writeDownloadQueue(items) {
   return downloadQueueWrite.then(() => {
     chrome.runtime.sendMessage({ action: 'downloadQueueChanged' }, () => void chrome.runtime.lastError);
   });
+}
+
+// Serialize queue read-modify-write operations, not only the final storage.set.
+// Otherwise a progress update that read an old snapshot can overwrite a cancel.
+let downloadQueueMutation = Promise.resolve();
+function mutateDownloadQueue(mutator) {
+  const operation = downloadQueueMutation.catch(() => {}).then(async () => {
+    const current = await readDownloadQueue();
+    const result = await mutator(current);
+    if (result?.changed) await writeDownloadQueue(result.items || current);
+    return result?.value;
+  });
+  downloadQueueMutation = operation.then(() => undefined, () => undefined);
+  return operation;
 }
 
 function makeQueueId() {
@@ -344,18 +389,19 @@ function normalizeQueueUrl(value) {
 }
 
 async function updateDownloadQueueItem(id, patch) {
-  const current = await readDownloadQueue();
-  const index = current.findIndex(item => item.id === id);
-  if (index < 0) return null;
-  const allowed = ['status', 'progress', 'downloadId', 'attempts', 'error', 'filename', 'canResume'];
-  for (const key of allowed) {
-    if (!Object.prototype.hasOwnProperty.call(patch || {}, key)) continue;
-    if (key === 'status' && ['completed', 'cancelled'].includes(current[index].status) && patch.status !== current[index].status) continue;
-    current[index][key] = patch[key];
-  }
-  current[index].updatedAt = Date.now();
-  await writeDownloadQueue(current);
-  return current[index];
+  return mutateDownloadQueue(current => {
+    const index = current.findIndex(item => item.id === id);
+    if (index < 0) return {value:null,changed:false};
+    const allowed = ['status', 'progress', 'downloadId', 'attempts', 'error', 'filename', 'canResume'];
+    let changed = false;
+    for (const key of allowed) {
+      if (!Object.prototype.hasOwnProperty.call(patch || {}, key)) continue;
+      if (key === 'status' && (['completed', 'cancelled'].includes(current[index].status) || (current[index].status === 'paused' && patch.status === 'processing'))) continue;
+      current[index][key] = patch[key]; changed = true;
+    }
+    if (changed) current[index].updatedAt = Date.now();
+    return {value:current[index],changed};
+  });
 }
 
 async function removeDownloadQueueItem(id) {
@@ -368,11 +414,46 @@ async function removeDownloadQueueItem(id) {
 async function removeDownloadQueueItems(ids) {
   const idSet = new Set((Array.isArray(ids) ? ids : []).filter(id => typeof id === 'string').slice(0, 5000));
   if (!idSet.size) return 0;
-  const current = await readDownloadQueue();
-  const next = current.filter(item => !(idSet.has(item.id) && ['queued','completed','failed','cancelled'].includes(item.status)));
-  const deleted = current.length - next.length;
-  if (deleted) await writeDownloadQueue(next);
-  return deleted;
+  return mutateDownloadQueue(current => {
+    const next = current.filter(item => !(idSet.has(item.id) && ['queued','completed','failed','cancelled'].includes(item.status)));
+    return {value:current.length-next.length,changed:next.length!==current.length,items:next};
+  });
+}
+
+async function cancelDownloadQueueItems(ids) {
+  const idSet = new Set((Array.isArray(ids) ? ids : []).filter(id => typeof id === 'string').slice(0, 5000));
+  if (!idSet.size) return {cancelled:0,errors:[]};
+  const items = await readDownloadQueue();
+  const downloadIds = new Set();
+  const failedDownloadIds = new Set();
+  const targets = items.filter(item => idSet.has(item.id) && ['queued','processing','paused'].includes(item.status));
+  const errors = [];
+  for (const item of targets) {
+    if (!Number.isInteger(item.downloadId)) continue;
+    if (downloadIds.has(item.downloadId)) continue;
+    downloadIds.add(item.downloadId);
+    try {
+      const download = await findBrowserDownload(item.downloadId);
+      if (download?.state === 'in_progress') await runDownloadApi('cancel', item.downloadId);
+      else if (download?.state !== 'complete' && download?.state !== 'interrupted') {
+        failedDownloadIds.add(item.downloadId);
+        errors.push('Browser download ' + item.downloadId + ' is no longer available.');
+      }
+    } catch (error) {
+      failedDownloadIds.add(item.downloadId);
+      errors.push(String(error?.message || error));
+    }
+  }
+  const cancelled = await mutateDownloadQueue(current => {
+    let count = 0;
+    for (const item of current) {
+      if (!idSet.has(item.id) || !['queued','processing','paused'].includes(item.status)) continue;
+      if (Number.isInteger(item.downloadId) && failedDownloadIds.has(item.downloadId)) continue;
+      item.status = 'cancelled'; item.error = null; item.updatedAt = Date.now(); count++;
+    }
+    return {value:count,changed:count>0};
+  });
+  return {cancelled:cancelled||0,errors};
 }
 
 async function clearFinishedDownloadQueue() {
@@ -400,7 +481,8 @@ async function controlDownloadQueueItem(id, action) {
   if (!task) throw new Error('Queue task was not found.');
 
   if (!Number.isInteger(task.downloadId)) {
-    if (action === 'pause' && task.status === 'processing') {
+    if (action === 'pause' && ['queued', 'processing'].includes(task.status)) {
+      // Pausing a batch must also hold items that have not started yet.
       task.status = 'paused';
     } else if (action === 'resume' && task.status === 'paused') {
       task.status = 'queued';
@@ -491,6 +573,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     markHistoryResult(message.media, Boolean(message.success), message).then(() => sendResponse({ success: true })).catch(error => sendResponse({ success: false, error: String(error) }));
     return true;
   }
+  if (message.action === 'markHistoryCancelled') {
+    markHistoryCancelled(message.media).then(() => sendResponse({ success: true })).catch(error => sendResponse({ success: false, error: String(error) }));
+    return true;
+  }
 
   if (['pauseDownloadQueueItem', 'resumeDownloadQueueItem', 'retryDownloadQueueItem', 'cancelDownloadQueueItem'].includes(message.action)) {
     const action = {
@@ -522,6 +608,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message.action === 'removeDownloadQueueItems') {
     removeDownloadQueueItems(message.ids).then(deleted => sendResponse({success:true,deleted})).catch(error => sendResponse({success:false,error:String(error)}));
+    return true;
+  }
+  if (message.action === 'cancelDownloadQueueItems') {
+    cancelDownloadQueueItems(message.ids).then(result => sendResponse({success:result.errors.length===0,...result})).catch(error => sendResponse({success:false,error:String(error),cancelled:0,errors:[String(error)]}));
     return true;
   }
   if (message.action === 'clearFinishedDownloadQueue') {

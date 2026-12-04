@@ -77,8 +77,16 @@ async function scanBooru() {
 
     activeController = new AbortController();
     const response = await fetch(apiUrl, { signal: activeController.signal });
-    if (!response.ok) throw new Error(`API Error: ${response.status}`);
-    
+    if (!response.ok) {
+      // Gelbooru may deny anonymous DAPI requests (HTTP 401) while its
+      // regular HTML search and post pages remain available to the browser.
+      // Fall back to parsing those pages instead of failing the whole scan.
+      if (engine === 'gelbooru' && (host === 'gelbooru.com' || host.endsWith('.gelbooru.com')) && response.status === 401) {
+        return scanGelbooruHtml(tags, maxPosts);
+      }
+      throw new Error(`API Error: ${response.status}`);
+    }
+
     const text = await response.text();
     let data;
     try {
@@ -564,6 +572,209 @@ async function scanRule34Html(tags, maxPosts) {
     throw new Error(lang === 'ru'
       ? 'Не удалось найти медиа в HTML-страницах Rule34. Возможно, сайт изменил разметку или ограничил доступ.'
       : 'No media found in Rule34 HTML pages. The site may have changed its markup or restricted access.');
+  }
+
+  return {
+    media: allMedia,
+    stats: {
+      uniqueMedia: allMedia.length,
+      uniqueImages: allMedia.filter(item => item.type === 'image').length,
+      uniqueVideos: allMedia.filter(item => item.type === 'video').length,
+      boardPinCount: allMedia.length
+    }
+  };
+}
+
+
+// Gelbooru HTML fallback for installations where anonymous DAPI requests
+// return HTTP 401. It uses the same public search/post pages as the browser.
+async function scanGelbooruHtml(tags, maxPosts) {
+  const allMedia = [];
+  const seenIds = new Set();
+  const seenPages = new Set();
+  const lang = navigator.language.startsWith('ru') ? 'ru' : 'en';
+  let nextRequestAt = 0;
+
+  async function fetchPage(url) {
+    if (scanCancelled) throw cancelledError();
+    const wait = Math.max(0, nextRequestAt - Date.now());
+    if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+    nextRequestAt = Date.now() + 450;
+
+    const controller = new AbortController();
+    activeController = controller;
+    try {
+      const response = await fetch(url, {
+        signal: controller.signal,
+        credentials: 'same-origin'
+      });
+      if (!response.ok) {
+        throw new Error(lang === 'ru'
+          ? 'Gelbooru вернул HTTP ' + response.status + ' при открытии HTML-страницы.'
+          : 'Gelbooru returned HTTP ' + response.status + ' while opening an HTML page.');
+      }
+      return await response.text();
+    } catch (error) {
+      if (scanCancelled || error?.name === 'AbortError') throw cancelledError();
+      throw error;
+    } finally {
+      if (activeController === controller) activeController = null;
+    }
+  }
+
+  function parse(html) {
+    return new DOMParser().parseFromString(html, 'text/html');
+  }
+
+  function listingUrl() {
+    const url = new URL(location.href);
+    url.searchParams.set('page', 'post');
+    url.searchParams.set('s', 'list');
+    url.searchParams.delete('id');
+    url.searchParams.delete('pid');
+    if (tags) url.searchParams.set('tags', tags);
+    return url.href;
+  }
+
+  function postLinks(doc) {
+    const found = [];
+    const ids = new Set();
+    for (const anchor of doc.querySelectorAll('a[href*="page=post"][href*="s=view"]')) {
+      try {
+        const url = new URL(anchor.getAttribute('href'), location.origin);
+        const id = url.searchParams.get('id');
+        if (!id || ids.has(id)) continue;
+        ids.add(id);
+        found.push({ id, url: url.href });
+      } catch {}
+    }
+    return found;
+  }
+
+  function nextPage(doc, currentUrl, count) {
+    const anchor = doc.querySelector('#paginator a[alt="next"], #paginator a[rel="next"], a[rel="next"]');
+    if (anchor?.getAttribute('href')) return new URL(anchor.getAttribute('href'), currentUrl).href;
+    if (count >= 42) {
+      const url = new URL(currentUrl);
+      const pid = Number(url.searchParams.get('pid') || 0);
+      url.searchParams.set('pid', String(pid + count));
+      return url.href;
+    }
+    return null;
+  }
+
+  function absolute(raw, base) {
+    if (!raw) return '';
+    try {
+      const url = new URL(raw.trim(), base);
+      return /^https?:$/.test(url.protocol) ? url.href : '';
+    } catch { return ''; }
+  }
+
+  async function extract(post) {
+    const doc = parse(await fetchPage(post.url));
+    const image = doc.querySelector('#image, img#image');
+    const video = doc.querySelector('video#gelcomVideoPlayer, #gelcomVideoPlayer video, video');
+    const source = doc.querySelector('#gelcomVideoPlayer source[src], video source[src], source[src]');
+    let raw = '';
+    let typeHint = '';
+
+    if (source?.getAttribute('src')) {
+      raw = source.getAttribute('src');
+      typeHint = 'video';
+    } else if (video) {
+      raw = video.getAttribute('src') || video.getAttribute('file_url') ||
+        video.getAttribute('data-file-url') || video.getAttribute('data-src') || '';
+      typeHint = 'video';
+    } else if (image) {
+      raw = image.getAttribute('src') || image.getAttribute('data-src') || '';
+      typeHint = 'image';
+    }
+
+    if (!raw) {
+      const player = doc.querySelector('#gelcomVideoPlayer');
+      raw = player?.getAttribute('file_url') || player?.getAttribute('data-file-url') ||
+        doc.querySelector('meta[property="og:video"], meta[property="og:video:url"]')?.content || '';
+      if (raw) typeHint = 'video';
+    }
+
+    const fileUrl = absolute(raw, post.url);
+    if (!fileUrl) return null;
+    const ext = (() => {
+      try { return new URL(fileUrl).pathname.split('.').pop().toLowerCase(); }
+      catch { return ''; }
+    })();
+    const type = typeHint === 'video' || ['mp4', 'webm', 'mov', 'm4v'].includes(ext)
+      ? 'video' : 'image';
+    const preview = absolute(
+      image?.getAttribute('src') || image?.getAttribute('data-src') ||
+      doc.querySelector('meta[property="og:image"]')?.content || '',
+      post.url
+    ) || fileUrl;
+    const title = String(image?.getAttribute('alt') || doc.title || tags || 'Gelbooru')
+      .slice(0, 100).replace(/[^a-zA-Z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || 'Gelbooru';
+
+    return {
+      url: fileUrl,
+      previewUrl: preview,
+      type,
+      pinId: String(post.id),
+      id: 'gelbooru_' + post.id,
+      title,
+      pinUrl: post.url,
+      boardName: tags || 'Gelbooru Search',
+      mediaIndex: 0,
+      mediaCount: 1,
+      isCarousel: false
+    };
+  }
+
+  let currentUrl = listingUrl();
+  let currentDoc = null;
+  if (location.pathname === new URL(currentUrl).pathname &&
+      new URL(location.href).searchParams.get('s') === 'list' &&
+      (new URL(location.href).searchParams.get('pid') || '0') === '0') {
+    currentDoc = document;
+    currentUrl = location.href;
+  }
+
+  while (currentUrl && allMedia.length < maxPosts) {
+    if (scanCancelled) throw cancelledError();
+    if (seenPages.has(currentUrl)) break;
+    seenPages.add(currentUrl);
+
+    if (!currentDoc) currentDoc = parse(await fetchPage(currentUrl));
+    const links = postLinks(currentDoc);
+    if (!links.length) break;
+
+    const pagePosts = links.filter(post => {
+      if (seenIds.has(post.id)) return false;
+      seenIds.add(post.id);
+      return true;
+    }).slice(0, Math.max(0, maxPosts - allMedia.length));
+
+    for (const post of pagePosts) {
+      if (scanCancelled) throw cancelledError();
+      try {
+        const media = await extract(post);
+        if (media) allMedia.push(media);
+      } catch (error) {
+        if (scanCancelled || error?.name === 'PBD_CANCELLED') throw cancelledError();
+        console.warn('[Universal] Gelbooru post skipped:', post.id, error?.message || error);
+      }
+    }
+
+    if (allMedia.length >= maxPosts) break;
+    const next = nextPage(currentDoc, currentUrl, links.length);
+    if (!next || seenPages.has(next)) break;
+    currentUrl = next;
+    currentDoc = null;
+  }
+
+  if (!allMedia.length) {
+    throw new Error(lang === 'ru'
+      ? 'Gelbooru не вернул медиа через HTML-страницы. Возможно, сайт требует входа или изменил разметку.'
+      : 'Gelbooru returned no media from HTML pages. The site may require login or have changed its markup.');
   }
 
   return {

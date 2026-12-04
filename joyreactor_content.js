@@ -18,18 +18,20 @@ async function scanJoyReactorApi() {
   
   const path = location.pathname.toLowerCase();
   let tagName = '';
-  
-  // JoyReactor превращает поисковые запросы в страницы тегов
+  const postMatch = path.match(/^\/post\/(\d+)(?:\/|$)/);
+  const targetPostId = postMatch ? postMatch[1] : '';
+
+  // Поддерживаем страницы тегов/поиска и отдельные страницы публикаций.
   if (path.startsWith('/tag/')) {
-    tagName = decodeURIComponent(path.split('/')[2]);
+    tagName = decodeURIComponent(path.split('/')[2] || '');
   } else if (path.startsWith('/search/-/tags/')) {
-    tagName = decodeURIComponent(path.split('/')[4]);
+    tagName = decodeURIComponent(path.split('/')[4] || '');
   } else if (location.search.includes('q=')) {
-    tagName = new URLSearchParams(location.search).get('q');
+    tagName = new URLSearchParams(location.search).get('q') || '';
   }
 
-  if (!tagName) {
-    throw new Error('API-парсер сейчас работает только на страницах тегов и поиска (как на Booru). Откройте нужный тег.');
+  if (!tagName && !targetPostId) {
+    throw new Error('Откройте страницу тега, поиска или отдельного поста JoyReactor.');
   }
 
   // Определяем состояние NSFW-переключателя на клиенте
@@ -43,44 +45,65 @@ async function scanJoyReactorApi() {
   const seenUrls = new Set();
   let page = 1;
 
-  console.log(`[JoyReactor API] Начинаем сбор по тегу: ${tagName}`);
+  console.log(targetPostId ? `[JoyReactor API] Сканируем пост: ${targetPostId}` : `[JoyReactor API] Начинаем сбор по тегу: ${tagName}`);
 
   while (allMedia.length < maxPosts) {
     if (scanCancelled) throw cancelledError();
 
-    // Полностью повторяем GraphQL запрос из исходников JoySave
-    const queryPayload = {
-        query: `{
-          tag(name:"${tagName}") { 
-            postPager(type:ALL) { 
-              posts(page:${page}) { 
-                id 
-                nsfw 
-                unsafe 
-                seoAttributes{title} 
-                attributes{ 
-                  ... on AttributePicture { 
-                    id 
-                    image { type width height hasVideo } 
-                  } 
-                } 
-              } 
-            } 
-          } 
+    // На странице поста запрашиваем конкретный Post через Relay node(id).
+    // На тегах оставляем постраничную выборку как раньше.
+    const query = targetPostId
+      ? `{
+          node(id:"${btoa(`Post:${targetPostId}`)}") {
+            ... on Post {
+              id
+              nsfw
+              unsafe
+              seoAttributes { title }
+              attributes {
+                ... on AttributePicture {
+                  id
+                  image { type width height hasVideo }
+                }
+              }
+            }
+          }
         }`
-    };
+      : `{
+          tag(name:"${tagName.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}") {
+            postPager(type:ALL) {
+              posts(page:${page}) {
+                id
+                nsfw
+                unsafe
+                seoAttributes { title }
+                attributes {
+                  ... on AttributePicture {
+                    id
+                    image { type width height hasVideo }
+                  }
+                }
+              }
+            }
+          }
+        }`;
 
     const response = await fetch('https://api.joyreactor.cc/graphql', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(queryPayload),
+        body: JSON.stringify({ query }),
         credentials: 'include'
     });
 
     if (!response.ok) throw new Error(`API Error: ${response.status}`);
-    
+
     const json = await response.json();
-    const posts = json?.data?.tag?.postPager?.posts;
+    if (json?.errors?.length && !json?.data?.node && !json?.data?.tag) {
+      throw new Error(json.errors.map(error => error.message).join('; '));
+    }
+    const posts = targetPostId
+      ? (json?.data?.node ? [json.data.node] : [])
+      : json?.data?.tag?.postPager?.posts;
     
     if (!posts || posts.length === 0) {
         console.log('[JoyReactor API] Посты закончились.');
@@ -150,7 +173,7 @@ async function scanJoyReactorApi() {
                     id: `jr_${postId}_${i}`,
                     title: title,
                     pinUrl: `${location.origin}/post/${postId}`,
-                    boardName: tagName,
+                    boardName: tagName || `post-${postId}`,
                     mediaIndex: i,
                     mediaCount: attrs.length,
                     isCarousel: attrs.length > 1
@@ -158,6 +181,7 @@ async function scanJoyReactorApi() {
             }
         }
     }
+    if (targetPostId) break; // Для отдельного поста достаточно одного GraphQL-запроса.
     page++;
     await new Promise(r => setTimeout(r, 300)); // Задержка, чтобы не перегружать API
   }

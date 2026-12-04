@@ -7,10 +7,22 @@
     body { margin: 0; padding: 12px; font-family: 'Segoe UI', Arial, sans-serif; color: #222; min-width: 300px; background: #fff; }
     .header { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
     h2 { margin: 0; color: #e60023; font-size: 19px; }
-    #settingsBtn { width:34px; height:34px; padding:0; border-radius:50%; font-size:18px; background:#eee; color:#333; flex:0 0 auto; }
-    #settingsBtn:hover { background:#ddd; }
-    .settings-header { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
-    .settings-header h2 { flex:1; }
+    .header-icon-btn { width:34px; height:34px; min-width:34px; padding:0; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; background:#eee; color:#333; }
+    .header-icon-btn:hover { background:#ddd; }
+    .header-icon-btn svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+    .gear-icon-btn { background:#e60023; color:#fff; }
+    .gear-icon-btn:hover { background:#c9001f; }
+    .gear-icon-btn svg { width:19px; height:19px; stroke:#fff; stroke-width:1.9; }
+    .scan-limit-controls { margin-top:5px; }
+    .scan-limit-input-row { display:flex; align-items:center; gap:10px; }
+    .scan-limit-input-row .preview-range { flex:1; min-width:0; }
+    .scan-limit-number { width:92px; flex:0 0 92px; text-align:right; }
+    .scan-limit-unlimited { display:flex!important; align-items:center; gap:7px; margin-top:9px!important; font-weight:500!important; }
+    .scan-limit-unlimited input { width:auto; margin:0; }
+    .settings-header { display:flex; flex-direction:row; align-items:center; gap:10px; margin-bottom:16px; }
+    .settings-header h2 { display:flex; flex-direction:row; align-items:center; gap:8px; margin:0; flex:0 0 auto; }
+    .settings-heading-icon { width:22px; height:22px; display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; background:transparent; }
+    .settings-heading-icon svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
     .settings-section { margin: 0 0 16px; padding: 11px; background:#f7f7f7; border-radius:9px; }
     .settings-section h3 { margin:0 0 9px; font-size:13px; }
     .settings-section label { display:block; margin:7px 0 4px; font-size:12px; font-weight:600; }
@@ -98,8 +110,10 @@
 <body>
   <div class="header">
     <h2 data-i18n="appTitle">📌 Pinterest Downloader</h2>
-    <button id="managerBtn" class="light" type="button" data-i18n-title="managerTooltip" data-i18n-aria-label="managerTooltip" title="Менеджер загрузок" aria-label="Менеджер загрузок">⬇</button>
-    <button id="settingsBtn" data-i18n-title="settings" title="Настройки">⚙️</button>
+    <button id="managerBtn" class="light header-icon-btn" type="button" data-i18n-title="managerTooltip" data-i18n-aria-label="managerTooltip" title="Менеджер загрузок" aria-label="Менеджер загрузок"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.25v11.1m-4.35-4.25L12 14.45l4.35-4.35M4.25 17.1v3.15h15.5V17.1"/></svg></button>
+    <button id="settingsBtn" class="header-icon-btn gear-icon-btn" type="button" data-i18n-title="settings" data-i18n-aria-label="settings" title="Настройки" aria-label="Настройки">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.6 2.8h4.8l.55 2.05a7.5 7.5 0 0 1 1.55.9l2.02-.62 2.4 4.16-1.47 1.53a7.7 7.7 0 0 1 0 1.8l1.47 1.53-2.4 4.16-2.02-.62a7.5 7.5 0 0 1-1.55.9l-.55 2.05H9.6l-.55-2.05a7.5 7.5 0 0 1-1.55-.9l-2.02.62-2.4-4.16 1.47-1.53a7.7 7.7 0 0 1 0-1.8L3.08 9.29l2.4-4.16 2.02.62a7.5 7.5 0 0 1 1.55-.9L9.6 2.8Z"/><circle cx="12" cy="11.72" r="3.05"/></svg>
+    </button>
   </div>
 
   <div id="welcomeView" class="welcome-view">
@@ -180,7 +194,7 @@
   <div id="settingsView" hidden>
     <div class="settings-header">
       <button id="backFromSettingsBtn" class="light" data-i18n="back">← Назад</button>
-      <h2 data-i18n="settings">⚙️ Настройки</h2>
+      <h2><span class="settings-heading-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.6 2.8h4.8l.55 2.05a7.5 7.5 0 0 1 1.55.9l2.02-.62 2.4 4.16-1.47 1.53a7.7 7.7 0 0 1 0 1.8l1.47 1.53-2.4 4.16-2.02-.62a7.5 7.5 0 0 1-1.55.9l-.55 2.05H9.6l-.55-2.05a7.5 7.5 0 0 1-1.55-.9l-2.02.62-2.4-4.16 1.47-1.53a7.7 7.7 0 0 1 0-1.8L3.08 9.29l2.4-4.16 2.02.62a7.5 7.5 0 0 1 1.55-.9L9.6 2.8Z"/><circle cx="12" cy="11.72" r="3.05"/></svg></span><span data-i18n="settings">Настройки</span></h2>
     </div>
 
     <div class="settings-section">
@@ -214,13 +228,16 @@
     <div class="settings-section">
       <h3 data-i18n="booruDepth">🔍 Ограничение медиа при сканировании</h3>
       <label for="booruLimit" data-i18n="booruLimitLabel">Максимум медиа для анализа</label>
-      <select id="booruLimit">
-        <option value="200" data-i18n="booruLimit200">200 медиа</option>
-        <option value="500" data-i18n="booruLimit500">500 медиа (Оптимально)</option>
-        <option value="1000" data-i18n="booruLimit1000">1000 медиа</option>
-        <option value="5000" data-i18n="booruLimit5000">5000 медиа (Глубокий поиск)</option>
-        <option value="unlimited" data-i18n="booruLimitUnlimited">Без лимита (⚠️ ест много RAM!)</option>
-      </select>
+      <div class="scan-limit-controls">
+        <div class="scan-limit-input-row">
+          <input id="booruLimitRange" class="preview-range" type="range" min="0" max="1000" step="1" value="540" data-i18n-aria-label="booruLimitLabel" aria-label="Maximum media to scan">
+          <input id="booruLimit" class="settings-input scan-limit-number" type="number" min="1" max="100000" step="1" inputmode="numeric" value="500">
+        </div>
+        <label class="scan-limit-unlimited" for="booruLimitUnlimitedToggle">
+          <input id="booruLimitUnlimitedToggle" type="checkbox">
+          <span data-i18n="booruLimitUnlimited">Без лимита (⚠️ ест много RAM!)</span>
+        </label>
+      </div>
       <div class="settings-help" data-i18n="booruHelp">Применяется к Pinterest и Booru-сайтам. Ограничивает количество медиа, собираемых при сканировании.</div>
     </div>
 
@@ -244,6 +261,7 @@
         <option value="png" data-i18n="png">PNG</option>
         <option value="webp" data-i18n="webp">WebP</option>
       </select>
+      <label style="display:flex;align-items:center;gap:6px;font-weight:500"><input id="disableImageLimits" type="checkbox" style="width:auto;margin:0"><span data-i18n="imageDisableLimits">Отключить ограничения</span></label>
       <label for="imageQuality" id="imageQualityLabel">Качество JPEG/WebP: 92%</label>
       <div class="range-wrap">
         <input id="imageQuality" class="preview-range" type="range" min="10" max="100" step="1" value="92">
@@ -262,11 +280,21 @@
       <div class="file-size-limit-setting">
         <label for="maxImageFileSize" data-i18n="imageMaxFileSize">Макс. размер файла в МБ (0 — без лимита)</label>
         <input id="maxImageFileSize" class="settings-input" type="number" min="0" max="1000" step="0.1" value="0">
-        <div class="settings-help" data-i18n="imageFileSizeHelp">Целевой размер для JPG/WebP. Для «Оригинал» и PNG настройка не применяется.</div>
+        <div class="settings-help" data-i18n="imageFileSizeHelp">Целевой размер: если качество не регулируется, расширение может уменьшить разрешение.</div>
       </div>
-      <div class="settings-help" data-i18n="imageProcessingHelp">Ограничения применяются только при конвертации. Пропорции сохраняются; оригинал не изменяется.</div>
+      <div class="settings-help" data-i18n="imageProcessingHelp">Ограничения действуют и для «Оригинал»: формат сохраняется, но при необходимости файл обрабатывается.</div>
     </div>
 
+    <div class="settings-section">
+      <h3 data-i18n="videoDownload">Скачивание видео</h3>
+      <label for="videoFormat" data-i18n="videoFormatLabel">Формат видео</label>
+      <select id="videoFormat"><option value="original" data-i18n="original">Оригинал</option><option value="mp4">MP4</option><option value="webm">WebM</option><option value="gif">GIF</option></select>
+      <label style="display:flex;align-items:center;gap:6px;font-weight:500"><input id="disableVideoLimits" type="checkbox" style="width:auto;margin:0"><span data-i18n="videoDisableLimits">Отключить ограничения</span></label>
+      <label for="videoQuality" id="videoQualityLabel" data-i18n="videoQualityLabel">Качество видео: 85%</label><div class="range-wrap"><input id="videoQuality" class="preview-range" type="range" min="10" max="100" step="1" value="85"><div class="range-labels"><span>10%</span><span>100%</span></div></div>
+      <div class="settings-grid"><div><label for="maxVideoWidth" data-i18n="videoMaxWidth">Макс. ширина</label><input id="maxVideoWidth" class="settings-input" type="number" min="0" max="16384" value="0"></div><div><label for="maxVideoHeight" data-i18n="videoMaxHeight">Макс. высота</label><input id="maxVideoHeight" class="settings-input" type="number" min="0" max="16384" value="0"></div></div>
+      <label for="maxVideoFileSize" data-i18n="videoMaxFileSize">Макс. размер видео в МБ</label><input id="maxVideoFileSize" class="settings-input" type="number" min="0" max="1000" step="0.1" value="0">
+      <div class="settings-help" data-i18n="videoProcessingHelp">Original сохраняет контейнер. Доступность перекодирования зависит от браузера.</div>
+    </div>
     <div class="settings-section">
       <h3 data-i18n="gallery">Галерея</h3>
       <label for="previewColumns"><span data-i18n="previewColumns">Превью в ряд: </span><span id="previewColumnsValue">3</span></label>
@@ -315,6 +343,8 @@
   <script src="shared/media.js"></script>
   <script src="shared/queue.js"></script>
   <script src="shared/media-processing.js"></script>
+  <script src="shared/video-processing.js"></script>
+  <script src="shared/theme.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

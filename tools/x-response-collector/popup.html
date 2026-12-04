@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X Response Collector</title>
+<style>
+  body{font:14px system-ui,sans-serif;width:300px;margin:0;padding:16px;background:#17191d;color:#f1f3f5}
+  h1{font-size:17px;margin:0 0 8px}
+  p{color:#b8bec8;line-height:1.45;margin:8px 0 14px}
+  .status{padding:10px;border-radius:8px;background:#252a32;margin:12px 0}
+  button{width:100%;border:0;border-radius:7px;padding:10px;margin:5px 0;font-weight:600;cursor:pointer;background:#343b46;color:white}
+  button.primary{background:#1769d2}
+  button.danger{background:#733b42}
+  button:disabled{opacity:.45;cursor:default}
+  small{color:#98a1ad;display:block;margin-top:12px;line-height:1.4}
+</style>
+</head>
+<body>
+<h1>X Response Collector</h1>
+<p>Локальный сборщик ответов X для исследования API. Записывает только выбранные JSON-ответы GraphQL и связанных endpoint'ов.</p>
+<div class="status" id="status">Загрузка состояния…</div>
+<button class="primary" id="toggle">Включить сбор</button>
+<button id="export">Экспорт JSON</button>
+<button class="danger" id="clear">Очистить записи</button>
+<small>Не сохраняет cookies, заголовки авторизации или тела запросов. Записи остаются локально в браузере. Для следующего набора экспортируй и очисти список.</small>
+<script src="popup.js"></script>
+</body>
+</html>

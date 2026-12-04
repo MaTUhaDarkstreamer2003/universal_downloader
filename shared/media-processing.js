@@ -6,7 +6,8 @@
     quality: 92,
     maxWidth: 0,
     maxHeight: 0,
-    maxFileSizeMB: 0
+    maxFileSizeMB: 0,
+    disableLimits: false
   });
 
   function normalizeImageSettings(input = {}) {
@@ -17,12 +18,14 @@
     const widthValue = Number(input.maxWidth);
     const heightValue = Number(input.maxHeight);
     const maxFileSizeValue = Number(input.maxFileSizeMB);
+    const disableLimits = input.disableLimits === true;
     return {
       format,
+      disableLimits,
       quality: Number.isFinite(qualityValue) ? Math.min(100, Math.max(10, Math.round(qualityValue))) : DEFAULTS.quality,
-      maxWidth: Number.isFinite(widthValue) ? Math.min(16384, Math.max(0, Math.round(widthValue))) : DEFAULTS.maxWidth,
-      maxHeight: Number.isFinite(heightValue) ? Math.min(16384, Math.max(0, Math.round(heightValue))) : DEFAULTS.maxHeight,
-      maxFileSizeMB: Number.isFinite(maxFileSizeValue) ? Math.min(1000, Math.max(0, Math.round(maxFileSizeValue * 10) / 10)) : DEFAULTS.maxFileSizeMB
+      maxWidth: disableLimits ? 0 : (Number.isFinite(widthValue) ? Math.min(16384, Math.max(0, Math.round(widthValue))) : DEFAULTS.maxWidth),
+      maxHeight: disableLimits ? 0 : (Number.isFinite(heightValue) ? Math.min(16384, Math.max(0, Math.round(heightValue))) : DEFAULTS.maxHeight),
+      maxFileSizeMB: disableLimits ? 0 : (Number.isFinite(maxFileSizeValue) ? Math.min(1000, Math.max(0, Math.round(maxFileSizeValue * 10) / 10)) : DEFAULTS.maxFileSizeMB)
     };
   }
 
@@ -42,9 +45,10 @@
   function canKeepOriginalBlob(blob, settings) {
     const normalized = normalizeImageSettings(settings);
     if (normalized.maxWidth > 0 || normalized.maxHeight > 0) return false;
-    if (normalized.maxFileSizeMB > 0 && normalized.format !== 'png' && blob?.size > normalized.maxFileSizeMB * 1024 * 1024) return false;
-    const mimeByFormat = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
-    if (blob?.type !== mimeByFormat[normalized.format]) return false;
+    if (normalized.maxFileSizeMB > 0 && blob?.size > normalized.maxFileSizeMB * 1024 * 1024) return false;
+    const mimeByFormat = { original: blob?.type, jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+    if (!blob?.type?.startsWith('image/') || blob.type !== mimeByFormat[normalized.format]) return false;
+    if (normalized.format === 'original') return !(['image/jpeg', 'image/webp'].includes(blob.type) && normalized.quality !== DEFAULTS.quality);
     return normalized.format === 'png' || normalized.quality === 100;
   }
 
@@ -72,7 +76,16 @@
 
   async function convertImageBlob(blob, inputSettings, options = {}) {
     const settings = normalizeImageSettings(inputSettings);
-    if (settings.format === 'original' || canKeepOriginalBlob(blob, settings)) return blob;
+    if (settings.disableLimits) {
+      if (settings.format === 'original') return blob;
+      settings.quality = 100;
+      settings.maxWidth = 0;
+      settings.maxHeight = 0;
+      settings.maxFileSizeMB = 0;
+    }
+    if (canKeepOriginalBlob(blob, settings)) return blob;
+    if (blob?.type === 'image/gif') return blob;
+    const outputFormat = settings.format === 'original' ? blob.type : (settings.format === 'jpg' ? 'image/jpeg' : `image/${settings.format}`);
 
     const checkCancelled = () => {
       if (options.shouldCancel?.()) {
@@ -86,7 +99,19 @@
     const bitmap = await createImageBitmap(blob);
     try {
       checkCancelled();
-      const dimensions = calculateOutputDimensions(bitmap.width, bitmap.height, settings);
+      let dimensions = calculateOutputDimensions(bitmap.width, bitmap.height, settings);
+      const withinSizeLimit = !settings.maxFileSizeMB || blob.size <= settings.maxFileSizeMB * 1024 * 1024;
+      const applyOriginalQuality = settings.format === 'original'
+        && ['image/jpeg', 'image/webp'].includes(blob.type)
+        && settings.quality !== DEFAULTS.quality;
+      if (settings.format === 'original'
+        && !applyOriginalQuality
+        && dimensions.width === bitmap.width
+        && dimensions.height === bitmap.height
+        && withinSizeLimit) return blob;
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(outputFormat)) {
+        throw new Error(`The browser cannot safely resize or recompress ${outputFormat || 'this image'} while preserving its original format.`);
+      }
       const canvas = document.createElement('canvas');
       canvas.width = dimensions.width;
       canvas.height = dimensions.height;
@@ -101,7 +126,7 @@
       context.imageSmoothingQuality = 'high';
       context.drawImage(bitmap, 0, 0, dimensions.width, dimensions.height);
 
-      const mime = settings.format === 'jpg' ? 'image/jpeg' : `image/${settings.format}`;
+      const mime = outputFormat;
       const encodeAtQuality = (qualityValue) => new Promise((resolve, reject) => {
         try { checkCancelled(); } catch (error) { reject(error); return; }
         const quality = settings.format === 'png' ? undefined : qualityValue / 100;
@@ -115,12 +140,20 @@
           }
         }, mime, quality);
       });
-      const targetBytes = ['jpg', 'webp'].includes(settings.format) && settings.maxFileSizeMB > 0
-        ? settings.maxFileSizeMB * 1024 * 1024
-        : 0;
-      const converted = targetBytes
+      const targetBytes = settings.maxFileSizeMB > 0 ? settings.maxFileSizeMB * 1024 * 1024 : 0;
+      let converted = targetBytes && ['image/jpeg', 'image/webp'].includes(mime)
         ? await encodeWithinTargetSize(encodeAtQuality, settings.quality, targetBytes)
         : await encodeAtQuality(settings.quality);
+      // PNG and Original have no controllable quality encoder. Reduce dimensions
+      // progressively to approach the target while preserving the aspect ratio.
+      for (let attempt = 0; targetBytes && converted.size > targetBytes && attempt < 8 && Math.min(canvas.width, canvas.height) > 320; attempt++) {
+        checkCancelled();
+        dimensions = { width: Math.max(1, Math.round(canvas.width * 0.85)), height: Math.max(1, Math.round(canvas.height * 0.85)) };
+        canvas.width = dimensions.width; canvas.height = dimensions.height;
+        if (mime === 'image/jpeg') { context.fillStyle = '#fff'; context.fillRect(0, 0, canvas.width, canvas.height); }
+        context.drawImage(bitmap, 0, 0, dimensions.width, dimensions.height);
+        converted = await encodeAtQuality(settings.quality);
+      }
       checkCancelled();
       return converted;
     } finally {
