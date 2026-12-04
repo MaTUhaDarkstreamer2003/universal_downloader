@@ -195,6 +195,8 @@ assert.ok(queueHtml.includes('.item-progress-track{display:block;width:100%;heig
 assert.ok(managerJs.includes("historyAction('markHistoryCancelled'"), 'Queue cancellation must update local history');
 assert.ok(managerJs.includes("const hasVideoProcessing=v.format!=='original'||(!v.disableLimits&&"), 'Queue history keys must match the sidebar video variant rules');
 assert.ok(background.includes("if (message.action === 'markHistoryCancelled')"), 'Background must handle cancellation history updates');
+assert.ok(background.includes("status: previous?.status === 'success' ? 'success' : 'pending'"), 'A retry attempt must not erase a previous successful download');
+assert.ok(background.includes("status: success || previous?.status === 'success' ? 'success' : 'failed'"), 'A failed retry must preserve the previous successful download state');
 assert.ok(managerJs.includes("async function processFolderTask(item)"), 'Queue runner must execute folder-mode tasks');
 assert.ok(managerJs.includes("async function processZipTasks(tasks, pickerPromise)"), 'Queue runner must execute ZIP-mode tasks');
 assert.ok(managerJs.includes('const prefetchLimit=3'), 'ZIP queue must prefetch several media items while writing the current entry');
