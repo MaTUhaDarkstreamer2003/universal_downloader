@@ -345,7 +345,44 @@
       }
       const browserResult = await waitForBrowserDownload(downloadId,item.id);
       if (!browserResult) {
-        if (historyStarted) await cancelHistory(item);
+        const latest = await getTaskNow(item.id).catch(()=>null);
+        if (runnerStopRequested && latest?.status === 'processing' && latest.downloadId === downloadId) {
+          let browserState = await getBrowserDownload(downloadId);
+          if (browserState?.state === 'complete') {
+            await patchTask(item.id,{status:'completed',progress:100,error:null});
+            if (historyStarted) await finishHistory(item,true,item.filename,null);
+          } else {
+            if (browserState?.state === 'in_progress') {
+              try {
+                await new Promise((resolve,reject) => chrome.downloads.cancel(downloadId,() => {
+                  const error = chrome.runtime.lastError;
+                  if (error) reject(new Error(error.message));
+                  else resolve(true);
+                }));
+              } catch (error) {
+                console.warn('[Universal Queue] Could not stop browser download:',error);
+              }
+            }
+            browserState = await getBrowserDownload(downloadId);
+            if (browserState?.state === 'complete') {
+              await patchTask(item.id,{status:'completed',progress:100,error:null});
+              if (historyStarted) await finishHistory(item,true,item.filename,null);
+            } else if (browserState?.state === 'interrupted' || !browserState || browserState.state === 'in_progress') {
+              const current = await getTaskNow(item.id).catch(()=>null);
+              if (current?.status === 'processing' && current.downloadId === downloadId) {
+                if (browserState?.state === 'in_progress') {
+                  await patchTask(item.id,{status:'failed',progress:0,error:'Could not stop the browser download. Retry this task after checking Downloads.',downloadId});
+                  if (historyStarted) await finishHistory(item,false,item.filename,'Could not stop the browser download.');
+                } else {
+                  await patchTask(item.id,{status:'queued',progress:0,downloadId:null,error:null});
+                  if (historyStarted) await cancelHistory(item);
+                }
+              }
+            }
+          }
+        } else if (historyStarted && latest?.status !== 'completed') {
+          await cancelHistory(item);
+        }
         return;
       }
       await patchTask(item.id,{status:'completed',progress:100,error:null});
