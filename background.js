@@ -117,7 +117,7 @@ async function markHistoryAttempt(media) {
     pinId: media.pinId || null, pinUrl: media.pinUrl || null,
     sourceSite: media.sourceSite || previous?.sourceSite || null,
     title: media.title || previous?.title || null,
-    status: 'pending', attempts: Number(previous?.attempts || 0) + 1,
+    status: previous?.status === 'success' ? 'success' : 'pending', attempts: Number(previous?.attempts || 0) + 1,
     lastAttemptAt: now, updatedAt: now, lastError: null
   }]);
 }
@@ -166,7 +166,7 @@ async function markHistoryResult(media, success, extra = {}) {
     pinId: media.pinId || previous?.pinId || null, pinUrl: media.pinUrl || previous?.pinUrl || null,
     sourceSite: media.sourceSite || previous?.sourceSite || null,
     title: media.title || previous?.title || null,
-    status: success ? 'success' : 'failed', attempts: Number(previous?.attempts || 1),
+    status: success || previous?.status === 'success' ? 'success' : 'failed', attempts: Number(previous?.attempts || 1),
     updatedAt: now, lastAttemptAt: previous?.lastAttemptAt || now,
     lastError: success ? null : String(extra.error || 'Неизвестная ошибка'),
     downloadedAt: success ? now : (previous?.downloadedAt || null),
