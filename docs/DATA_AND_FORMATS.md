@@ -1,14 +1,14 @@
-# Данные, форматы и хранение
+# Data, Formats, and Storage
 
-Этот документ описывает, какие типы медиа Universal Downloader распознаёт, какие форматы может создавать и какие данные сохраняет локально. Поддержка конкретного кодека зависит от сайта, исходного файла и возможностей Chromium/Edge.
+This document describes the media types Universal Downloader recognizes, the output formats it can create, and the data it stores locally. Support for a particular codec depends on the website, the source file, and the capabilities of Chromium / Edge.
 
-## 1. Распознаваемые исходные типы
+## 1. Recognized source types
 
-Общая модель определяет тип медиа по явно указанному адаптером типу или по расширению URL. Это **классификация источника**, а не обещание, что браузер сможет открыть, преобразовать или даже скачать любой файл с таким расширением.
+The shared media model determines a media type from the type explicitly supplied by an adapter or from the URL extension. This is **source classification**, not a guarantee that the browser can open, convert, or even download every file with that extension.
 
-### Изображения и анимированные изображения
+### Images and animated images
 
-Модель относит к изображениям URL с расширениями:
+The model classifies URLs with these extensions as images:
 
 - JPEG: `.jpg`, `.jpeg`
 - PNG: `.png`
@@ -19,11 +19,11 @@
 - TIFF: `.tif`, `.tiff`
 - SVG: `.svg`
 
-GIF классифицируется как изображение. Для отдельных сценариев его обработки используется видеопайплайн.
+GIF is classified as an image. Some GIF processing workflows use the video pipeline.
 
-### Видео и видеопотоки
+### Video and streaming formats
 
-Модель относит к видео URL с расширениями:
+The model classifies URLs with these extensions as video:
 
 - MP4: `.mp4`
 - WebM: `.webm`
@@ -34,132 +34,135 @@ GIF классифицируется как изображение. Для от�
 - HLS manifest: `.m3u8`
 - MPEG-DASH manifest: `.mpd`
 
-`.m3u8` и `.mpd` — это манифесты потоков, а не обычные видеофайлы. Их присутствие в списке распознаваемых расширений не означает, что расширение умеет собирать поток в файл. Защищённые потоки и форматы/кодеки, которые не декодируются браузером, также не поддерживаются автоматически.
+`.m3u8` and `.mpd` are streaming manifests, not ordinary video files. Their presence in the recognized-extension list does not mean the extension can assemble a stream into a file. Protected streams and formats/codecs the browser cannot decode are not automatically supported either.
 
-## 2. Форматы сохранения и конвертации
+## 2. Output and conversion formats
 
-Здесь список уже существенно короче: для изображений и видео предусмотрено по четыре режима, считая Original.
+The available output choices are more limited: images and video each have four modes, including Original.
 
-### Изображения — 4 режима
+### Images — four modes
 
-- **Original** — сохранить исходные байты, если не требуется обработка.
-- **JPEG** — выходной формат JPEG, с настройкой качества.
-- **PNG** — выходной формат PNG; настройка качества JPEG/WebP на него не влияет.
-- **WebP** — выходной формат WebP, с настройкой качества.
+- **Original** — preserve the source bytes when no processing is required.
+- **JPEG** — JPEG output, with a quality setting.
+- **PNG** — PNG output; the JPEG/WebP quality setting does not affect it.
+- **WebP** — WebP output, with a quality setting.
 
-Таким образом, JPEG, PNG и WebP — три доступных формата конвертации, а Original — сохранение без смены формата. Это не означает, что любой распознанный исходник можно перекодировать во все три формата: декодирование зависит от браузера. Для активного изменения размера/перекодирования текущий код безопасно ограничивает выходные MIME-типы JPEG, PNG и WebP. Например, распознавание TIFF или SVG само по себе не гарантирует успешную обработку такого файла.
+JPEG, PNG, and WebP are the three available conversion formats; Original keeps the source format. This does not mean every recognized source can be converted into all three formats: decoding depends on the browser. When resizing or re-encoding is active, the current implementation limits output MIME types to JPEG, PNG, and WebP. Recognizing a TIFF or SVG source, for example, does not guarantee that it can be processed.
 
-GIF сохраняется как исходный файл без обработки в обычном режиме. Для отдельных операций с анимацией используется видеопайплайн.
+GIF files are preserved as-is in the regular unprocessed workflow. Specific animation operations use the video pipeline.
 
-### Видео и анимация — 4 режима
+### Video and animation — four modes
 
-- **Original** — исходный файл без перекодирования, если обработка не включена.
-- **MP4** — доступен только если текущий браузер сообщает о поддержке подходящего кодировщика MediaRecorder.
-- **WebM** — браузерная запись через MediaRecorder при поддержке выбранного кодека.
-- **GIF** — создание анимированного GIF из видео или обработка GIF через поддерживаемый браузером конвейер.
+- **Original** — preserve the source file without transcoding when processing is not enabled.
+- **MP4** — available only when the current browser reports a suitable MediaRecorder encoder.
+- **WebM** — browser recording through MediaRecorder when the selected codec is supported.
+- **GIF** — create an animated GIF from video or process a GIF through a browser-supported pipeline.
 
-Видеообработка зависит от встроенных в Chromium/Edge декодеров и кодировщиков. Расширение не содержит универсального FFmpeg, поэтому наличие расширения `.mkv`, `.avi` или `.mov` в исходном URL не гарантирует, что браузер сможет декодировать файл. MP4 также не гарантирован на каждой системе.
+Video processing depends on the decoders and encoders built into Chromium / Edge. The extension does not bundle a universal FFmpeg build, so an `.mkv`, `.avi`, or `.mov` URL does not guarantee that the browser can decode the file. MP4 support is not guaranteed on every system either.
 
-Дополнительные ограничения:
+Additional limitations:
 
-- Видео → GIF не сохраняет звуковую дорожку.
-- GIF → MP4/WebM зависит от наличия ImageDecoder и MediaRecorder с нужными кодеками.
-- Pixiv Ugoira — отдельный сценарий сборки анимации из кадров; это не универсальная поддержка всех видеокодеков.
-- Ограничение веса для видео — ориентир по битрейту, а не жёсткая гарантия. Возможны повторные попытки с меньшим битрейтом, но конечный файл всё равно может превысить заданное значение.
+- Video-to-GIF conversion does not preserve the audio track.
+- GIF-to-MP4/WebM conversion depends on ImageDecoder and MediaRecorder support for the required codecs.
+- Pixiv Ugoira uses a separate workflow that builds an animation from frames; it is not general support for all video codecs.
+- The video file-size limit is a bitrate target, not a hard guarantee. The processor may retry at a lower bitrate, but the final file can still exceed the target.
 
-### Режим «Не изменять медиа» / отключение ограничений
+### “Disable limits” / do not modify media
 
-При включении этой опции ограничения качества, разрешения и веса не должны запускать обработку. Если пользователь выбрал другой выходной формат, выполняется только необходимая конвертация, насколько это поддерживает браузер. Для Original исходные байты сохраняются.
-## 3. Как медиа представляется внутри расширения
+When this option is enabled, quality, resolution, and file-size limits must not trigger processing. If the user selects a different output format, only the required conversion is performed, subject to browser support. Original preserves the source bytes.
 
-Общая модель находится в `shared/media.js`. Адаптеры могут возвращать свои дополнительные поля, но на общей границе объект приводится к единой форме.
+## 3. Media representation inside the extension
 
-Основные поля:
+The shared model is implemented in `shared/media.js`. Adapters may return additional fields, but media objects are normalized to a common structure at the shared boundary.
 
-| Поле | Значение |
+| Field | Meaning |
 |---|---|
-| `id` | Идентификатор, совместимый с прежним кодом адаптера |
-| `mediaId` | Идентификатор конкретного файла/варианта |
-| `url` | URL исходного медиа |
-| `previewUrl` | URL превью, если оно доступно |
-| `type` | `image` или `video` |
-| `variant` | Вариант/формат медиа |
-| `pinId` | ID родительского поста, пина или работы |
-| `pinUrl` | Ссылка на исходную страницу |
-| `title` | Название/подпись, если доступна |
-| `boardName` | Имя доски, тега, подборки или группы |
-| `sourceSite` | Идентификатор сайта-источника |
-| `mediaIndex`, `mediaCount` | Позиция и количество элементов в карусели/посте |
-| `width`, `height` | Размеры, если известны |
+| `id` | Identifier compatible with the adapter's legacy implementation |
+| `mediaId` | Identifier for a specific file / variant |
+| `url` | Original media URL |
+| `previewUrl` | Preview URL, when available |
+| `type` | `image` or `video` |
+| `variant` | Media variant / format |
+| `pinId` | ID of the parent post, pin, or artwork |
+| `pinUrl` | Link to the source page |
+| `title` | Title / caption, when available |
+| `boardName` | Board, tag, collection, or group name |
+| `sourceSite` | Source website identifier |
+| `mediaIndex`, `mediaCount` | Position and item count in a carousel / post |
+| `width`, `height` | Dimensions, when known |
 
-`mediaId` отделяет конкретный файл от родительского поста: у одной публикации может быть несколько вложений.
+`mediaId` distinguishes an individual file from its parent post: one post may contain multiple attachments.
 
-## 4. Что и где хранится
+## 4. What is stored and where
 
-Расширение не отправляет историю или скачанные файлы на сервер проекта. Основные данные сохраняются локально в профиле браузера.
+The extension does not upload download history or downloaded files to a project server. Its primary data is stored locally in the browser profile.
 
-### История загрузок — IndexedDB
+### Download history — IndexedDB
 
-- База: `pbdHistory`
-- Версия схемы: `1`
+- Database: `pbdHistory`
+- Schema version: `1`
 - Object store: `media`
-- Ключ записи: канонический ключ из типа, варианта и URL.
+- Record key: canonical key derived from media type, variant, and URL.
 
-Для истории сохраняются:
-- URL медиа;
-- тип и вариант;
-- ID и URL родительского поста;
-- сайт-источник и заголовок, если известны;
-- статус: `pending`, `success` или `failed`;
-- количество попыток;
-- время последней попытки и последнего обновления;
-- время успешной загрузки;
-- имя сохранённого файла, если оно известно;
-- текст последней ошибки.
+History records include:
 
-Для ключа истории из URL удаляются query-параметры и hash, чтобы один и тот же ресурс не создавал лишние записи только из-за меняющихся параметров ссылки. В самой записи сохраняется URL, который использовался при загрузке.
+- Media URL.
+- Media type and variant.
+- Parent post ID and URL.
+- Source website and title, when known.
+- Status: `pending`, `success`, or `failed`.
+- Attempt count.
+- Time of the last attempt and last update.
+- Successful download time.
+- Saved filename, when known.
+- Last error message.
 
-История предназначена для локального учёта и определения ранее обработанных медиа. Она не хранит бинарное содержимое скачанных изображений или видео.
+Query parameters and the hash are removed from the URL used to build the history key, so the same resource does not create duplicate records solely because link parameters changed. The record itself retains the URL used for the download.
 
-### Очередь загрузок — chrome.storage.local
+History is used for local tracking and identifying previously processed media. It does not store the binary contents of downloaded images or videos.
 
-Очередь использует ключ `udDownloadQueueV1` в локальном хранилище расширения.
+### Download queue — chrome.storage.local
 
-В задачах очереди хранятся служебные данные для управления процессом: ID задачи, выбранный режим/состав, состояние, прогресс, временные отметки, сведения об ошибке и, когда доступно, ID загрузки браузера. Очередь не является хранилищем самих файлов.
+The queue uses the `udDownloadQueueV1` key in the extension's local storage.
 
-После перезапуска расширение сверяет сохранённые задачи с состоянием загрузок браузера. Зависшие задачи без активной загрузки могут быть отмечены как неудачные после периода устаревания; это не означает, что все виды обработки можно автоматически продолжить с места остановки.
+Queue tasks store operational metadata: task ID, selected mode / contents, status, progress, timestamps, error details, and, when available, the browser download ID. The queue does not store the downloaded files themselves.
 
-### Настройки — локальное хранилище расширения
+After an extension restart, saved tasks are reconciled with the browser's download state. Stale tasks without an active browser download may be marked as failed after a timeout; this does not mean every processing stage can automatically resume from the exact point where it stopped.
 
-Настройки интерфейса, сканирования, фильтров и обработки сохраняются в локальном хранилище расширения (`chrome.storage.local`) под отдельными ключами. Некоторые ключи сохраняются ради совместимости со старыми версиями. Конкретный набор ключей меняется вместе с функциями; не следует вручную удалять их из профиля без необходимости.
+### Settings — extension local storage
 
-### Скачанные файлы — папка загрузок браузера
+Interface, scanning, filtering, and processing settings are stored under separate keys in the extension's local storage (`chrome.storage.local`). Some keys are retained for compatibility with older versions. The exact set of keys changes as features evolve; do not delete them manually from the browser profile unless necessary.
 
-Бинарные файлы сохраняются средствами Downloads API Chromium/Edge в выбранную пользователем папку или в ZIP-архив. Расширение не копирует все скачанные файлы в собственную базу данных.
+### Downloaded files — browser download location
 
-Фактическое расположение и доступность файлов зависят от настроек загрузок браузера и выбора пользователя.
+Binary files are saved through the Chromium / Edge Downloads API to a folder selected by the user or into a ZIP archive. The extension does not copy every downloaded file into its own database.
 
-## 5. Какие данные не должны сохраняться
+The actual file location and availability depend on browser download settings and the user's choices.
 
-Расширение не должно записывать в историю или очередь:
-- cookies;
-- пароли;
-- заголовки авторизации;
-- access tokens;
-- содержимое приватных сообщений;
-- полные тела сетевых запросов, не нужные для скачивания.
+## 5. Data that must not be stored
 
-Сайтовые адаптеры могут выполнять запросы от имени текущей сессии браузера, если сайт требует обычную авторизацию пользователя. Это не означает, что cookies или пароль сохраняются расширением.
+The extension must not write the following data to history or the queue:
 
-Отдельный исследовательский сборщик X — самостоятельный ZIP-инструмент, не часть основного репозитория. Его правила сбора и состав экспортируемого JSON описываются отдельно для каждой версии сборщика.
+- Cookies.
+- Passwords.
+- Authorization headers.
+- Access tokens.
+- Private message contents.
+- Full network request bodies that are not required for downloading.
 
-## 6. Удаление данных
+Site adapters may make requests through the current browser session when a website requires normal user authentication. This does not mean the extension stores cookies or passwords.
 
-- Очистка истории удаляет записи из IndexedDB, но не удаляет уже скачанные файлы с диска.
-- Удаление/очистка очереди удаляет записи управления очередью, но не обязано удалять завершённые файлы из папки загрузок.
-- Удаление расширения или очистка данных сайта/расширения средствами браузера может удалить локальные настройки, очередь и историю.
-- Удаление локальных данных расширения не затрагивает оригинальные файлы, сохранённые в папках пользователя.
+The separate X research collector is a standalone ZIP tool and is not part of the main repository. Its collection rules and exported JSON structure are documented separately for each collector version.
 
-## 7. Границы достоверности
+## 6. Deleting data
 
-Этот документ описывает намеренную модель хранения и поля, проверенные в текущем коде истории/очереди и общей модели медиа. При добавлении новых ключей, баз данных, сетевых интеграций или видов обработки этот документ нужно обновлять вместе с кодом. Не следует считать расширение «ничего не хранит»: оно хранит локальные метаданные истории, очереди и настроек, но не сами бинарные файлы медиа.
+- Clearing history removes IndexedDB records but does not delete files already downloaded to disk.
+- Removing or clearing queue entries removes queue-management records; it does not necessarily delete completed files from the download folder.
+- Uninstalling the extension or clearing website / extension data through the browser may remove local settings, queue data, and history.
+- Removing the extension's local data does not affect original files saved in the user's folders.
+
+## 7. Accuracy and maintenance
+
+This document describes the intended storage model and fields checked in the current history / queue code and shared media model. Update it alongside the code whenever new storage keys, databases, network integrations, or processing types are added.
+
+Do not interpret “the extension stores nothing” literally: it stores local metadata for history, the queue, and settings, but not the binary media files themselves.
