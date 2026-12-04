@@ -191,16 +191,16 @@ document.addEventListener('DOMContentLoaded', () => {
   Object.entries(SCAN_ERROR_LABELS).forEach(([language, labels]) => Object.assign(LOCALES[language], labels));
 
   const HISTORY_ACTION_LABELS = {
-    ru: { clearBoardUnavailable: 'Очистка истории текущей доски доступна только на странице доски.', noBoardData: 'Нет данных текущей доски.', confirmBoard: 'Очистить историю скачивания медиа с текущей доски? Файлы на диске удалены не будут.', confirmAll: 'Очистить историю скачивания ВСЕХ досок? Файлы на диске удалены не будут.', cleared: '🗑️ Очищено записей: {count}', errorPrefix: '❌ ' },
-    en: { clearBoardUnavailable: 'You can clear the current board’s history only while viewing a board page.', noBoardData: 'There is no data for the current board.', confirmBoard: 'Clear the download history for this board? Files already saved to disk will not be deleted.', confirmAll: 'Clear download history for ALL boards? Files already saved to disk will not be deleted.', cleared: '🗑️ Records cleared: {count}', errorPrefix: '❌ ' },
-    de: { clearBoardUnavailable: 'Der Verlauf kann nur auf einer Board-Seite für das aktuelle Board gelöscht werden.', noBoardData: 'Keine Daten für dieses Board vorhanden.', confirmBoard: 'Download-Verlauf dieses Boards löschen? Bereits gespeicherte Dateien bleiben erhalten.', confirmAll: 'Download-Verlauf ALLER Boards löschen? Bereits gespeicherte Dateien bleiben erhalten.', cleared: '🗑️ Gelöschte Einträge: {count}', errorPrefix: '❌ ' },
-    fr: { clearBoardUnavailable: 'L’historique du tableau actuel ne peut être effacé que depuis sa page.', noBoardData: 'Aucune donnée pour ce tableau.', confirmBoard: 'Effacer l’historique de téléchargement de ce tableau ? Les fichiers déjà enregistrés ne seront pas supprimés.', confirmAll: 'Effacer l’historique de téléchargement de TOUS les tableaux ? Les fichiers déjà enregistrés ne seront pas supprimés.', cleared: '🗑️ Entrées effacées : {count}', errorPrefix: '❌ ' },
-    es: { clearBoardUnavailable: 'El historial del tablero actual solo se puede borrar desde la página de un tablero.', noBoardData: 'No hay datos del tablero actual.', confirmBoard: '¿Borrar el historial de descargas de este tablero? Los archivos guardados en el disco no se eliminarán.', confirmAll: '¿Borrar el historial de descargas de TODOS los tableros? Los archivos guardados en el disco no se eliminarán.', cleared: '🗑️ Registros borrados: {count}', errorPrefix: '❌ ' },
-    ja: { clearBoardUnavailable: '現在のボードの履歴を削除するには、ボードページを開いてください。', noBoardData: '現在のボードのデータがありません。', confirmBoard: 'このボードのダウンロード履歴を削除しますか？ディスクに保存済みのファイルは削除されません。', confirmAll: 'すべてのボードのダウンロード履歴を削除しますか？ディスクに保存済みのファイルは削除されません。', cleared: '🗑️ 削除した記録：{count}', errorPrefix: '❌ ' },
-    zh: { clearBoardUnavailable: '请在画板页面中清除当前画板的历史记录。', noBoardData: '当前画板没有数据。', confirmBoard: '清除这个画板的下载历史吗？磁盘上已保存的文件不会被删除。', confirmAll: '清除所有画板的下载历史吗？磁盘上已保存的文件不会被删除。', cleared: '🗑️ 已清除记录：{count}', errorPrefix: '❌ ' },
-    ko: { clearBoardUnavailable: '현재 보드의 기록은 보드 페이지에서만 삭제할 수 있습니다.', noBoardData: '현재 보드 데이터가 없습니다.', confirmBoard: '이 보드의 다운로드 기록을 삭제할까요? 디스크에 저장된 파일은 삭제되지 않습니다.', confirmAll: '모든 보드의 다운로드 기록을 삭제할까요? 디스크에 저장된 파일은 삭제되지 않습니다.', cleared: '🗑️ 삭제된 기록: {count}', errorPrefix: '❌ ' },
-    pl: { clearBoardUnavailable: 'Historię bieżącej tablicy można wyczyścić tylko na stronie tej tablicy.', noBoardData: 'Brak danych bieżącej tablicy.', confirmBoard: 'Wyczyścić historię pobierania tej tablicy? Pliki zapisane na dysku nie zostaną usunięte.', confirmAll: 'Wyczyścić historię pobierania WSZYSTKICH tablic? Pliki zapisane na dysku nie zostaną usunięte.', cleared: '🗑️ Usunięte wpisy: {count}', errorPrefix: '❌ ' },
-    pt: { clearBoardUnavailable: 'O histórico da pasta atual só pode ser limpo na página dessa pasta.', noBoardData: 'Não existem dados da pasta atual.', confirmBoard: 'Limpar o histórico de transferências desta pasta? Os ficheiros já guardados no disco não serão eliminados.', confirmAll: 'Limpar o histórico de transferências de TODAS as pastas? Os ficheiros já guardados no disco não serão eliminados.', cleared: '🗑️ Registos removidos: {count}', errorPrefix: '❌ ' }
+    ru: { clearBoardUnavailable: 'Очистка истории текущей доски доступна только на странице доски.', noBoardData: 'Нет данных текущей доски.', confirmBoard: 'Очистить историю скачивания медиа с текущей доски? Файлы на диске удалены не будут.', confirmAll: 'Очистить историю скачивания ВСЕХ досок? Файлы на диске удалены не будут.', cleared: '🗑️ Очищено записей: {count}', errorPrefix: '❌ ', historyCleared: 'История очищена' },
+    en: { clearBoardUnavailable: 'You can clear the current board’s history only while viewing a board page.', noBoardData: 'There is no data for the current board.', confirmBoard: 'Clear the download history for this board? Files already saved to disk will not be deleted.', confirmAll: 'Clear download history for ALL boards? Files already saved to disk will not be deleted.', cleared: '🗑️ Records cleared: {count}', errorPrefix: '❌ ', historyCleared: 'History cleared' },
+    de: { clearBoardUnavailable: 'Der Verlauf kann nur auf einer Board-Seite für das aktuelle Board gelöscht werden.', noBoardData: 'Keine Daten für dieses Board vorhanden.', confirmBoard: 'Download-Verlauf dieses Boards löschen? Bereits gespeicherte Dateien bleiben erhalten.', confirmAll: 'Download-Verlauf ALLER Boards löschen? Bereits gespeicherte Dateien bleiben erhalten.', cleared: '🗑️ Gelöschte Einträge: {count}', errorPrefix: '❌ ', historyCleared: 'Verlauf gelöscht' },
+    fr: { clearBoardUnavailable: 'L’historique du tableau actuel ne peut être effacé que depuis sa page.', noBoardData: 'Aucune donnée pour ce tableau.', confirmBoard: 'Effacer l’historique de téléchargement de ce tableau ? Les fichiers déjà enregistrés ne seront pas supprimés.', confirmAll: 'Effacer l’historique de téléchargement de TOUS les tableaux ? Les fichiers déjà enregistrés ne seront pas supprimés.', cleared: '🗑️ Entrées effacées : {count}', errorPrefix: '❌ ', historyCleared: 'Historique effacé' },
+    es: { clearBoardUnavailable: 'El historial del tablero actual solo se puede borrar desde la página de un tablero.', noBoardData: 'No hay datos del tablero actual.', confirmBoard: '¿Borrar el historial de descargas de este tablero? Los archivos guardados en el disco no se eliminarán.', confirmAll: '¿Borrar el historial de descargas de TODOS los tableros? Los archivos guardados en el disco no se eliminarán.', cleared: '🗑️ Registros borrados: {count}', errorPrefix: '❌ ', historyCleared: 'Historial borrado' },
+    ja: { clearBoardUnavailable: '現在のボードの履歴を削除するには、ボードページを開いてください。', noBoardData: '現在のボードのデータがありません。', confirmBoard: 'このボードのダウンロード履歴を削除しますか？ディスクに保存済みのファイルは削除されません。', confirmAll: 'すべてのボードのダウンロード履歴を削除しますか？ディスクに保存済みのファイルは削除されません。', cleared: '🗑️ 削除した記録：{count}', errorPrefix: '❌ ', historyCleared: '履歴を消去しました' },
+    zh: { clearBoardUnavailable: '请在画板页面中清除当前画板的历史记录。', noBoardData: '当前画板没有数据。', confirmBoard: '清除这个画板的下载历史吗？磁盘上已保存的文件不会被删除。', confirmAll: '清除所有画板的下载历史吗？磁盘上已保存的文件不会被删除。', cleared: '🗑️ 已清除记录：{count}', errorPrefix: '❌ ', historyCleared: '历史记录已清除' },
+    ko: { clearBoardUnavailable: '현재 보드의 기록은 보드 페이지에서만 삭제할 수 있습니다.', noBoardData: '현재 보드 데이터가 없습니다.', confirmBoard: '이 보드의 다운로드 기록을 삭제할까요? 디스크에 저장된 파일은 삭제되지 않습니다.', confirmAll: '모든 보드의 다운로드 기록을 삭제할까요? 디스크에 저장된 파일은 삭제되지 않습니다.', cleared: '🗑️ 삭제된 기록: {count}', errorPrefix: '❌ ', historyCleared: '기록이 삭제되었습니다' },
+    pl: { clearBoardUnavailable: 'Historię bieżącej tablicy można wyczyścić tylko na stronie tej tablicy.', noBoardData: 'Brak danych bieżącej tablicy.', confirmBoard: 'Wyczyścić historię pobierania tej tablicy? Pliki zapisane na dysku nie zostaną usunięte.', confirmAll: 'Wyczyścić historię pobierania WSZYSTKICH tablic? Pliki zapisane na dysku nie zostaną usunięte.', cleared: '🗑️ Usunięte wpisy: {count}', errorPrefix: '❌ ', historyCleared: 'Historia została wyczyszczona' },
+    pt: { clearBoardUnavailable: 'O histórico da pasta atual só pode ser limpo na página dessa pasta.', noBoardData: 'Não existem dados da pasta atual.', confirmBoard: 'Limpar o histórico de transferências desta pasta? Os ficheiros já guardados no disco não serão eliminados.', confirmAll: 'Limpar o histórico de transferências de TODAS as pastas? Os ficheiros já guardados no disco não serão eliminados.', cleared: '🗑️ Registos removidos: {count}', errorPrefix: '❌ ', historyCleared: 'Histórico limpo' }
   };
   Object.entries(HISTORY_ACTION_LABELS).forEach(([language, labels]) => Object.assign(LOCALES[language], labels));
 
@@ -541,7 +541,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderGallery();
       updateBoardStats(analysisStats, allPins.length, allPins.length, downloadHistory.length > 0);
       setOnlyNewSelected(false);
-      showClearHistoryStatus(t('cleared', { count: result.deleted }));
+      showClearHistoryStatus(Number.isFinite(Number(result.deleted)) ? t('cleared', { count: result.deleted }) : t('historyCleared'));
     } catch (err) {
       showClearHistoryStatus(t('errorPrefix') + (err.message || String(err)), true);
     } finally {
@@ -559,7 +559,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderGallery();
       updateBoardStats(analysisStats, allPins.length, allPins.length, false);
       setOnlyNewSelected(false);
-      showClearHistoryStatus(t('cleared', { count: result.deleted }));
+      showClearHistoryStatus(Number.isFinite(Number(result.deleted)) ? t('cleared', { count: result.deleted }) : t('historyCleared'));
     } catch (err) {
       showClearHistoryStatus(t('errorPrefix') + (err.message || String(err)), true);
     } finally {
@@ -1857,12 +1857,45 @@ document.addEventListener('DOMContentLoaded', () => {
       chrome.storage.local.get(defaults, async (result) => {
         currentLanguage = result.language === 'auto' ? detectBrowserLanguage() : (LOCALES[result.language] ? result.language : 'en');
         
-        const booruLimitSelect = document.getElementById('booruLimit');
-        if (booruLimitSelect) {
-          booruLimitSelect.value = ['200', '500', '1000', '5000', 'unlimited'].includes(String(result.booruLimit)) ? String(result.booruLimit) : defaults.booruLimit;
-          booruLimitSelect.addEventListener('change', async () => {
-            await saveSetting('booruLimit', booruLimitSelect.value);
+        const booruLimitInput = document.getElementById('booruLimit');
+        const booruLimitRange = document.getElementById('booruLimitRange');
+        const booruLimitUnlimitedToggle = document.getElementById('booruLimitUnlimitedToggle');
+        const maxScanMediaLimit = 100000;
+        const sliderToScanLimit = position => Math.max(1, Math.round(Math.exp(Math.log(maxScanMediaLimit) * Number(position) / 1000)));
+        const scanLimitToSlider = value => Math.round(Math.log(Math.max(1, Number(value)))/Math.log(maxScanMediaLimit)*1000);
+        const initialScanLimit = Number(result.booruLimit);
+        const scanLimitIsUnlimited = String(result.booruLimit) === 'unlimited';
+        const normalizedScanLimit = Number.isFinite(initialScanLimit) && initialScanLimit > 0
+          ? Math.min(maxScanMediaLimit, Math.floor(initialScanLimit))
+          : Number(defaults.booruLimit);
+        if (booruLimitInput && booruLimitRange && booruLimitUnlimitedToggle) {
+          booruLimitInput.value = String(normalizedScanLimit);
+          booruLimitRange.value = String(scanLimitToSlider(normalizedScanLimit));
+          booruLimitUnlimitedToggle.checked = scanLimitIsUnlimited;
+          const updateScanLimitDisabledState = () => {
+            booruLimitInput.disabled = booruLimitUnlimitedToggle.checked;
+            booruLimitRange.disabled = booruLimitUnlimitedToggle.checked;
+          };
+          const saveScanLimit = async () => {
+            const value = Math.max(1, Math.min(maxScanMediaLimit, Math.floor(Number(booruLimitInput.value) || normalizedScanLimit)));
+            booruLimitInput.value = String(value);
+            booruLimitRange.value = String(scanLimitToSlider(value));
+            await saveSetting('booruLimit', booruLimitUnlimitedToggle.checked ? 'unlimited' : String(value));
+          };
+          booruLimitRange.addEventListener('input', () => {
+            booruLimitInput.value = String(sliderToScanLimit(booruLimitRange.value));
           });
+          booruLimitRange.addEventListener('change', saveScanLimit);
+          booruLimitInput.addEventListener('input', () => {
+            const value = Number(booruLimitInput.value);
+            if (Number.isFinite(value) && value > 0) booruLimitRange.value = String(scanLimitToSlider(Math.min(maxScanMediaLimit, value)));
+          });
+          booruLimitInput.addEventListener('change', saveScanLimit);
+          booruLimitUnlimitedToggle.addEventListener('change', async () => {
+            updateScanLimitDisabledState();
+            await saveSetting('booruLimit', booruLimitUnlimitedToggle.checked ? 'unlimited' : String(normalizedScanLimit));
+          });
+          updateScanLimitDisabledState();
         }
 
         const rule34ApiKeyInput = document.getElementById('rule34ApiKey');
