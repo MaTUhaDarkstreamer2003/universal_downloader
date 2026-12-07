@@ -217,10 +217,10 @@ async function readDownloadQueue() {
   return Array.isArray(result[DOWNLOAD_QUEUE_KEY]) ? result[DOWNLOAD_QUEUE_KEY] : [];
 }
 
-function writeDownloadQueue(items) {
+function writeDownloadQueue(items, notify = true) {
   downloadQueueWrite = downloadQueueWrite.catch(() => {}).then(() => chrome.storage.local.set({ [DOWNLOAD_QUEUE_KEY]: items }));
   return downloadQueueWrite.then(() => {
-    chrome.runtime.sendMessage({ action: 'downloadQueueChanged' }, () => void chrome.runtime.lastError);
+    if (notify) chrome.runtime.sendMessage({ action: 'downloadQueueChanged' }, () => void chrome.runtime.lastError);
   });
 }
 
@@ -231,7 +231,7 @@ function mutateDownloadQueue(mutator) {
   const operation = downloadQueueMutation.catch(() => {}).then(async () => {
     const current = await readDownloadQueue();
     const result = await mutator(current);
-    if (result?.changed) await writeDownloadQueue(result.items || current);
+    if (result?.changed) await writeDownloadQueue(result.items || current, result.notify !== false);
     return result?.value;
   });
   downloadQueueMutation = operation.then(() => undefined, () => undefined);
@@ -400,7 +400,8 @@ async function updateDownloadQueueItem(id, patch) {
       current[index][key] = patch[key]; changed = true;
     }
     if (changed) current[index].updatedAt = Date.now();
-    return {value:current[index],changed};
+    const onlyProgress = Object.keys(patch || {}).length > 0 && Object.keys(patch || {}).every(key => key === 'progress');
+    return {value:current[index],changed,notify:!onlyProgress};
   });
 }
 

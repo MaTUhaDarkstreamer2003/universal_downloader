@@ -152,7 +152,7 @@ The extension must not write the following data to history or the queue:
 
 Site adapters may make requests through the current browser session when a website requires normal user authentication. This does not mean the extension stores cookies or passwords.
 
-The separate X research collector is a standalone ZIP tool and is not part of the main repository. Its collection rules and exported JSON structure are documented separately for each collector version.
+The X Response Collector research utilities have been removed from the repository. They are not part of Universal Downloader.
 
 ## 6. Deleting data
 

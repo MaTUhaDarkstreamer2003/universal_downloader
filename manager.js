@@ -23,6 +23,9 @@
   const zipCrcCache = new WeakMap();
   let queueRefreshTimer = null;
   let queueRefreshInFlight = false;
+  let refreshInFlight = false;
+  let refreshPending = false;
+  let lastRenderedQueueStructure = null;
   const notices = {
     ru:"Задачи хранятся локально. Нажмите «Запустить очередь»: обычные файлы сохраняются в папки, а задания ZIP собираются в один архив. Очередь работает, пока открыта эта вкладка.",
     en:"Tasks are stored locally. Click “Start queue”: regular files are saved into folders, and ZIP tasks are collected into one archive. Keep this tab open while the queue runs.",
@@ -35,7 +38,7 @@
     pl:"Zadania są przechowywane lokalnie. Kliknij „Uruchom kolejkę”: zwykłe pliki zostaną zapisane w folderach, a zadania ZIP połączone w jedno archiwum. Pozostaw tę kartę otwartą.",
     pt:"As tarefas são armazenadas localmente. Clique em “Iniciar fila”: arquivos normais serão salvos em pastas e tarefas ZIP serão reunidas em um único arquivo. Mantenha esta aba aberta."
   };;;
-  const translations = {"ru":{"managerTooltip":"Очередь загрузок","title":"Очередь загрузок","subtitle":"Очередь и история задач","refresh":"Обновить","clear":"Очистить завершённые","total":"Всего","queued":"В очереди","processing":"Загружается","completed":"Завершено","errors":"Ошибки","empty":"Очередь пока пуста.","emptyHint":"Добавьте выбранные медиа в очередь из панели расширения — они появятся здесь.","loadError":"Не удалось получить очередь.","description":"Задачи появятся здесь после передачи файлов браузеру.","cancelled":"Отменено","paused":"Приостановлено","media":"Медиа","source":"Источник","overallProgress":"Общий прогресс","overallCount":"{done} из {total} медиа завершено","mixedErrors":"Загружается · ошибок: {count}"},"en":{"managerTooltip":"Download Queue","title":"Download Queue","subtitle":"Queue and task history","refresh":"Refresh","clear":"Clear finished","total":"Total","queued":"Queued","processing":"Downloading","completed":"Completed","errors":"Errors","empty":"The queue is empty.","emptyHint":"Add selected media from the extension panel to see it here.","loadError":"Could not load the queue.","description":"Tasks appear here after files are handed over to the browser.","cancelled":"Cancelled","paused":"Paused","media":"Media","source":"Source","overallProgress":"Overall progress","overallCount":"{done} of {total} media completed","mixedErrors":"Downloading · {count} errors"},"de":{"managerTooltip":"Download-Warteschlange","title":"Download-Warteschlange","subtitle":"Warteschlange und Aufgabenverlauf","refresh":"Aktualisieren","clear":"Abgeschlossene löschen","total":"Gesamt","queued":"In Warteschlange","processing":"Wird heruntergeladen","completed":"Abgeschlossen","errors":"Fehler","empty":"Die Warteschlange ist leer.","emptyHint":"Füge Medien über das Erweiterungsfenster zur Warteschlange hinzu.","loadError":"Warteschlange konnte nicht geladen werden.","description":"Aufgaben erscheinen hier, sobald Dateien an den Browser übergeben werden.","cancelled":"Abgebrochen","paused":"Pausiert","media":"Medien","source":"Quelle","overallProgress":"Gesamtfortschritt","overallCount":"{done} von {total} Medien abgeschlossen","mixedErrors":"Wird heruntergeladen · {count} Fehler"},"fr":{"managerTooltip":"File de téléchargements","title":"File de téléchargements","subtitle":"File d’attente et historique","refresh":"Actualiser","clear":"Effacer les tâches terminées","total":"Total","queued":"En attente","processing":"Téléchargement","completed":"Terminé","errors":"Erreurs","empty":"La file d’attente est vide.","emptyHint":"Ajoutez des médias à la file depuis le panneau de l’extension.","loadError":"Impossible de charger la file d’attente.","description":"Les tâches apparaissent ici lorsque les fichiers sont transmis au navigateur.","cancelled":"Annulé","paused":"En pause","media":"Média","source":"Source","overallProgress":"Progression globale","overallCount":"{done} média sur {total} terminé(s)","mixedErrors":"Téléchargement · {count} erreur(s)"},"es":{"managerTooltip":"Cola de descargas","title":"Cola de descargas","subtitle":"Cola e historial de tareas","refresh":"Actualizar","clear":"Borrar completadas","total":"Total","queued":"En cola","processing":"Descargando","completed":"Completadas","errors":"Errores","empty":"La cola está vacía.","emptyHint":"Añade medios a la cola desde el panel de la extensión.","loadError":"No se pudo cargar la cola.","description":"Las tareas aparecen aquí cuando los archivos se envían al navegador.","cancelled":"Cancelada","paused":"En pausa","media":"Medios","source":"Origen","overallProgress":"Progreso general","overallCount":"{done} de {total} medios completados","mixedErrors":"Descargando · {count} errores"},"ja":{"managerTooltip":"ダウンロードキュー","title":"ダウンロードキュー","subtitle":"キューとタスク履歴","refresh":"更新","clear":"完了項目を削除","total":"合計","queued":"待機中","processing":"ダウンロード中","completed":"完了","errors":"エラー","empty":"キューは空です。","emptyHint":"拡張機能パネルからメディアをキューに追加すると、ここに表示されます。","loadError":"キューを読み込めませんでした。","description":"ファイルがブラウザーに渡されると、ここにタスクが表示されます。","cancelled":"キャンセル","paused":"一時停止","media":"メディア","source":"ソース","overallProgress":"全体の進捗","overallCount":"{total} 件中 {done} 件完了","mixedErrors":"ダウンロード中 · エラー {count} 件"},"zh":{"managerTooltip":"下载队列","title":"下载队列","subtitle":"队列与任务历史","refresh":"刷新","clear":"清除已完成","total":"总计","queued":"排队中","processing":"正在下载","completed":"已完成","errors":"错误","empty":"队列为空。","emptyHint":"在扩展程序面板中将媒体加入队列后，它们会显示在这里。","loadError":"无法加载队列。","description":"文件交给浏览器后，相关任务会显示在这里。","cancelled":"已取消","paused":"已暂停","media":"媒体","source":"来源","overallProgress":"总体进度","overallCount":"已完成 {done}/{total} 个媒体","mixedErrors":"正在下载 · {count} 个错误"},"ko":{"managerTooltip":"다운로드 대기열","title":"다운로드 대기열","subtitle":"대기열 및 작업 기록","refresh":"새로고침","clear":"완료 항목 지우기","total":"전체","queued":"대기 중","processing":"다운로드 중","completed":"완료","errors":"오류","empty":"대기열이 비어 있습니다.","emptyHint":"확장 프로그램 패널에서 미디어를 대기열에 추가하면 여기에 표시됩니다.","loadError":"대기열을 불러오지 못했습니다.","description":"파일이 브라우저로 전달되면 작업이 여기에 표시됩니다.","cancelled":"취소됨","paused":"일시중지","media":"미디어","source":"출처","overallProgress":"전체 진행률","overallCount":"미디어 {total}개 중 {done}개 완료","mixedErrors":"다운로드 중 · 오류 {count}개"},"pl":{"managerTooltip":"Kolejka pobierania","title":"Kolejka pobierania","subtitle":"Kolejka i historia zadań","refresh":"Odśwież","clear":"Wyczyść ukończone","total":"Łącznie","queued":"W kolejce","processing":"Pobieranie","completed":"Ukończone","errors":"Błędy","empty":"Kolejka jest pusta.","emptyHint":"Dodaj multimedia do kolejki w panelu rozszerzenia, aby pojawiły się tutaj.","loadError":"Nie udało się wczytać kolejki.","description":"Zadania pojawią się tutaj po przekazaniu plików do przeglądarki.","cancelled":"Anulowano","paused":"Wstrzymano","media":"Media","source":"Źródło","overallProgress":"Postęp ogólny","overallCount":"Ukończono {done} z {total} plików","mixedErrors":"Pobieranie · błędy: {count}"},"pt":{"managerTooltip":"Fila de downloads","title":"Fila de downloads","subtitle":"Fila e histórico de tarefas","refresh":"Atualizar","clear":"Limpar concluídos","total":"Total","queued":"Na fila","processing":"Baixando","completed":"Concluídos","errors":"Erros","empty":"A fila está vazia.","emptyHint":"Adicione mídias à fila no painel da extensão para vê-las aqui.","loadError":"Não foi possível carregar a fila.","description":"As tarefas aparecem aqui quando os arquivos são enviados ao navegador.","cancelled":"Cancelado","paused":"Pausado","media":"Mídia","source":"Origem","overallProgress":"Progresso geral","overallCount":"{done} de {total} mídias concluídas","mixedErrors":"Baixando · {count} erros"}};
+  const translations = {"ru":{"managerTooltip":"Очередь загрузок","title":"Очередь загрузок","subtitle":"Очередь и история задач","refresh":"Обновить","clear":"Очистить завершённые","total":"Всего","queued":"В очереди","processing":"Загружается","completed":"Завершено","errors":"Ошибки","empty":"Очередь пока пуста.","emptyHint":"Добавьте выбранные медиа в очередь из панели расширения — они появятся здесь.","loadError":"Не удалось получить очередь.","description":"Задачи появятся здесь после передачи файлов браузеру.","cancelled":"Отменено","paused":"Приостановлено","media":"Медиа","source":"Источник","overallProgress":"Общий прогресс","overallCount":"Завершено: {done} · сейчас загружается: {active} · всего: {total}","mixedErrors":"Загружается · ошибок: {count}"},"en":{"managerTooltip":"Download Queue","title":"Download Queue","subtitle":"Queue and task history","refresh":"Refresh","clear":"Clear finished","total":"Total","queued":"Queued","processing":"Downloading","completed":"Completed","errors":"Errors","empty":"The queue is empty.","emptyHint":"Add selected media from the extension panel to see it here.","loadError":"Could not load the queue.","description":"Tasks appear here after files are handed over to the browser.","cancelled":"Cancelled","paused":"Paused","media":"Media","source":"Source","overallProgress":"Overall progress","overallCount":"{done} completed · {active} in progress · {total} total","mixedErrors":"Downloading · {count} errors"},"de":{"managerTooltip":"Download-Warteschlange","title":"Download-Warteschlange","subtitle":"Warteschlange und Aufgabenverlauf","refresh":"Aktualisieren","clear":"Abgeschlossene löschen","total":"Gesamt","queued":"In Warteschlange","processing":"Wird heruntergeladen","completed":"Abgeschlossen","errors":"Fehler","empty":"Die Warteschlange ist leer.","emptyHint":"Füge Medien über das Erweiterungsfenster zur Warteschlange hinzu.","loadError":"Warteschlange konnte nicht geladen werden.","description":"Aufgaben erscheinen hier, sobald Dateien an den Browser übergeben werden.","cancelled":"Abgebrochen","paused":"Pausiert","media":"Medien","source":"Quelle","overallProgress":"Gesamtfortschritt","overallCount":"{done} abgeschlossen · {active} in Bearbeitung · {total} insgesamt","mixedErrors":"Wird heruntergeladen · {count} Fehler"},"fr":{"managerTooltip":"File de téléchargements","title":"File de téléchargements","subtitle":"File d’attente et historique","refresh":"Actualiser","clear":"Effacer les tâches terminées","total":"Total","queued":"En attente","processing":"Téléchargement","completed":"Terminé","errors":"Erreurs","empty":"La file d’attente est vide.","emptyHint":"Ajoutez des médias à la file depuis le panneau de l’extension.","loadError":"Impossible de charger la file d’attente.","description":"Les tâches apparaissent ici lorsque les fichiers sont transmis au navigateur.","cancelled":"Annulé","paused":"En pause","media":"Média","source":"Source","overallProgress":"Progression globale","overallCount":"{done} terminé(s) · {active} en cours · {total} au total","mixedErrors":"Téléchargement · {count} erreur(s)"},"es":{"managerTooltip":"Cola de descargas","title":"Cola de descargas","subtitle":"Cola e historial de tareas","refresh":"Actualizar","clear":"Borrar completadas","total":"Total","queued":"En cola","processing":"Descargando","completed":"Completadas","errors":"Errores","empty":"La cola está vacía.","emptyHint":"Añade medios a la cola desde el panel de la extensión.","loadError":"No se pudo cargar la cola.","description":"Las tareas aparecen aquí cuando los archivos se envían al navegador.","cancelled":"Cancelada","paused":"En pausa","media":"Medios","source":"Origen","overallProgress":"Progreso general","overallCount":"{done} completados · {active} en curso · {total} en total","mixedErrors":"Descargando · {count} errores"},"ja":{"managerTooltip":"ダウンロードキュー","title":"ダウンロードキュー","subtitle":"キューとタスク履歴","refresh":"更新","clear":"完了項目を削除","total":"合計","queued":"待機中","processing":"ダウンロード中","completed":"完了","errors":"エラー","empty":"キューは空です。","emptyHint":"拡張機能パネルからメディアをキューに追加すると、ここに表示されます。","loadError":"キューを読み込めませんでした。","description":"ファイルがブラウザーに渡されると、ここにタスクが表示されます。","cancelled":"キャンセル","paused":"一時停止","media":"メディア","source":"ソース","overallProgress":"全体の進捗","overallCount":"完了 {done} 件 · 進行中 {active} 件 · 合計 {total} 件","mixedErrors":"ダウンロード中 · エラー {count} 件"},"zh":{"managerTooltip":"下载队列","title":"下载队列","subtitle":"队列与任务历史","refresh":"刷新","clear":"清除已完成","total":"总计","queued":"排队中","processing":"正在下载","completed":"已完成","errors":"错误","empty":"队列为空。","emptyHint":"在扩展程序面板中将媒体加入队列后，它们会显示在这里。","loadError":"无法加载队列。","description":"文件交给浏览器后，相关任务会显示在这里。","cancelled":"已取消","paused":"已暂停","media":"媒体","source":"来源","overallProgress":"总体进度","overallCount":"已完成 {done} 个 · 进行中 {active} 个 · 共 {total} 个","mixedErrors":"正在下载 · {count} 个错误"},"ko":{"managerTooltip":"다운로드 대기열","title":"다운로드 대기열","subtitle":"대기열 및 작업 기록","refresh":"새로고침","clear":"완료 항목 지우기","total":"전체","queued":"대기 중","processing":"다운로드 중","completed":"완료","errors":"오류","empty":"대기열이 비어 있습니다.","emptyHint":"확장 프로그램 패널에서 미디어를 대기열에 추가하면 여기에 표시됩니다.","loadError":"대기열을 불러오지 못했습니다.","description":"파일이 브라우저로 전달되면 작업이 여기에 표시됩니다.","cancelled":"취소됨","paused":"일시중지","media":"미디어","source":"출처","overallProgress":"전체 진행률","overallCount":"완료 {done}개 · 진행 중 {active}개 · 전체 {total}개","mixedErrors":"다운로드 중 · 오류 {count}개"},"pl":{"managerTooltip":"Kolejka pobierania","title":"Kolejka pobierania","subtitle":"Kolejka i historia zadań","refresh":"Odśwież","clear":"Wyczyść ukończone","total":"Łącznie","queued":"W kolejce","processing":"Pobieranie","completed":"Ukończone","errors":"Błędy","empty":"Kolejka jest pusta.","emptyHint":"Dodaj multimedia do kolejki w panelu rozszerzenia, aby pojawiły się tutaj.","loadError":"Nie udało się wczytać kolejki.","description":"Zadania pojawią się tutaj po przekazaniu plików do przeglądarki.","cancelled":"Anulowano","paused":"Wstrzymano","media":"Media","source":"Źródło","overallProgress":"Postęp ogólny","overallCount":"Ukończono {done} · W toku {active} · Łącznie {total}","mixedErrors":"Pobieranie · błędy: {count}"},"pt":{"managerTooltip":"Fila de downloads","title":"Fila de downloads","subtitle":"Fila e histórico de tarefas","refresh":"Atualizar","clear":"Limpar concluídos","total":"Total","queued":"Na fila","processing":"Baixando","completed":"Concluídos","errors":"Erros","empty":"A fila está vazia.","emptyHint":"Adicione mídias à fila no painel da extensão para vê-las aqui.","loadError":"Não foi possível carregar a fila.","description":"As tarefas aparecem aqui quando os arquivos são enviados ao navegador.","cancelled":"Cancelado","paused":"Pausado","media":"Mídia","source":"Origem","overallProgress":"Progresso geral","overallCount":"{done} concluídas · {active} em andamento · {total} no total","mixedErrors":"Baixando · {count} erros"}};
   const actionLabels = {
     ru:{pause:'Пауза',resume:'Продолжить',retry:'Повторить',cancel:'Отменить',remove:'Убрать',waitForBrowser:'Станет доступно после передачи загрузки браузеру'},
     en:{pause:'Pause',resume:'Resume',retry:'Retry',cancel:'Cancel',remove:'Remove',waitForBrowser:'Available after the download is handed to the browser'},
@@ -49,6 +52,19 @@
     pt:{pause:'Pausar',resume:'Retomar',retry:'Tentar novamente',cancel:'Cancelar',remove:'Remover',waitForBrowser:'Disponível após o envio do download ao navegador'}
   };
   let language = 'en';
+  const displayLabels = {
+    ru:{folder:'Папка',countMedia:'медиа',actionFailed:'Не удалось выполнить действие',loading:'Загрузка…',progressLabel:'Общий прогресс очереди'},
+    en:{folder:'Folder',countMedia:'media',actionFailed:'Action failed.',loading:'Loading…',progressLabel:'Overall queue progress'},
+    de:{folder:'Ordner',countMedia:'Medien',actionFailed:'Aktion fehlgeschlagen.',loading:'Wird geladen…',progressLabel:'Gesamtfortschritt der Warteschlange'},
+    fr:{folder:'Dossier',countMedia:'médias',actionFailed:'Échec de l’action.',loading:'Chargement…',progressLabel:'Progression globale de la file'},
+    es:{folder:'Carpeta',countMedia:'medios',actionFailed:'La acción ha fallado.',loading:'Cargando…',progressLabel:'Progreso general de la cola'},
+    ja:{folder:'フォルダー',countMedia:'件のメディア',actionFailed:'操作に失敗しました。',loading:'読み込み中…',progressLabel:'キュー全体の進捗'},
+    zh:{folder:'文件夹',countMedia:'个媒体',actionFailed:'操作失败。',loading:'正在加载…',progressLabel:'队列总体进度'},
+    ko:{folder:'폴더',countMedia:'개 미디어',actionFailed:'작업에 실패했습니다.',loading:'불러오는 중…',progressLabel:'대기열 전체 진행률'},
+    pl:{folder:'Folder',countMedia:'multimediów',actionFailed:'Nie udało się wykonać działania.',loading:'Ładowanie…',progressLabel:'Ogólny postęp kolejki'},
+    pt:{folder:'Pasta',countMedia:'mídias',actionFailed:'Falha ao executar a ação.',loading:'A carregar…',progressLabel:'Progresso geral da fila'}
+  };
+  function displayLabel(key) { return (displayLabels[language] || displayLabels.en)[key] || displayLabels.en[key] || key; }
   const languageAliases = { 'zh-CN':'zh', 'zh-TW':'zh', 'pt-BR':'pt', 'pt-PT':'pt' };
   function detectLanguage() {
     const raw = chrome.i18n?.getUILanguage?.() || navigator.language || 'en';
@@ -56,11 +72,14 @@
   }
   function tr(key) { return (translations[language] || translations.en)[key] || translations.en[key] || key; }
   function applyLanguage() {
+    lastRenderedQueueStructure = null;
     document.documentElement.lang = language;
     document.title = tr('title') + ' — Universal Downloader';
     $('pageTitle').textContent = tr('title');
     $('subtitle').textContent = tr('subtitle');
     $('overallProgressLabel').textContent = tr('overallProgress');
+    $('overallProgressTrack').setAttribute('aria-label', displayLabel('progressLabel'));
+    if (!queueLoaded) $('queueList').textContent = displayLabel('loading');
     $('refreshBtn').textContent = tr('refresh');
     $('clearBtn').textContent = tr('clear');
     $('totalLabel').textContent = tr('total');
@@ -276,14 +295,14 @@
       if (!download) throw new Error('Browser download disappeared.');
       if (download.totalBytes > 0 && taskId) {
         const progress = Math.max(0, Math.min(95, Math.floor(download.bytesReceived / download.totalBytes * 95)));
-        if (progress >= lastProgress + 5 || (download.state === 'complete' && lastProgress < 100)) {
+        if (progress >= lastProgress + 15 || (download.state === 'complete' && lastProgress < 100)) {
           lastProgress = progress;
           await patchTask(taskId,{progress:download.state === 'complete' ? 100 : progress});
         }
       }
       if (download.state === 'complete') return download;
       if (download.state === 'interrupted') throw new Error('Browser download interrupted: ' + (download.error || 'unknown error'));
-      await wait(400);
+      await wait(800);
     }
     return null;
   }
@@ -326,7 +345,44 @@
       }
       const browserResult = await waitForBrowserDownload(downloadId,item.id);
       if (!browserResult) {
-        if (historyStarted) await cancelHistory(item);
+        const latest = await getTaskNow(item.id).catch(()=>null);
+        if (runnerStopRequested && latest?.status === 'processing' && latest.downloadId === downloadId) {
+          let browserState = await getBrowserDownload(downloadId);
+          if (browserState?.state === 'complete') {
+            await patchTask(item.id,{status:'completed',progress:100,error:null});
+            if (historyStarted) await finishHistory(item,true,item.filename,null);
+          } else {
+            if (browserState?.state === 'in_progress') {
+              try {
+                await new Promise((resolve,reject) => chrome.downloads.cancel(downloadId,() => {
+                  const error = chrome.runtime.lastError;
+                  if (error) reject(new Error(error.message));
+                  else resolve(true);
+                }));
+              } catch (error) {
+                console.warn('[Universal Queue] Could not stop browser download:',error);
+              }
+            }
+            browserState = await getBrowserDownload(downloadId);
+            if (browserState?.state === 'complete') {
+              await patchTask(item.id,{status:'completed',progress:100,error:null});
+              if (historyStarted) await finishHistory(item,true,item.filename,null);
+            } else if (browserState?.state === 'interrupted' || !browserState || browserState.state === 'in_progress') {
+              const current = await getTaskNow(item.id).catch(()=>null);
+              if (current?.status === 'processing' && current.downloadId === downloadId) {
+                if (browserState?.state === 'in_progress') {
+                  await patchTask(item.id,{status:'failed',progress:0,error:'Could not stop the browser download. Retry this task after checking Downloads.',downloadId});
+                  if (historyStarted) await finishHistory(item,false,item.filename,'Could not stop the browser download.');
+                } else {
+                  await patchTask(item.id,{status:'queued',progress:0,downloadId:null,error:null});
+                  if (historyStarted) await cancelHistory(item);
+                }
+              }
+            }
+          }
+        } else if (historyStarted && latest?.status !== 'completed') {
+          await cancelHistory(item);
+        }
         return;
       }
       await patchTask(item.id,{status:'completed',progress:100,error:null});
@@ -647,7 +703,7 @@
     if(!queueLoaded)return;
     runnerActive=true;runnerStopRequested=false;
     if(queueRefreshTimer)clearInterval(queueRefreshTimer);
-    queueRefreshTimer=setInterval(async()=>{if(!runnerActive||queueRefreshInFlight)return;queueRefreshInFlight=true;try{await refresh();}catch(error){console.warn('[Universal Queue] Progress refresh failed:',error);}finally{queueRefreshInFlight=false;}},700);
+    queueRefreshTimer=setInterval(async()=>{if(!runnerActive||queueRefreshInFlight)return;queueRefreshInFlight=true;try{await refresh();}catch(error){console.warn('[Universal Queue] Progress refresh failed:',error);}finally{queueRefreshInFlight=false;}},1200);
     $('startQueueBtn').disabled=true;$('stopQueueBtn').disabled=false;
     $('managerNotice').textContent=(queueUiLabels[language]||queueUiLabels.en).running;
     $('queueList').classList.add('queue-running');
@@ -727,11 +783,15 @@
     }).sort((a,b) => b.createdAt - a.createdAt);
   }
   async function refresh() {
+    if (refreshInFlight) { refreshPending = true; return; }
+    refreshInFlight = true;
+    try {
     const list = $('queueList');
     const response = await send({action:'getDownloadQueue'});
     if (!response.success) {
       queueLoaded = false;
       $('startQueueBtn').disabled = true;
+      lastRenderedQueueStructure = null;
       list.innerHTML = '<div class="empty">' + escapeHtml(tr('loadError')) + '<br><small>' + escapeHtml(response.error || '') + '</small></div>';
       return;
     }
@@ -750,27 +810,49 @@
     }, 0);
     const overallProgress = items.length ? Math.round(overallUnits / items.length) : 0;
     const completedTasks = items.filter(item => item.status === 'completed').length;
+    const activeTasks = items.filter(item => item.status === 'processing').length;
     $('overallProgressBar').style.width = overallProgress + '%';
     $('overallProgressTrack').setAttribute('aria-valuenow', String(overallProgress));
     const overallCountText=(translations[language]||translations.en).overallCount
-      .replace('{done}',String(completedTasks)).replace('{total}',String(items.length));
+      .replace('{done}',String(completedTasks)).replace('{active}',String(activeTasks)).replace('{total}',String(items.length));
     $('overallProgressText').textContent = items.length ? overallCountText + ' · ' + overallProgress + '%' : '0 / 0 · 0%';
     if (!groups.length) {
+      lastRenderedQueueStructure = null;
       list.innerHTML = '<div class="empty">' + escapeHtml(tr('empty')) + '<br>' + escapeHtml(tr('emptyHint')) + '</div>';
       return;
     }
     const statusLabels = {queued:tr('queued'),processing:tr('processing'),completed:tr('completed'),failed:tr('errors'),cancelled:tr('cancelled'),paused:tr('paused')};
     const labels = actionLabels[language] || actionLabels.en;
+    const structureKey = JSON.stringify({language,runnerActive,groups:groups.map(group=>({
+      id:group.id,status:group.status,counts:group.counts,
+      tasks:group.tasks.map(task=>[task.id,task.status,task.error||'',task.rootName||'',task.sourceSite||'',task.saveMode||''])
+    }))});
+    if (structureKey === lastRenderedQueueStructure) {
+      for (const group of groups) {
+        const card = Array.from(list.querySelectorAll('.item[data-group-id]')).find(node => node.dataset.groupId === String(group.id));
+        if (!card) continue;
+        const progress = group.counts.completed === group.tasks.length ? 100 : group.progress;
+        const track = card.querySelector('.item-progress-track');
+        const bar = card.querySelector('.item-progress-bar');
+        const progressLabel = card.querySelector('.progress-label');
+        if (track) track.setAttribute('aria-valuenow', String(progress));
+        if (bar) bar.style.width = progress + '%';
+        if (progressLabel) progressLabel.textContent = progress + '%';
+      }
+      return;
+    }
+    lastRenderedQueueStructure = structureKey;
     list.innerHTML = groups.map(group => {
       const tasks = group.tasks;
       const first = tasks[0];
       const count = tasks.length;
       const root = first.rootName || first.sourceSite || first.filename || tr('media');
-      const modes = [...new Set(tasks.map(task => task.saveMode === 'zip' ? 'ZIP' : 'Folder'))].join(' + ');
+      const modes = [...new Set(tasks.map(task => task.saveMode === 'zip' ? 'ZIP' : displayLabel('folder')))].join(' + ');
       const sites = [...new Set(tasks.map(task => task.sourceSite).filter(Boolean))].join(', ');
-      const when = group.createdAt ? new Date(group.createdAt).toLocaleString() : '';
+      const when = group.createdAt ? new Date(group.createdAt).toLocaleString(language) : '';
       const progressText = group.counts.completed === count ? '100%' : group.progress + '%';
-      const meta = [count + ' media', modes, sites, when, progressText].filter(Boolean).join(' · ');
+      const mediaCount = count + ' ' + displayLabel('countMedia');
+      const meta = [mediaCount, modes, sites, when].filter(Boolean).join(' · ');
       const buttons = [];
       const removable = tasks.filter(task => ['queued','completed','failed','cancelled'].includes(task.status));
       if (!runnerActive && removable.length === count && !tasks.some(task => activeZipWritingIds.has(task.id))) {
@@ -781,8 +863,15 @@
         : (group.counts.processing && group.counts.failed
           ? (translations[language]||translations.en).mixedErrors.replace('{count}',String(group.counts.failed))
           : (group.counts.completed ? statusLabels[group.status] + ' · ' + group.counts.completed + '/' + count : statusLabels[group.status]));
-      return '<article class="item"><div><div class="filename">' + escapeHtml(root) + ' — ' + count + ' media</div><div class="meta">' + escapeHtml(meta) + '</div>' + (error ? '<div class="meta">' + escapeHtml(error) + '</div>' : '') + '</div><div class="status ' + escapeHtml(group.status) + '">' + escapeHtml(statusText || '') + '</div><div class="item-progress"><div class="item-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + group.progress + '"><div class="item-progress-bar" style="width:' + group.progress + '%"></div></div></div><div class="item-actions">' + buttons.join('') + '</div></article>';
+      return '<article class="item" data-group-id="' + escapeHtml(group.id) + '"><div><div class="filename">' + escapeHtml(root) + ' — ' + escapeHtml(mediaCount) + '</div><div class="meta">' + escapeHtml(meta) + (meta ? ' · ' : '') + '<span class="progress-label">' + escapeHtml(progressText) + '</span></div>' + (error ? '<div class="meta">' + escapeHtml(error) + '</div>' : '') + '</div><div class="status ' + escapeHtml(group.status) + '">' + escapeHtml(statusText || '') + '</div><div class="item-progress"><div class="item-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + group.progress + '"><div class="item-progress-bar" style="width:' + group.progress + '%"></div></div></div><div class="item-actions">' + buttons.join('') + '</div></article>';
     }).join('');
+    } finally {
+      refreshInFlight = false;
+      if (refreshPending) {
+        refreshPending = false;
+        setTimeout(() => refresh().catch(error => console.warn('[Universal Queue] Deferred refresh failed:', error)), 0);
+      }
+    }
   }
   async function init() {
     try {
@@ -803,7 +892,7 @@
       ['queued','completed','failed','cancelled'].includes(task.status) && !activeZipWritingIds.has(task.id)
     );
     const response = await send({action:'removeDownloadQueueItems',ids:eligible.map(task => task.id)});
-    if (!response.success) $('managerNotice').textContent = response.error || 'Action failed.';
+    if (!response.success) $('managerNotice').textContent = response.error || displayLabel('actionFailed');
     await refresh();
   });
   $('startQueueBtn').addEventListener('click', startQueueFromClick);
@@ -825,5 +914,5 @@
     if (area === 'local' && changes.language) init();
   });
   init();
-  setInterval(refresh, 5000);
+  setInterval(() => { if (!runnerActive) refresh(); }, 5000);
 })();
