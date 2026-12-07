@@ -31,17 +31,40 @@ The extension does not automatically scroll pages, bypass CAPTCHAs, paid access,
 
 Some websites restrict APIs, change their page structure, or require authentication. As a result, support may differ between sections of the same website. If scanning or downloading fails, the cause may be site-side behavior or an adapter limitation.
 
-## Development installation
+## Installation
 
-Until the extension is published in a browser extension store, install it manually:
+Universal Downloader is not yet distributed through a browser extension store. You can install it manually in Microsoft Edge (recommended) or Google Chrome.
 
-1. Download or clone this repository.
-2. Open the extensions page: `edge://extensions` in Microsoft Edge or `chrome://extensions` in Google Chrome.
-3. Enable **Developer mode**.
-4. Select **Load unpacked**.
-5. Choose the project directory containing `manifest.json`.
+### 1. Download the extension files
 
-After updating the source files, use the extension card's **Reload** button on the extensions page.
+1. Open this repository on GitHub.
+2. Click **Code** and then **Download ZIP**.
+3. When the download finishes, extract the ZIP archive to a folder on your computer.
+
+   You can also use a Git clone if you are familiar with Git.
+
+### 2. Open the browser's extensions page
+
+- **Microsoft Edge:** enter `edge://extensions` in the address bar and press Enter.
+- **Google Chrome:** enter `chrome://extensions` in the address bar and press Enter.
+
+### 3. Turn on Developer mode
+
+Find the **Developer mode** switch on the extensions page (usually in the upper-right corner) and turn it on.
+
+### 4. Load Universal Downloader
+
+1. Click **Load unpacked**.
+2. In the folder selection window, find the folder where you extracted the repository.
+3. Select the folder that contains **`manifest.json`** directly, then confirm with **Select Folder**.
+
+   **Important:** select the extension's main project folder — do not select the ZIP file, the `docs` folder, or an outer folder that only contains another folder. You should be able to see `manifest.json` inside the folder you select.
+
+### 5. Check that it is installed
+
+Universal Downloader should now appear as a card on the extensions page. You can pin it to the browser toolbar using the Extensions menu (puzzle-piece icon in Edge).
+
+To update the extension after downloading newer files, return to the extensions page and click **Reload** on the Universal Downloader card. If you extracted the new version into a different folder, load that folder instead.
 
 ## Privacy and local data
 
