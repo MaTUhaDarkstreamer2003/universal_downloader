@@ -37,7 +37,7 @@ Pinterest content availability can depend on the current browser session and the
 
 ### Booru sites
 
-Open a tag/search results page or an individual post on a supported Booru site. Scan the page, select the images or videos found, and download them.
+Open a tag or search results page on a supported Booru site. Scan the page, select the images or videos found, and download them.
 
 Supported sites include Danbooru, Gelbooru, Yande.re, Safebooru, Konachan, Xbooru, Realbooru, TBIB, Hypnohub, e621, and e926. API access and available media can vary between sites.
 
