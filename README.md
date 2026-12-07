@@ -27,7 +27,7 @@ The extension does not automatically scroll pages, bypass CAPTCHAs, paid access,
 | Pinterest | Boards, sections, profiles, and media exposed to the adapter |
 | Pixiv | Artwork, manga, bookmarks, and supported Ugoira workflows |
 | Booru sites | Danbooru, Gelbooru, Yande.re, Safebooru, Konachan, Xbooru, Realbooru, TBIB, Hypnohub, e621, and e926 |
-| JoyReactor | Tag/search pages and individual posts |
+| JoyReactor | Tag pages and individual posts |
 
 Some websites restrict APIs, change their page structure, or require authentication. As a result, support may differ between sections of the same website. If scanning or downloading fails, the cause may be site-side behavior or an adapter limitation.
 
@@ -72,10 +72,9 @@ Download history, queue metadata, and settings are stored locally in the browser
 
 Site adapters may make requests to websites using the current browser session when the website requires it. This does not mean that the extension stores the user's password or cookies.
 
-See [Data, Formats, and Storage](docs/DATA_AND_FORMATS.md) for details about recognized media types, output formats, processing limitations, and local data.
-
 ## Documentation
 
+- [Quick User Guide](docs/USER_GUIDE.md) — how to scan pages and download media from each supported website.
 - [Data, Formats, and Storage](docs/DATA_AND_FORMATS.md) — recognized media types, available output formats, processing limitations, and local storage.
 - [Development Roadmap](docs/development/ROADMAP.md) — an internal working document, not a user guide.
 - [Third-Party Notices](THIRD_PARTY_NOTICES.md) — license notice for the JoySave-derived JoyReactor query.
