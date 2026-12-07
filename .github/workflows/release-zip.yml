@@ -44,7 +44,7 @@ jobs:
           for (const htmlFile of ['popup.html', 'sidepanel.html', 'manager.html', 'queue.html']) {
             required.push(htmlFile);
             const html = fs.readFileSync(htmlFile, 'utf8');
-            for (const match of html.matchAll(/<script\\b[^>]*\\bsrc=["']([^"']+)["']/gi)) {
+            for (const match of html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)) {
               required.push(match[1]);
             }
           }
