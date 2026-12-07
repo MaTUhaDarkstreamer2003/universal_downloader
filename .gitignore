@@ -1,1 +1,33 @@
-_metadata
+# Browser extension metadata
+_metadata/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Local dependencies and package-manager logs
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Local environment files (keep examples)
+.env
+.env.*
+!.env.example
+
+# Build and release output
+build/
+dist/
+release/
+web-ext-artifacts/
+
+# Temporary files and editor backups
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*~
