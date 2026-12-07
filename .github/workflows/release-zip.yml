@@ -1,0 +1,89 @@
+name: Build release ZIP
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Validate and package extension
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          VERSION="$(node -p "require('./manifest.json').version")"
+          PACKAGE_NAME="Universal-Downloader-v${VERSION}"
+
+          if [[ "${GITHUB_REF_TYPE}" == "tag" && "${GITHUB_REF_NAME}" != "v${VERSION}" ]]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match manifest version v${VERSION}."
+            exit 1
+          fi
+
+          node <<'NODE'
+          const fs = require('node:fs');
+          const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+          const required = [
+            manifest.background?.service_worker,
+            ...(manifest.content_scripts || []).flatMap(item => item.js || []),
+            ...Object.values(manifest.icons || {}),
+            ...Object.values(manifest.action?.default_icon || {}),
+            manifest.side_panel?.default_path
+          ].filter(Boolean);
+
+          for (const htmlFile of ['popup.html', 'sidepanel.html', 'manager.html', 'queue.html']) {
+            required.push(htmlFile);
+            const html = fs.readFileSync(htmlFile, 'utf8');
+            for (const match of html.matchAll(/<script\\b[^>]*\\bsrc=["']([^"']+)["']/gi)) {
+              required.push(match[1]);
+            }
+          }
+
+          for (const file of [...new Set(required)]) {
+            if (!fs.existsSync(file)) {
+              console.error(`Missing runtime file referenced by the extension: ${file}`);
+              process.exitCode = 1;
+            }
+          }
+          NODE
+
+          PACKAGE_DIR="release/${PACKAGE_NAME}"
+          mkdir -p "${PACKAGE_DIR}"
+
+          cp manifest.json background.js content.js pixiv_content.js booru_content.js joyreactor_content.js \
+            popup.html sidepanel.html popup.js manager.html manager.js queue.html \
+            README.md LICENSE THIRD_PARTY_NOTICES.md "${PACKAGE_DIR}/"
+          cp -R shared rules icons docs "${PACKAGE_DIR}/"
+
+          mkdir -p release
+          (cd release && zip -qr "${PACKAGE_NAME}.zip" "${PACKAGE_NAME}")
+
+          echo "zip_path=release/${PACKAGE_NAME}.zip" >> "${GITHUB_OUTPUT}"
+          echo "package_name=${PACKAGE_NAME}" >> "${GITHUB_OUTPUT}"
+
+      - name: Upload ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.package.outputs.package_name }}
+          path: ${{ steps.package.outputs.zip_path }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" "${{ steps.package.outputs.zip_path }}" \
+            --title "${{ steps.package.outputs.package_name }}" \
+            --generate-notes
