@@ -55,6 +55,7 @@ See [Data, Formats, and Storage](docs/DATA_AND_FORMATS.md) for details about rec
 
 - [Data, Formats, and Storage](docs/DATA_AND_FORMATS.md) — recognized media types, available output formats, processing limitations, and local storage.
 - [Development Roadmap](docs/development/ROADMAP.md) — an internal working document, not a user guide.
+- [Third-Party Notices](THIRD_PARTY_NOTICES.md) — license notice for the JoySave-derived JoyReactor query.
 
 Additional architecture and implementation notes are kept in the other Markdown and text files in the repository.
 
