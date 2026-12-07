@@ -59,8 +59,16 @@ See [Data, Formats, and Storage](docs/DATA_AND_FORMATS.md) for details about rec
 
 Additional architecture and implementation notes are kept in the other Markdown and text files in the repository.
 
+## License
+
+Universal Downloader is distributed under the [MIT License](LICENSE). Third-party components and adapted code remain subject to their respective notices; see [Third-Party Notices](THIRD_PARTY_NOTICES.md).
+
+## Contact and support
+
+For questions, bug reports, or other project-related inquiries, contact **[mkkuz020903@gmail.com](mailto:mkkuz020903@gmail.com)**.
+
+If you find Universal Downloader useful and would like to support its development, you can make a voluntary donation through [DonationAlerts](https://www.donationalerts.com/r/hradhirira2003). Donations are optional and do not provide additional features or support guarantees.
+
 ## Contributing
 
 Before submitting changes, check that existing scanning and download workflows are not broken. For behavior changes, include reproduction steps, the expected result, and the actual result.
-
-The project is under active development. Before a public release, the license, repository contents, Git history, and absence of secrets or personal data must be reviewed.
