@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Universal Downloader",
-  "version": "0.31.0",
+  "version": "0.35.0",
   "description": "Universal media downloader with Pinterest, Pixiv, Booru, e621/e926 and JoyReactor support.",
   "permissions": [
     "sidePanel",
@@ -21,7 +21,6 @@
     "https://*.pximg.net/*",
     "https://*.donmai.us/*",
     "https://*.gelbooru.com/*",
-    "https://*.rule34.xxx/*",
     "https://*.yande.re/*",
     "https://*.safebooru.org/*",
     "https://*.konachan.com/*",
@@ -71,7 +70,6 @@
       "matches": [
         "https://*.donmai.us/*",
         "https://*.gelbooru.com/*",
-        "https://*.rule34.xxx/*",
         "https://*.yande.re/*",
         "https://*.safebooru.org/*",
         "https://*.konachan.com/*",
@@ -125,7 +123,7 @@
   "side_panel": {
     "default_path": "sidepanel.html"
   },
-  "version_name": "Universal Downloader v0.31.0 PRO",
+  "version_name": "Universal Downloader v0.35.0",
   "declarative_net_request": {
     "rule_resources": [
       {
