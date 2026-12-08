@@ -1,4 +1,4 @@
-console.log('[Universal] JoyReactor adapter loaded v0.10.1 (NSFW secret sections)');
+console.log('[Universal] JoyReactor adapter loaded v0.10.2 (pagination link detection)');
 
 let scanCancelled = false;
 
@@ -42,9 +42,15 @@ async function scanJoyReactorApi() {
       page = Number(explicitPage);
       hasOlderPage = page > 1;
     } else {
-      const nextLink = document.querySelector('li.ant-pagination-next a[href]') ||
+      const legacyNextLink = document.querySelector('li.ant-pagination-next a[href]') ||
         document.querySelector('a.ant-pagination-next[href]') ||
         document.querySelector('a[rel="next"][href]');
+      // Current JoyReactor markup uses <a class="w-5/12"><button>Дальше</button></a>
+      // instead of the Ant Design pagination selectors above.
+      const buttonNextLink = Array.from(document.querySelectorAll('a[href]')).find(link =>
+        (link.textContent || '').replace(/\\s+/g, ' ').trim().toLocaleLowerCase() === 'дальше'
+      );
+      const nextLink = legacyNextLink || buttonNextLink;
       const nextHref = nextLink?.getAttribute('href') || '';
       const nextPageMatch = nextHref.match(/\/(\d+)(?:\/rev)?\/?(?:[?#].*)?$/i);
       if (nextPageMatch) {
