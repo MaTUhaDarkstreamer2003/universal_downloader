@@ -109,10 +109,16 @@ const context = vm.createContext({
       if (selector === '.nsfw_sswither') {
         return { classList: { contains: value => value === nsfwMode } };
       }
-      if (selector.includes('ant-pagination-next') || selector.includes('rel="next"')) {
-        return { getAttribute: () => '/tag/genshin-impact/25' };
-      }
       return null;
+    },
+    querySelectorAll: selector => {
+      if (selector === 'a[href]') {
+        return [{
+          textContent: 'Дальше',
+          getAttribute: () => '/tag/Asuna%20(Blue%20archive)/24'
+        }];
+      }
+      return [];
     }
   },
   fetch: async (_url, options) => {
@@ -148,8 +154,8 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
   assert.equal(result.media.length, 2, 'NSFW-only mode must include NSFW posts, including Secret Sections, while excluding blocked and SFW posts');
   assert.deepEqual(result.media.map(media => media.pinId), ['102', '104'], 'NSFW-only mode must retain both ordinary NSFW and Secret Sections posts');
   assert.equal(requests[0].variables.lineType, 'BEST', 'The /top feed must map to PostLineType.BEST');
-  assert.equal(requests[0].variables.page, 26, 'The first visible page must be derived from the older-page link (25 + 1)');
-  assert.equal(requests[1].variables.page, 25, 'Pagination must continue toward older posts in descending order');
+  assert.equal(requests[0].variables.page, 25, 'The current «Дальше» link to /24 must resolve to API page 25');
+  assert.equal(requests[1].variables.page, 24, 'Pagination must continue toward older posts in descending order');
   assert.doesNotMatch(requests[1].query, /blockedTags/, 'The account block list should only be fetched once');
   assert.match(source, /if \(!Array\.isArray\(blockedTags\)\)/, 'Scanning must stop if the account block list cannot be read');
   assert.match(source, /isNsfwOnly && !postIsNsfw/, 'NSFW-only mode must exclude SFW posts');
