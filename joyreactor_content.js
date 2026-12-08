@@ -45,6 +45,8 @@ async function scanJoyReactorApi() {
   const seenUrls = new Set();
   const blockedTagIds = new Set();
   const blockedTagNames = new Set();
+  const seenPageSignatures = new Set();
+  const seenPostIds = new Set();
   // На сайте первая видимая страница соответствует GraphQL page=2.
   // page=1 — служебная/предыдущая выборка, из-за неё старый адаптер шёл в обратном порядке.
   let page = 2;
@@ -112,13 +114,18 @@ async function scanJoyReactorApi() {
 
     if (!targetPostId && !blockedTagsLoaded) {
       const blockedTags = json?.data?.me?.blockedTags;
-      if (Array.isArray(blockedTags)) {
-        for (const tag of blockedTags) {
-          if (tag?.id) blockedTagIds.add(String(tag.id));
-          for (const value of [tag?.name, tag?.seoName]) {
-            const normalized = normalizeJoyReactorTag(value);
-            if (normalized) blockedTagNames.add(normalized);
-          }
+      if (!Array.isArray(blockedTags)) {
+        const details = (json?.errors || []).map(error => error.message).filter(Boolean).join('; ');
+        throw new Error(
+          'Не удалось получить список заблокированных тегов JoyReactor. Сканирование остановлено, чтобы не скачать скрытые публикации.' +
+          (details ? ` Детали API: ${details}` : '')
+        );
+      }
+      for (const tag of blockedTags) {
+        if (tag?.id) blockedTagIds.add(String(tag.id));
+        for (const value of [tag?.name, tag?.seoName]) {
+          const normalized = normalizeJoyReactorTag(value);
+          if (normalized) blockedTagNames.add(normalized);
         }
       }
       blockedTagsLoaded = true;
@@ -138,9 +145,18 @@ async function scanJoyReactorApi() {
       break;
     }
 
+    const pagePostIds = posts.map(post => post?.id).filter(Boolean);
+    const pageSignature = pagePostIds.join('|');
+    if (pageSignature && seenPageSignatures.has(pageSignature)) {
+      throw new Error(`JoyReactor повторно вернул страницу ${page}. Сканирование остановлено, чтобы не зациклить запросы и не перегружать сайт.`);
+    }
+    if (pageSignature) seenPageSignatures.add(pageSignature);
+
     console.log(`[JoyReactor API] Страница ${page}: получено ${posts.length} постов.`);
 
     for (const post of posts) {
+      if (post?.id && seenPostIds.has(post.id)) continue;
+      if (post?.id) seenPostIds.add(post.id);
       if (allMedia.length >= maxPosts) break;
 
       if (isSfwOnly && (post.nsfw || post.unsafe)) continue;
@@ -232,22 +248,33 @@ async function fetchJoyReactorGraphQL(query, variables) {
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     if (scanCancelled) throw cancelledError();
 
-    const response = await fetch('https://api.joyreactor.cc/graphql', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(variables ? { query, variables } : { query }),
-      credentials: 'include'
-    });
-
-    if (response.status === 429 || response.status === 503) {
+    let response;
+    try {
+      response = await fetch('https://api.joyreactor.cc/graphql', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(variables ? { query, variables } : { query }),
+        credentials: 'include'
+      });
+    } catch (error) {
       if (attempt === maxAttempts - 1) {
-        throw new Error('JoyReactor временно ограничил запросы. Подождите несколько минут и попробуйте снова.');
+        throw new Error(`Не удалось связаться с JoyReactor после нескольких попыток: ${error?.message || error}`);
+      }
+      const delay = Math.min(15000 * (2 ** attempt), 120000);
+      console.warn(`[JoyReactor API] Ошибка сети. Повтор через ${Math.round(delay / 1000)} сек.`);
+      await waitForJoyReactorNextPage(delay);
+      continue;
+    }
+
+    if (response.status === 429 || [500, 502, 503, 504].includes(response.status)) {
+      if (attempt === maxAttempts - 1) {
+        throw new Error('JoyReactor продолжает ограничивать или отклонять запросы. Сканирование остановлено; подождите несколько минут и попробуйте снова.');
       }
       const retryAfter = Number(response.headers.get('Retry-After'));
-      const delay = Number.isFinite(retryAfter) && retryAfter > 0
-        ? Math.min(retryAfter * 1000, 120000)
-        : 15000 * (2 ** attempt);
-      console.warn(`[JoyReactor API] Сервер ограничил запросы. Повтор через ${Math.round(delay / 1000)} сек.`);
+      const delay = response.status === 429 && Number.isFinite(retryAfter) && retryAfter > 0
+        ? Math.min(retryAfter * 1000, 300000)
+        : Math.min(15000 * (2 ** attempt), 120000);
+      console.warn(`[JoyReactor API] HTTP ${response.status}. Повтор через ${Math.round(delay / 1000)} сек.`);
       await waitForJoyReactorNextPage(delay);
       continue;
     }
