@@ -1,0 +1,143 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(path.join(__dirname, '..', 'joyreactor_content.js'), 'utf8');
+let now = 0;
+const FakeDate = class extends Date {
+  static now() {
+    now += 250;
+    return now;
+  }
+};
+
+const requests = [];
+const responses = [
+  {
+    data: {
+      me: {
+        blockedTags: [{ id: 'blocked-id', name: 'AI-generated', seoName: 'ai-generated' }]
+      },
+      tag: {
+        postPager: {
+          posts: [
+            {
+              id: 'UG9zdDoxMDE=',
+              nsfw: false,
+              unsafe: false,
+              tags: [{ id: 'blocked-id', name: 'AI-generated' }],
+              seoAttributes: { title: 'Blocked post' },
+              attributes: [{
+                id: 'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwMQ==',
+                image: { type: 'JPEG', hasVideo: false }
+              }]
+            },
+            {
+              id: 'UG9zdDoxMDI=',
+              nsfw: true,
+              unsafe: false,
+              tags: [{ id: 'safe-id', name: 'Genshin Impact' }],
+              seoAttributes: { title: 'NSFW post' },
+              attributes: [{
+                id: 'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwMg==',
+                image: { type: 'JPEG', hasVideo: false }
+              }]
+            },
+            {
+              id: 'UG9zdDoxMDM=',
+              nsfw: false,
+              unsafe: false,
+              tags: [{ id: 'safe-id', name: 'Genshin Impact' }],
+              seoAttributes: { title: 'Allowed post' },
+              attributes: [{
+                id: 'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwMw==',
+                image: { type: 'JPEG', hasVideo: false }
+              }]
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    data: {
+      me: { blockedTags: [] },
+      tag: { postPager: { posts: [] } }
+    }
+  }
+];
+
+const decodedIds = {
+  'UG9zdDoxMDE=': 'Post:101',
+  'UG9zdDoxMDI=': 'Post:102',
+  'UG9zdDoxMDM=': 'Post:103',
+  'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwMQ==': 'PostAttributePicture:5001',
+  'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwMg==': 'PostAttributePicture:5002',
+  'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwMw==': 'PostAttributePicture:5003'
+};
+
+let registeredAdapter;
+const context = vm.createContext({
+  console: { log() {}, warn() {}, error() {} },
+  chrome: { storage: { local: { get: async () => ({ booruLimit: '500' }) } } },
+  location: {
+    pathname: '/tag/genshin-impact/best',
+    origin: 'https://joyreactor.cc'
+  },
+  document: {
+    querySelector: () => ({ classList: { contains: value => value === 'sfw' } })
+  },
+  fetch: async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    const data = responses.shift();
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      json: async () => data
+    };
+  },
+  atob: value => decodedIds[value] || '',
+  btoa: value => Buffer.from(value, 'binary').toString('base64'),
+  setTimeout: callback => {
+    callback();
+    return 1;
+  },
+  Date: FakeDate
+});
+context.globalThis = context;
+context.UDAdapter = {
+  register(adapter) {
+    registeredAdapter = adapter;
+  }
+};
+
+new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(context);
+
+(async () => {
+  const result = await registeredAdapter.actions.fetchBoardPins();
+
+  assert.equal(result.media.length, 1, 'Blocked-tag and NSFW posts must be excluded');
+  assert.equal(result.media[0].pinId, '103', 'Only the visible SFW post should remain');
+  assert.equal(requests[0].variables.lineType, 'BEST', 'The selected Best feed must be preserved');
+  assert.equal(requests[0].variables.page, 2, 'The first visible page must use GraphQL page 2');
+  assert.equal(requests[1].variables.page, 3, 'Pagination must continue toward older posts');
+  assert.match(requests[0].query, /me\\s*\\{\\s*blockedTags/, 'The account blocked-tag list must be requested');
+  assert.match(requests[0].query, /tags\\s*\\{\\s*id\\s*name/, 'Post tags must be requested for local filtering');
+
+  context.location.pathname = '/search/-/tags/genshin';
+  await assert.rejects(
+    registeredAdapter.actions.fetchBoardPins(),
+    /Сканирование поиска JoyReactor пока не поддерживается/,
+    'Search pages must not be mistaken for single-tag pages'
+  );
+
+  process.stdout.write('JoyReactor feed smoke tests: PASS\\n');
+})().catch(error => {
+  console.error('JoyReactor feed smoke tests: FAIL');
+  console.error(error);
+  process.exitCode = 1;
+});
