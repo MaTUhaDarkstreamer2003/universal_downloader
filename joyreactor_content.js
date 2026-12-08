@@ -1,4 +1,4 @@
-console.log('[Universal] JoyReactor adapter loaded v0.10.0 (feed filters + subscriptions)');
+console.log('[Universal] JoyReactor adapter loaded v0.10.1 (NSFW secret sections)');
 
 let scanCancelled = false;
 
@@ -158,7 +158,9 @@ async function scanJoyReactorApi() {
       }
       const secretTagId = String(secretSectionsTag.id);
       const secretTagName = normalizeJoyReactorTag(secretSectionsTag.name || 'секретные разделы');
-      isSubscribedToSecretSections = subscribedTags.some(tag =>
+      // The site's NSFW-only switcher implicitly enables Secret Sections
+      // for the current feed, even when the account subscription list says otherwise.
+      isSubscribedToSecretSections = isNsfwOnly || subscribedTags.some(tag =>
         String(tag?.id || '') === secretTagId ||
         normalizeJoyReactorTag(tag?.name) === secretTagName
       );
