@@ -1,4 +1,4 @@
-console.log('[Universal] JoyReactor adapter loaded v0.8.0 (guarded feed scanner)');
+console.log('[Universal] JoyReactor adapter loaded v0.9.0 (reverse pagination + NSFW modes)');
 
 let scanCancelled = false;
 
@@ -252,7 +252,7 @@ async function scanJoyReactorApi() {
   }
 
   if (allMedia.length === 0) {
-    throw new Error('Медиа не найдены: возможно, все публикации скрыты настройками SFW или заблокированными тегами.');
+    throw new Error('Медиа не найдены: возможно, публикации скрыты режимом SFW/NSFW или заблокированными тегами.');
   }
 
   return {
