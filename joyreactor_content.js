@@ -21,14 +21,37 @@ async function scanJoyReactorApi() {
   const targetPostId = postMatch ? postMatch[1] : '';
   let tagName = '';
   let lineType = 'GOOD';
+  let page = null;
+  let hasOlderPage = false;
 
   if (path.startsWith('/tag/')) {
     const parts = location.pathname.split('/').filter(Boolean);
     tagName = decodeURIComponent(parts[1] || '');
-    const feed = (parts[2] || '').toLowerCase();
+
+    const tail = parts.slice(2);
+    const feed = (tail.find(part => ['new', 'top', 'all'].includes(part.toLowerCase())) || '').toLowerCase();
     if (feed === 'new') lineType = 'NEW';
-    else if (feed === 'best') lineType = 'BEST';
+    else if (feed === 'top') lineType = 'BEST';
     else if (feed === 'all') lineType = 'ALL';
+
+    // JoyReactor displays pages in reverse chronological order.
+    // The URL's numeric suffix is the visible page number. The first page
+    // has no suffix, so derive its API page from the site's "next/older" link.
+    const explicitPage = tail.find(part => /^\d+$/.test(part));
+    if (explicitPage) {
+      page = Number(explicitPage);
+      hasOlderPage = page > 1;
+    } else {
+      const nextLink = document.querySelector('li.ant-pagination-next a[href]') ||
+        document.querySelector('a.ant-pagination-next[href]') ||
+        document.querySelector('a[rel="next"][href]');
+      const nextHref = nextLink?.getAttribute('href') || '';
+      const nextPageMatch = nextHref.match(/\/(\d+)(?:\/rev)?\/?(?:[?#].*)?$/i);
+      if (nextPageMatch) {
+        page = Number(nextPageMatch[1]) + 1;
+        hasOlderPage = page > 1;
+      }
+    }
   } else if (path.startsWith('/search/')) {
     throw new Error('Сканирование поиска JoyReactor пока не поддерживается. Откройте страницу одного тега.');
   }
@@ -37,9 +60,11 @@ async function scanJoyReactorApi() {
     throw new Error('Откройте страницу тега или отдельную публикацию JoyReactor.');
   }
 
-  // Старый переключатель сайта помечает режим SFW классом sfw.
+  // JoyReactor switcher has three modes: default (all allowed by site),
+  // sfw (exclude NSFW), and nsfw (NSFW only).
   const nsfwSwitcher = document.querySelector('.nsfw_sswither');
   const isSfwOnly = Boolean(nsfwSwitcher?.classList.contains('sfw'));
+  const isNsfwOnly = Boolean(nsfwSwitcher?.classList.contains('nsfw'));
 
   const allMedia = [];
   const seenUrls = new Set();
@@ -47,14 +72,11 @@ async function scanJoyReactorApi() {
   const blockedTagNames = new Set();
   const seenPageSignatures = new Set();
   const seenPostIds = new Set();
-  // На сайте первая видимая страница соответствует GraphQL page=2.
-  // page=1 — служебная/предыдущая выборка, из-за неё старый адаптер шёл в обратном порядке.
-  let page = 2;
   let blockedTagsLoaded = false;
 
   console.log(targetPostId
     ? `[JoyReactor API] Сканируем пост: ${targetPostId}`
-    : `[JoyReactor API] Тег: ${tagName}; лента: ${lineType}`);
+    : `[JoyReactor API] Тег: ${tagName}; лента: ${lineType}; API page: ${page ?? 'first'}; NSFW mode: ${isNsfwOnly ? 'only' : isSfwOnly ? 'SFW' : 'default'}`);
 
   while (allMedia.length < maxPosts) {
     if (scanCancelled) throw cancelledError();
@@ -159,7 +181,9 @@ async function scanJoyReactorApi() {
       if (post?.id) seenPostIds.add(post.id);
       if (allMedia.length >= maxPosts) break;
 
-      if (isSfwOnly && (post.nsfw || post.unsafe)) continue;
+      const postIsNsfw = Boolean(post.nsfw || post.unsafe);
+      if (isSfwOnly && postIsNsfw) continue;
+      if (isNsfwOnly && !postIsNsfw) continue;
       if (!targetPostId && hasBlockedJoyReactorTag(post.tags, blockedTagIds, blockedTagNames)) continue;
 
       const postId = atob(post.id).replace('Post:', '');
@@ -221,8 +245,8 @@ async function scanJoyReactorApi() {
       }
     }
 
-    if (targetPostId) break;
-    page++;
+    if (targetPostId || !hasOlderPage || page === null || page <= 1) break;
+    page--;
     // У API Реактора строгие лимиты. Делаем паузу 3–6 секунд между страницами.
     await waitForJoyReactorNextPage(3000 + Math.floor(Math.random() * 3001));
   }
