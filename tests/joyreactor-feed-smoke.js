@@ -171,7 +171,8 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
   responses = [
     {
       data: {
-        me: { blockedTags: [] },
+        me: { blockedTags: [], subscribedTags: [] },
+        secretSectionsTag: { id: 'secret-tag-id', name: 'секретные разделы' },
         tag: {
           postPager: {
             posts: [
