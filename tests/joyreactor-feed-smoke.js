@@ -145,14 +145,15 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
 (async () => {
   const result = await registeredAdapter.actions.fetchBoardPins();
 
-  assert.equal(result.media.length, 1, 'Blocked-tag and NSFW posts must be excluded');
-  assert.equal(result.media[0].pinId, '102', 'NSFW-only mode must exclude safe posts and retain NSFW posts');
+  assert.equal(result.media.length, 2, 'NSFW-only mode must include NSFW posts, including Secret Sections, while excluding blocked and SFW posts');
+  assert.deepEqual(result.media.map(media => media.pinId), ['102', '104'], 'NSFW-only mode must retain both ordinary NSFW and Secret Sections posts');
   assert.equal(requests[0].variables.lineType, 'BEST', 'The /top feed must map to PostLineType.BEST');
   assert.equal(requests[0].variables.page, 26, 'The first visible page must be derived from the older-page link (25 + 1)');
   assert.equal(requests[1].variables.page, 25, 'Pagination must continue toward older posts in descending order');
   assert.doesNotMatch(requests[1].query, /blockedTags/, 'The account block list should only be fetched once');
   assert.match(source, /if \(!Array\.isArray\(blockedTags\)\)/, 'Scanning must stop if the account block list cannot be read');
   assert.match(source, /isNsfwOnly && !postIsNsfw/, 'NSFW-only mode must exclude SFW posts');
+  assert.match(source, /isSubscribedToSecretSections = isNsfwOnly \|\| subscribedTags\.some/, 'NSFW-only mode must implicitly include Secret Sections posts');
   assert.match(source, /feed === 'top'.*lineType = 'BEST'/s, 'The /top URL suffix must select BEST');
   assert.match(source, /page--/, 'Older pages must be scanned by decrementing the API page');
   assert.match(source, /seenPageSignatures/, 'Repeated API pages must not create an endless scan loop');
