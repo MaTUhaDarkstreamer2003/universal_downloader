@@ -72,7 +72,9 @@ async function scanJoyReactorApi() {
   const blockedTagNames = new Set();
   const seenPageSignatures = new Set();
   const seenPostIds = new Set();
-  let blockedTagsLoaded = false;
+  let accountFiltersLoaded = false;
+  let secretSectionsTagId = '';
+  let isSubscribedToSecretSections = false;
 
   console.log(targetPostId
     ? `[JoyReactor API] Сканируем пост: ${targetPostId}`
@@ -81,7 +83,9 @@ async function scanJoyReactorApi() {
   while (allMedia.length < maxPosts) {
     if (scanCancelled) throw cancelledError();
 
-    const accountFiltersQuery = blockedTagsLoaded ? '' : 'me { blockedTags { id name seoName } }';
+    const accountFiltersQuery = accountFiltersLoaded
+      ? ''
+      : 'me { blockedTags { id name seoName } subscribedTags { id name } } secretSectionsTag: tag(name: "секретные разделы") { id name }';
     const query = targetPostId
       ? `{
           node(id:"${btoa(`Post:${targetPostId}`)}") {
@@ -134,12 +138,14 @@ async function scanJoyReactorApi() {
     const json = await fetchJoyReactorGraphQL(query, variables);
     if (scanCancelled) throw cancelledError();
 
-    if (!targetPostId && !blockedTagsLoaded) {
+    if (!targetPostId && !accountFiltersLoaded) {
       const blockedTags = json?.data?.me?.blockedTags;
-      if (!Array.isArray(blockedTags)) {
+      const subscribedTags = json?.data?.me?.subscribedTags;
+      const secretSectionsTag = json?.data?.secretSectionsTag;
+      if (!Array.isArray(blockedTags) || !Array.isArray(subscribedTags) || !secretSectionsTag?.id) {
         const details = (json?.errors || []).map(error => error.message).filter(Boolean).join('; ');
         throw new Error(
-          'Не удалось получить список заблокированных тегов JoyReactor. Сканирование остановлено, чтобы не скачать скрытые публикации.' +
+          'Не удалось надёжно получить настройки тегов JoyReactor (блокировки и подписки). Сканирование остановлено, чтобы не скачать скрытые публикации.' +
           (details ? ` Детали API: ${details}` : '')
         );
       }
@@ -150,8 +156,15 @@ async function scanJoyReactorApi() {
           if (normalized) blockedTagNames.add(normalized);
         }
       }
-      blockedTagsLoaded = true;
-      console.log(`[JoyReactor API] Загружено заблокированных тегов: ${blockedTagIds.size || blockedTagNames.size}`);
+      const secretTagId = String(secretSectionsTag.id);
+      const secretTagName = normalizeJoyReactorTag(secretSectionsTag.name || 'секретные разделы');
+      isSubscribedToSecretSections = subscribedTags.some(tag =>
+        String(tag?.id || '') === secretTagId ||
+        normalizeJoyReactorTag(tag?.name) === secretTagName
+      );
+      secretSectionsTagId = secretTagId;
+      accountFiltersLoaded = true;
+      console.log(`[JoyReactor API] Загружено заблокированных тегов: ${blockedTagIds.size || blockedTagNames.size}; подписка на «Секретные разделы»: ${isSubscribedToSecretSections ? 'есть' : 'нет'}`);
     }
 
     if (json?.errors?.length && !json?.data?.node && !json?.data?.tag) {
@@ -185,6 +198,8 @@ async function scanJoyReactorApi() {
       if (isSfwOnly && postIsNsfw) continue;
       if (isNsfwOnly && !postIsNsfw) continue;
       if (!targetPostId && hasBlockedJoyReactorTag(post.tags, blockedTagIds, blockedTagNames)) continue;
+      if (!targetPostId && !isSubscribedToSecretSections &&
+          hasSecretSectionsJoyReactorTag(post.tags, secretSectionsTagId)) continue;
 
       const postId = atob(post.id).replace('Post:', '');
       let title = post.seoAttributes?.title || `jr_post_${postId}`;
@@ -350,6 +365,21 @@ function hasBlockedJoyReactorTag(postTags, blockedIds, blockedNames) {
         .map(normalizeJoyReactorTag)
         .some(name => name && blockedNames.has(name));
     });
+  });
+}
+
+function hasSecretSectionsJoyReactorTag(postTags, secretTagId) {
+  // When the account is not subscribed, missing tag data must fail closed:
+  // otherwise a secret-section post could slip into the download list.
+  if (!Array.isArray(postTags)) return true;
+
+  return postTags.some(tag => {
+    const candidates = [tag, tag?.mainTag].filter(Boolean);
+    return candidates.some(candidate =>
+      (candidate.id && String(candidate.id) === String(secretTagId)) ||
+      ['секретные разделы', 'secret sections'].includes(normalizeJoyReactorTag(candidate.name)) ||
+      ['секретные-разделы', 'secret-sections'].includes(normalizeJoyReactorTag(candidate.seoName))
+    );
   });
 }
 
