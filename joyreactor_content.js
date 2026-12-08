@@ -57,6 +57,7 @@ async function scanJoyReactorApi() {
   while (allMedia.length < maxPosts) {
     if (scanCancelled) throw cancelledError();
 
+    const accountFiltersQuery = blockedTagsLoaded ? '' : 'me { blockedTags { id name seoName } }';
     const query = targetPostId
       ? `{
           node(id:"${btoa(`Post:${targetPostId}`)}") {
@@ -75,9 +76,7 @@ async function scanJoyReactorApi() {
           }
         }`
       : `query TagPageQuery($name: String, $lineType: PostLineType!, $page: Int) {
-          me {
-            blockedTags { id name seoName }
-          }
+          ${accountFiltersQuery}
           tag(name: $name) {
             postPager(type: $lineType) {
               posts(page: $page) {
