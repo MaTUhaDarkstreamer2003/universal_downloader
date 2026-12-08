@@ -80,6 +80,7 @@ const decodedIds = {
 };
 
 let registeredAdapter;
+let nsfwMode = 'nsfw';
 const context = vm.createContext({
   console: { log() {}, warn() {}, error() {} },
   chrome: { storage: { local: { get: async () => ({ booruLimit: '500' }) } } },
@@ -90,7 +91,7 @@ const context = vm.createContext({
   document: {
     querySelector: selector => {
       if (selector === '.nsfw_sswither') {
-        return { classList: { contains: value => value === 'nsfw' } };
+        return { classList: { contains: value => value === nsfwMode } };
       }
       if (selector.includes('ant-pagination-next') || selector.includes('rel="next"')) {
         return { getAttribute: () => '/tag/genshin-impact/25' };
@@ -142,6 +143,55 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
   assert.match(source, /\[500, 502, 503, 504\]\.includes\(response\.status\)/, 'Temporary server errors must use backoff retries');
   assert.match(requests[0].query, /me\s*\{\s*blockedTags/, 'The account blocked-tag list must be requested');
   assert.match(requests[0].query, /tags\s*\{\s*id\s*name/, 'Post tags must be requested for local filtering');
+
+  // Verify the empty suffix remains GOOD, an explicit /25 starts at API page 25,
+  // and SFW-only mode removes NSFW posts.
+  requests.length = 0;
+  nsfwMode = 'sfw';
+  context.location.pathname = '/tag/genshin-impact/25';
+  responses = [
+    {
+      data: {
+        me: { blockedTags: [] },
+        tag: {
+          postPager: {
+            posts: [
+              {
+                id: 'UG9zdDoxMDM=',
+                nsfw: false,
+                unsafe: false,
+                tags: [],
+                seoAttributes: { title: 'SFW post' },
+                attributes: [{
+                  id: 'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwMw==',
+                  image: { type: 'JPEG', hasVideo: false }
+                }]
+              },
+              {
+                id: 'UG9zdDoxMDI=',
+                nsfw: true,
+                unsafe: false,
+                tags: [],
+                seoAttributes: { title: 'NSFW post' },
+                attributes: [{
+                  id: 'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwMg==',
+                  image: { type: 'JPEG', hasVideo: false }
+                }]
+              }
+            ]
+          }
+        }
+      }
+    },
+    { data: { tag: { postPager: { posts: [] } } } }
+  ];
+
+  const sfwResult = await registeredAdapter.actions.fetchBoardPins();
+  assert.equal(sfwResult.media.length, 1, 'SFW-only mode must exclude NSFW posts');
+  assert.equal(sfwResult.media[0].pinId, '103', 'SFW-only mode must retain safe posts');
+  assert.equal(requests[0].variables.lineType, 'GOOD', 'No feed suffix must select GOOD');
+  assert.equal(requests[0].variables.page, 25, 'An explicit /25 URL must start at API page 25');
+  assert.equal(requests[1].variables.page, 24, 'The next visible page must map to API page 24');
 
   context.location.pathname = '/search/-/tags/genshin';
   await assert.rejects(
