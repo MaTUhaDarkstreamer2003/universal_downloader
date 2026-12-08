@@ -1,4 +1,4 @@
-console.log('[Universal] JoyReactor adapter loaded v0.9.0 (reverse pagination + NSFW modes)');
+console.log('[Universal] JoyReactor adapter loaded v0.10.0 (feed filters + subscriptions)');
 
 let scanCancelled = false;
 
