@@ -15,7 +15,7 @@ const FakeDate = class extends Date {
 };
 
 const requests = [];
-const responses = [
+let responses = [
   {
     data: {
       me: {
@@ -84,11 +84,19 @@ const context = vm.createContext({
   console: { log() {}, warn() {}, error() {} },
   chrome: { storage: { local: { get: async () => ({ booruLimit: '500' }) } } },
   location: {
-    pathname: '/tag/genshin-impact/best',
+    pathname: '/tag/genshin-impact/top',
     origin: 'https://joyreactor.cc'
   },
   document: {
-    querySelector: () => ({ classList: { contains: value => value === 'sfw' } })
+    querySelector: selector => {
+      if (selector === '.nsfw_sswither') {
+        return { classList: { contains: value => value === 'nsfw' } };
+      }
+      if (selector.includes('ant-pagination-next') || selector.includes('rel="next"')) {
+        return { getAttribute: () => '/tag/genshin-impact/25' };
+      }
+      return null;
+    }
   },
   fetch: async (_url, options) => {
     requests.push(JSON.parse(options.body));
@@ -121,12 +129,15 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
   const result = await registeredAdapter.actions.fetchBoardPins();
 
   assert.equal(result.media.length, 1, 'Blocked-tag and NSFW posts must be excluded');
-  assert.equal(result.media[0].pinId, '103', 'Only the visible SFW post should remain');
-  assert.equal(requests[0].variables.lineType, 'BEST', 'The selected Best feed must be preserved');
-  assert.equal(requests[0].variables.page, 2, 'The first visible page must use GraphQL page 2');
-  assert.equal(requests[1].variables.page, 3, 'Pagination must continue toward older posts');
+  assert.equal(result.media[0].pinId, '102', 'NSFW-only mode must exclude safe posts and retain NSFW posts');
+  assert.equal(requests[0].variables.lineType, 'BEST', 'The /top feed must map to PostLineType.BEST');
+  assert.equal(requests[0].variables.page, 26, 'The first visible page must be derived from the older-page link (25 + 1)');
+  assert.equal(requests[1].variables.page, 25, 'Pagination must continue toward older posts in descending order');
   assert.doesNotMatch(requests[1].query, /blockedTags/, 'The account block list should only be fetched once');
   assert.match(source, /if \(!Array\.isArray\(blockedTags\)\)/, 'Scanning must stop if the account block list cannot be read');
+  assert.match(source, /isNsfwOnly && !postIsNsfw/, 'NSFW-only mode must exclude SFW posts');
+  assert.match(source, /feed === 'top'.*lineType = 'BEST'/s, 'The /top URL suffix must select BEST');
+  assert.match(source, /page--/, 'Older pages must be scanned by decrementing the API page');
   assert.match(source, /seenPageSignatures/, 'Repeated API pages must not create an endless scan loop');
   assert.match(source, /\[500, 502, 503, 504\]\.includes\(response\.status\)/, 'Temporary server errors must use backoff retries');
   assert.match(requests[0].query, /me\s*\{\s*blockedTags/, 'The account blocked-tag list must be requested');
