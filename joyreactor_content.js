@@ -1,4 +1,4 @@
-console.log('[Universal] JoyReactor adapter loaded v0.7.0 (feed-aware GraphQL API)');
+console.log('[Universal] JoyReactor adapter loaded v0.8.0 (guarded feed scanner)');
 
 let scanCancelled = false;
 
