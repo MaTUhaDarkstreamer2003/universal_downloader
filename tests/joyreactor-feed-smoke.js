@@ -125,6 +125,7 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
   assert.equal(requests[0].variables.lineType, 'BEST', 'The selected Best feed must be preserved');
   assert.equal(requests[0].variables.page, 2, 'The first visible page must use GraphQL page 2');
   assert.equal(requests[1].variables.page, 3, 'Pagination must continue toward older posts');
+  assert.doesNotMatch(requests[1].query, /blockedTags/, 'The account block list should only be fetched once');
   assert.match(requests[0].query, /me\s*\{\s*blockedTags/, 'The account blocked-tag list must be requested');
   assert.match(requests[0].query, /tags\s*\{\s*id\s*name/, 'Post tags must be requested for local filtering');
 
