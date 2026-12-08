@@ -19,8 +19,10 @@ let responses = [
   {
     data: {
       me: {
-        blockedTags: [{ id: 'blocked-id', name: 'AI-generated', seoName: 'ai-generated' }]
+        blockedTags: [{ id: 'blocked-id', name: 'AI-generated', seoName: 'ai-generated' }],
+        subscribedTags: []
       },
+      secretSectionsTag: { id: 'secret-tag-id', name: 'секретные разделы' },
       tag: {
         postPager: {
           posts: [
@@ -56,6 +58,17 @@ let responses = [
                 id: 'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwMw==',
                 image: { type: 'JPEG', hasVideo: false }
               }]
+            },
+            {
+              id: 'UG9zdDoxMDQ=',
+              nsfw: true,
+              unsafe: false,
+              tags: [{ id: 'secret-tag-id', name: 'секретные разделы' }],
+              seoAttributes: { title: 'Secret sections post' },
+              attributes: [{
+                id: 'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwNA==',
+                image: { type: 'JPEG', hasVideo: false }
+              }]
             }
           ]
         }
@@ -64,7 +77,8 @@ let responses = [
   },
   {
     data: {
-      me: { blockedTags: [] },
+      me: { blockedTags: [], subscribedTags: [] },
+      secretSectionsTag: { id: 'secret-tag-id', name: 'секретные разделы' },
       tag: { postPager: { posts: [] } }
     }
   }
@@ -74,9 +88,11 @@ const decodedIds = {
   'UG9zdDoxMDE=': 'Post:101',
   'UG9zdDoxMDI=': 'Post:102',
   'UG9zdDoxMDM=': 'Post:103',
+  'UG9zdDoxMDQ=': 'Post:104',
   'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwMQ==': 'PostAttributePicture:5001',
   'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwMg==': 'PostAttributePicture:5002',
-  'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwMw==': 'PostAttributePicture:5003'
+  'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwMw==': 'PostAttributePicture:5003',
+  'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwNA==': 'PostAttributePicture:5004'
 };
 
 let registeredAdapter;
@@ -142,6 +158,9 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
   assert.match(source, /seenPageSignatures/, 'Repeated API pages must not create an endless scan loop');
   assert.match(source, /\[500, 502, 503, 504\]\.includes\(response\.status\)/, 'Temporary server errors must use backoff retries');
   assert.match(requests[0].query, /me\s*\{\s*blockedTags/, 'The account blocked-tag list must be requested');
+  assert.match(requests[0].query, /subscribedTags\s*\{\s*id\s*name\s*\}/, 'The account subscribed-tag list must be requested');
+  assert.match(requests[0].query, /secretSectionsTag:\s*tag\(name:\s*"секретные разделы"\)/, 'The Secret Sections tag ID must be resolved');
+  assert.match(source, /!isSubscribedToSecretSections[\s\S]*hasSecretSectionsJoyReactorTag/, 'Secret Sections posts must be excluded when the account is not subscribed');
   assert.match(requests[0].query, /tags\s*\{\s*id\s*name/, 'Post tags must be requested for local filtering');
 
   // Verify the empty suffix remains GOOD, an explicit /25 starts at API page 25,
@@ -186,12 +205,58 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
     { data: { tag: { postPager: { posts: [] } } } }
   ];
 
+  responses[0].data.tag.postPager.posts.push({
+    id: 'UG9zdDoxMDQ=',
+    nsfw: false,
+    unsafe: false,
+    tags: [{ id: 'secret-tag-id', name: 'секретные разделы' }],
+    seoAttributes: { title: 'Secret sections post' },
+    attributes: [{
+      id: 'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwNA==',
+      image: { type: 'JPEG', hasVideo: false }
+    }]
+  });
   const sfwResult = await registeredAdapter.actions.fetchBoardPins();
-  assert.equal(sfwResult.media.length, 1, 'SFW-only mode must exclude NSFW posts');
+  assert.equal(sfwResult.media.length, 1, 'SFW-only and Secret Sections filters must both be applied');
   assert.equal(sfwResult.media[0].pinId, '103', 'SFW-only mode must retain safe posts');
   assert.equal(requests[0].variables.lineType, 'GOOD', 'No feed suffix must select GOOD');
   assert.equal(requests[0].variables.page, 25, 'An explicit /25 URL must start at API page 25');
   assert.equal(requests[1].variables.page, 24, 'The next visible page must map to API page 24');
+
+  // A subscribed account must retain Secret Sections posts.
+  requests.length = 0;
+  nsfwMode = 'default';
+  context.location.pathname = '/tag/genshin-impact/25';
+  responses = [
+    {
+      data: {
+        me: {
+          blockedTags: [],
+          subscribedTags: [{ id: 'secret-tag-id', name: 'секретные разделы' }]
+        },
+        secretSectionsTag: { id: 'secret-tag-id', name: 'секретные разделы' },
+        tag: {
+          postPager: {
+            posts: [{
+              id: 'UG9zdDoxMDQ=',
+              nsfw: true,
+              unsafe: false,
+              tags: [{ id: 'secret-tag-id', name: 'секретные разделы' }],
+              seoAttributes: { title: 'Subscribed secret post' },
+              attributes: [{
+                id: 'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwNA==',
+                image: { type: 'JPEG', hasVideo: false }
+              }]
+            }]
+          }
+        }
+      }
+    },
+    { data: { tag: { postPager: { posts: [] } } } }
+  ];
+  const subscribedResult = await registeredAdapter.actions.fetchBoardPins();
+  assert.equal(subscribedResult.media.length, 1, 'Subscribed users must keep Secret Sections posts');
+  assert.equal(subscribedResult.media[0].pinId, '104');
 
   context.location.pathname = '/search/-/tags/genshin';
   await assert.rejects(
