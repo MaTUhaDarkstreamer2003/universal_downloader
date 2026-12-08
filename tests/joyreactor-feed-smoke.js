@@ -126,6 +126,9 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
   assert.equal(requests[0].variables.page, 2, 'The first visible page must use GraphQL page 2');
   assert.equal(requests[1].variables.page, 3, 'Pagination must continue toward older posts');
   assert.doesNotMatch(requests[1].query, /blockedTags/, 'The account block list should only be fetched once');
+  assert.match(source, /if \(!Array\.isArray\(blockedTags\)\)/, 'Scanning must stop if the account block list cannot be read');
+  assert.match(source, /seenPageSignatures/, 'Repeated API pages must not create an endless scan loop');
+  assert.match(source, /\[500, 502, 503, 504\]\.includes\(response\.status\)/, 'Temporary server errors must use backoff retries');
   assert.match(requests[0].query, /me\s*\{\s*blockedTags/, 'The account blocked-tag list must be requested');
   assert.match(requests[0].query, /tags\s*\{\s*id\s*name/, 'Post tags must be requested for local filtering');
 
