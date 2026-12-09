@@ -332,6 +332,38 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
   assert.ok(requests[0].query.includes('me { blockedTags'), 'Search scanning must still load account filters');
   assert.ok(requests[1].query.includes('visiblePost0: node(id:'), 'Search result post data must be resolved through GraphQL');
 
+
+  // A single-post page must use the exact video URL exposed by its player.
+  requests.length = 0;
+  context.location.pathname = '/post/6284076';
+  visibleCards = [{
+    querySelector: () => ({ getAttribute: () => '/post/6284076' }),
+    querySelectorAll: () => [{
+      currentSrc: 'https://img10.joyreactor.cc/webm/Asuna-Bunnysuit-6284076.webm',
+      src: 'https://img10.joyreactor.cc/webm/Asuna-Bunnysuit-6284076.webm'
+    }]
+  }];
+  responses = [{
+    data: {
+      node: {
+        id: 'UG9zdDo2Mjg0MDc2',
+        nsfw: false,
+        unsafe: false,
+        seoAttributes: { title: 'Video post' },
+        attributes: [{
+          id: 'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwNg==',
+          image: { type: 'WEBM', hasVideo: true }
+        }]
+      }
+    }
+  }];
+  decodedIds['UG9zdDo2Mjg0MDc2'] = 'Post:6284076';
+  decodedIds['UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwNg=='] = 'PostAttributePicture:5006';
+  const videoResult = await registeredAdapter.actions.fetchBoardPins();
+  assert.equal(videoResult.media.length, 1, 'The single-post video should be included');
+  assert.equal(videoResult.media[0].url, 'https://img10.joyreactor.cc/webm/Asuna-Bunnysuit-6284076.webm', 'Video downloads must use the exact player URL');
+  assert.equal(videoResult.media[0].type, 'video');
+
   process.stdout.write('JoyReactor feed smoke tests: PASS\n');
 })().catch(error => {
   console.error('JoyReactor feed smoke tests: FAIL');

@@ -206,6 +206,12 @@ async function scanJoyReactorApi() {
       throw new Error(json.errors.map(error => error.message).join('; '));
     }
 
+    // On a single-post page GraphQL provides media metadata, but not the player's CDN URL.
+    if (targetPostId && !visibleDomPostsLoaded) {
+      visibleDomPostsLoaded = true;
+      collectVisibleJoyReactorMediaUrls(document, visibleImageUrlsByPost);
+    }
+
     let posts = isSearchPage
       ? await fetchVisibleJoyReactorTagPosts(searchDocument, visibleImageUrlsByPost)
       : targetPostId
@@ -295,19 +301,21 @@ async function scanJoyReactorApi() {
           folder = 'mp4';
         }
 
-        const visibleImageUrl = visibleImageUrlsByPost.get(postId)?.[i] || '';
-        // Use the real filename from the rendered card. JoyReactor embeds slugs
-        // in image filenames; the GraphQL attribute ID is NOT the filename.
-        const cleanOriginalUrl = visibleImageUrl
-          ? getJoyReactorCleanOriginalUrl(visibleImageUrl)
+        const visibleMediaUrl = visibleImageUrlsByPost.get(postId)?.[i] || '';
+        // JoyReactor videos live at their own /webm/ or /mp4/ URL with a slug filename.
+        // Synthesizing a /pics/post/.../post-ID URL for them causes HTTP 404.
+        const directVideoUrl = mediaType === 'video' && isJoyReactorVideoUrl(visibleMediaUrl)
+          ? visibleMediaUrl
+          : '';
+        const cleanOriginalUrl = mediaType === 'image' && visibleMediaUrl
+          ? getJoyReactorCleanOriginalUrl(visibleMediaUrl)
           : '';
         const imageHost = location.hostname;
         const cdnHost = `img1.${imageHost}`;
-        // Keep the ID-based path only as a fallback for API-only posts with no DOM image.
         const fallbackUrl = folder === ''
           ? `https://${cdnHost}/pics/post/post-${picId}.${ext}`
           : `https://${cdnHost}/pics/post/${folder}/post-${picId}.${ext}`;
-        const url = mediaType === 'image' && cleanOriginalUrl ? cleanOriginalUrl : fallbackUrl;
+        const url = directVideoUrl || cleanOriginalUrl || fallbackUrl;
         const previewUrl = `https://img10.reactor.cc/pics/post/post-${picId}.jpeg`;
 
         if (!seenUrls.has(url)) {
@@ -395,22 +403,52 @@ function getJoyReactorCleanOriginalUrl(sourceUrl) {
   }
 }
 
+function collectVisibleJoyReactorMediaUrls(rootDocument = document, mediaUrlMap = new Map()) {
+  const cards = Array.from(rootDocument.querySelectorAll('.content-card.post-card'));
+  for (const card of cards) {
+    const postLink = card.querySelector('a[href^="/post/"]');
+    const href = postLink?.getAttribute('href') || '';
+    const match = href.match(/^\\/post\\/(\\d+)(?:\\/|$)/);
+    if (!match) continue;
+
+    // Preserve DOM order: GraphQL attributes use the same order as rendered media.
+    const mediaUrls = Array.from(card.querySelectorAll(
+      'img[src*="/pics/post/"], video[src], video source[src], source[src]'
+    )).map(media => media.currentSrc || media.src || media.getAttribute('src') || '')
+      .filter((url, index, urls) => {
+        if (!url || urls.indexOf(url) !== index) return false;
+        try {
+          const parsed = new URL(url, location.origin);
+          return /(^|\\.)joyreactor\\.(?:cc|com)$/i.test(parsed.hostname) &&
+            (/\\/pics\\/post\\//i.test(parsed.pathname) || /\\/(?:webm|mp4)\\//i.test(parsed.pathname));
+        } catch { return false; }
+      });
+    mediaUrlMap.set(match[1], mediaUrls);
+  }
+  return mediaUrlMap;
+}
+
+function isJoyReactorVideoUrl(sourceUrl) {
+  try {
+    const url = new URL(sourceUrl, location.origin);
+    return /(^|\\.)joyreactor\\.(?:cc|com)$/i.test(url.hostname) &&
+      /\\/(?:webm|mp4)\\//i.test(url.pathname);
+  } catch { return false; }
+}
+
 async function fetchVisibleJoyReactorTagPosts(rootDocument = document, imageUrlMap = new Map()) {
   const cards = Array.from(rootDocument.querySelectorAll('.content-card.post-card'));
   const postIds = [];
   const seenIds = new Set();
+  collectVisibleJoyReactorMediaUrls(rootDocument, imageUrlMap);
 
   for (const card of cards) {
     const postLink = card.querySelector('a[href^="/post/"]');
     const href = postLink?.getAttribute('href') || '';
-    const match = href.match(/^\/post\/(\d+)(?:\/|$)/);
+    const match = href.match(/^\\/post\\/(\\d+)(?:\\/|$)/);
     if (match && !seenIds.has(match[1])) {
       seenIds.add(match[1]);
       postIds.push(match[1]);
-      const imageUrls = Array.from(card.querySelectorAll('img[src*="/pics/post/"]'))
-        .map(image => image.currentSrc || image.src || image.getAttribute('src') || '')
-        .filter(Boolean);
-      imageUrlMap.set(match[1], imageUrls);
     }
   }
 
@@ -439,9 +477,7 @@ async function fetchVisibleJoyReactorTagPosts(rootDocument = document, imageUrlM
   );
   const query = `query VisibleTagFeedPosts { ${aliases.join(' ')} }`;
   const json = await fetchJoyReactorGraphQL(query);
-  return postIds
-    .map((_id, index) => json?.data?.[`visiblePost${index}`])
-    .filter(post => post?.id);
+  return postIds.map((_id, index) => json?.data?.[`visiblePost${index}`]).filter(post => post?.id);
 }
 
 async function fetchJoyReactorGraphQL(query, variables) {
