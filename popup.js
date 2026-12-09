@@ -2268,11 +2268,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const videoSettings=job?.mediaSettings?.video||getVideoProcessingSettings();
     if(getExtension(pin?.url,pin?.type)==='gif'){const source=await fetchMediaBlobWithRetry(pin.url,'image',3,job);return UDVideoProcessing.convertGifBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});}
     if(pin.type==='video'){
+      const isJoyReactorVideo = /^https?:\/\/(?:www\.)?(?:joyreactor|safereactor|reactor)\.(?:cc|com)\//i.test(pin.pinUrl || '');
       let source;
       try {
         source = await fetchMediaBlobWithRetry(pin.url, 'video', 3, job, pin.pinUrl || '');
       } catch (primaryError) {
-        if (!pin.fallbackUrl || !/HTTP (?:403|404)\b/.test(String(primaryError?.message || primaryError))) throw primaryError;
+        if (!isJoyReactorVideo || !pin.fallbackUrl || !/HTTP (?:403|404)\b/.test(String(primaryError?.message || primaryError))) throw primaryError;
         addLog('↪ Основной видеофайл недоступен. Пробуем альтернативный источник JoyReactor...');
         try {
           source = await fetchMediaBlobWithRetry(pin.fallbackUrl, 'video', 3, job, pin.pinUrl || '');
