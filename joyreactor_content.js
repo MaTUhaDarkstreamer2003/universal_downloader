@@ -322,7 +322,7 @@ async function scanJoyReactorApi() {
             pinUrl: `${location.origin}/post/${postId}`,
             boardName: tagName || `post-${postId}`,
             mediaIndex: i,
-            cropBottomRatio: mediaType === 'image' ? 0.012 : 0,
+            cropBottomRatio: mediaType === 'image' && type !== 'GIF' ? 0.012 : 0,
             mediaCount: attrs.length,
             isCarousel: attrs.length > 1
           });
