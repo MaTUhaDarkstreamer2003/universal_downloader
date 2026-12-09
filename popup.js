@@ -2053,7 +2053,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if(videoFormatSelect?.selectedOptions?.[0]?.disabled)videoFormatSelect.value='original';
     const s=getVideoProcessingSettings();
     if(videoQualityLabel)videoQualityLabel.textContent=t(s.format==='gif'?'gifQualityLabel':'videoQualityLabel',{value:s.quality});
-    for(const e of [videoQualityInput,maxVideoWidthInput,maxVideoHeightInput,maxVideoFileSizeInput])if(e)e.disabled=s.disableLimits;
+    if(videoQualityInput)videoQualityInput.disabled=s.disableLimits||s.format==='original';
+    for(const e of [maxVideoWidthInput,maxVideoHeightInput,maxVideoFileSizeInput])if(e)e.disabled=s.disableLimits;
   }
   function getImageFormat() {
     return imageFormatSelect?.value || 'original';
@@ -2094,7 +2095,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (pin.type === 'video') {
       const v=UDVideoProcessing.normalizeVideoSettings(videoSettings||getVideoProcessingSettings());
-      const hasVideoProcessing=v.format!=='original'||(!v.disableLimits&&(v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0||v.quality!==85));
+      const hasVideoProcessing=v.format!=='original'||(!v.disableLimits&&(v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0));
       const variant=[v.format,hasVideoProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
       return {...pin,variant};
     }
@@ -2273,7 +2274,11 @@ document.addEventListener('DOMContentLoaded', () => {
       } catch (primaryError) {
         if (!pin.fallbackUrl || !/HTTP (?:403|404)\b/.test(String(primaryError?.message || primaryError))) throw primaryError;
         addLog('↪ Основной видеофайл недоступен. Пробуем альтернативный источник JoyReactor...');
-        source = await fetchMediaBlobWithRetry(pin.fallbackUrl, 'video', 3, job, pin.pinUrl || '');
+        try {
+          source = await fetchMediaBlobWithRetry(pin.fallbackUrl, 'video', 3, job, pin.pinUrl || '');
+        } catch (fallbackError) {
+          throw new Error(`Основной источник JoyReactor недоступен: ${primaryError?.message || primaryError}. Резервный источник также недоступен: ${fallbackError?.message || fallbackError}.`);
+        }
       }
       return UDVideoProcessing.convertVideoBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});
     }
@@ -2528,7 +2533,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const isPixiv = pin.url && pin.url.includes('pximg.net');
           const videoSettings=job?.mediaSettings?.video||getVideoProcessingSettings();
           const isJoyReactorVideo=pin.type==='video'&&/^https?:\/\/(?:www\.)?(?:joyreactor|safereactor|reactor)\.(?:cc|com)\//i.test(pin.pinUrl||'');
-          const directOriginalVideo=pin.type==='video'&&(!pin.fallbackUrl||isJoyReactorVideo)&&getExtension(pin?.url,pin?.type)!=='gif'&&pin.mediaKind!=='ugoira'&&videoSettings.format==='original'&&videoSettings.quality===85&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
+          const directOriginalVideo=pin.type==='video'&&(!pin.fallbackUrl||isJoyReactorVideo)&&getExtension(pin?.url,pin?.type)!=='gif'&&pin.mediaKind!=='ugoira'&&videoSettings.format==='original'&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
           const isGif=getExtension(pin?.url,pin?.type)==='gif';
           const directOriginalGif=isGif&&(videoSettings.format==='original'||videoSettings.format==='gif')&&videoSettings.quality===85&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
           const activeImageSettings=job?.mediaSettings?.image||getImageProcessingSettings();
@@ -3079,7 +3084,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const timeoutId = setTimeout(() => controller.abort(), 30000);
     try {
       const isJoyReactorRequest = /^(?:https?:\/\/)?(?:www\.)?(?:joyreactor|safereactor|reactor)\.(?:cc|com)(?:\/|$)/i.test(referrer);
-      let response = await fetch(url, { credentials: isJoyReactorRequest ? 'include' : 'omit', cache: 'no-store', signal: controller.signal, ...(referrer ? { referrer, referrerPolicy: 'no-referrer-when-downgrade' } : {}) });
+      // JoyReactor's CDN media is public. Avoid cookies and synthetic Referer
+      // headers: both can trigger hotlink checks on extension-origin fetches.
+      const requestOptions = { credentials: 'omit', cache: 'no-store', signal: controller.signal };
+      if (referrer && !isJoyReactorRequest) {
+        requestOptions.referrer = referrer;
+        requestOptions.referrerPolicy = 'no-referrer-when-downgrade';
+      }
+      let response = await fetch(url, requestOptions);
       
       if (!response.ok && (response.status === 403 || response.status === 404) && url.includes('pximg.net/img-original/')) {
         const ext = url.endsWith('.jpg') ? '.png' : (url.endsWith('.png') ? '.jpg' : null);
