@@ -77,6 +77,21 @@ let responses = [
   },
   {
     data: {
+      visiblePost0: {
+        id: 'UG9zdDoxMDU=',
+        nsfw: true,
+        unsafe: false,
+        tags: [{ id: 'safe-id', name: 'Asuna' }],
+        seoAttributes: { title: 'Visible DOM-only post before banner' },
+        attributes: [{
+          id: 'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwNQ==',
+          image: { type: 'JPEG', hasVideo: false }
+        }]
+      }
+    }
+  },
+  {
+    data: {
       me: { blockedTags: [], subscribedTags: [] },
       secretSectionsTag: { id: 'secret-tag-id', name: 'секретные разделы' },
       tag: { postPager: { posts: [] } }
@@ -89,6 +104,8 @@ const decodedIds = {
   'UG9zdDoxMDI=': 'Post:102',
   'UG9zdDoxMDM=': 'Post:103',
   'UG9zdDoxMDQ=': 'Post:104',
+  'UG9zdDoxMDU=': 'Post:105',
+  'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwNQ==': 'PostAttributePicture:5005',
   'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwMQ==': 'PostAttributePicture:5001',
   'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwMg==': 'PostAttributePicture:5002',
   'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwMw==': 'PostAttributePicture:5003',
@@ -97,6 +114,7 @@ const decodedIds = {
 
 let registeredAdapter;
 let nsfwMode = 'nsfw';
+let visibleCards = [{ querySelector: () => ({ getAttribute: () => '/post/105' }) }];
 const context = vm.createContext({
   console: { log() {}, warn() {}, error() {} },
   chrome: { storage: { local: { get: async () => ({ booruLimit: '500' }) } } },
@@ -118,6 +136,7 @@ const context = vm.createContext({
           getAttribute: () => '/tag/Asuna%20(Blue%20archive)/24'
         }];
       }
+      if (selector === '.content-card.post-card') return visibleCards;
       return [];
     }
   },
@@ -151,11 +170,12 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
 (async () => {
   const result = await registeredAdapter.actions.fetchBoardPins();
 
-  assert.equal(result.media.length, 2, 'NSFW-only mode must include NSFW posts, including Secret Sections, while excluding blocked and SFW posts');
-  assert.deepEqual(result.media.map(media => media.pinId), ['102', '104'], 'NSFW-only mode must retain both ordinary NSFW and Secret Sections posts');
+  assert.equal(result.media.length, 3, 'NSFW-only mode must include the DOM-only visible post and Secret Sections, while excluding blocked and SFW posts');
+  assert.deepEqual(result.media.map(media => media.pinId), ['105', '102', '104'], 'Visible DOM-only cards must be restored in page order and still pass account filters');
   assert.equal(requests[0].variables.lineType, 'BEST', 'The /top feed must map to PostLineType.BEST');
   assert.equal(requests[0].variables.page, 25, 'The current «Дальше» link to /24 must resolve to API page 25');
-  assert.equal(requests[1].variables.page, 24, 'Pagination must continue toward older posts in descending order');
+  assert.match(requests[1].query, /visiblePost0:\s*node\(id:/, 'DOM-only visible cards must be fetched through GraphQL');
+  assert.equal(requests[2].variables.page, 24, 'Pagination must continue toward older posts in descending order');
   assert.doesNotMatch(requests[1].query, /blockedTags/, 'The account block list should only be fetched once');
   assert.match(source, /if \(!Array\.isArray\(blockedTags\)\)/, 'Scanning must stop if the account block list cannot be read');
   assert.match(source, /isNsfwOnly && !postIsNsfw/, 'NSFW-only mode must exclude SFW posts');
@@ -173,6 +193,7 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
   // Verify the empty suffix remains GOOD, an explicit /25 starts at API page 25,
   // and SFW-only mode removes NSFW posts.
   requests.length = 0;
+  visibleCards = [];
   nsfwMode = 'sfw';
   context.location.pathname = '/tag/genshin-impact/25';
   responses = [
