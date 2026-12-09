@@ -117,7 +117,7 @@ let nsfwMode = 'nsfw';
 let visibleCards = [{ querySelector: () => ({ getAttribute: () => '/post/105' }) }];
 const context = vm.createContext({
   console: { log() {}, warn() {}, error() {} },
-  chrome: { storage: { local: { get: async () => ({ booruLimit: '500' }) } } },
+  chrome: { storage: { local: { get: async () => ({ booruLimit: '1', joyreactorLimit: 'unlimited' }) } } },
   location: {
     pathname: '/tag/genshin-impact/top',
     origin: 'https://joyreactor.cc'
@@ -170,7 +170,9 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
 (async () => {
   const result = await registeredAdapter.actions.fetchBoardPins();
 
-  assert.equal(result.media.length, 3, 'NSFW-only mode must include the DOM-only visible post and Secret Sections, while excluding blocked and SFW posts');
+  assert.equal(result.media.length, 3, 'JoyReactor must ignore the shared Booru cap of 1 and include its own unlimited feed results after filtering');
+  assert.match(source, /joyreactorLimit/, 'JoyReactor must read its dedicated scan limit setting');
+  assert.doesNotMatch(source, /booruLimit/, 'JoyReactor must not depend on the shared Pinterest+Booru scan limit');
   assert.deepEqual(result.media.map(media => media.pinId), ['105', '102', '104'], 'Visible DOM-only cards must be restored in page order and still pass account filters');
   assert.equal(requests[0].variables.lineType, 'BEST', 'The /top feed must map to PostLineType.BEST');
   assert.equal(requests[0].variables.page, 25, 'The current «Дальше» link to /24 must resolve to API page 25');
