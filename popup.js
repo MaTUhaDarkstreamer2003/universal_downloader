@@ -3055,6 +3055,18 @@ document.addEventListener('DOMContentLoaded', () => {
     return successful;
   }
 
+  function isRetryableDownloadError(error) {
+    const message = String(error?.message || error || '');
+    if (/PBD_CANCELLED|CANCELLED|SERVER_BAD_CONTENT/i.test(message)) return false;
+
+    const httpStatus = message.match(/\\bHTTP\\s+(\\d{3})\\b/i);
+    if (httpStatus) {
+      const status = Number(httpStatus[1]);
+      if (status >= 400 && status < 500 && ![408, 425, 429].includes(status)) return false;
+    }
+    return true;
+  }
+
   async function fetchMediaBlobWithRetry(url, type, attempts, job, referrer = '') {
     let lastError = null;
     for (let attempt = 1; attempt <= attempts; attempt++) {
@@ -3063,7 +3075,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return await fetchMediaBlob(url, type, job, referrer);
       } catch (err) {
         lastError = err;
-        if (attempt === attempts) break;
+        if (attempt === attempts || !isRetryableDownloadError(err)) break;
         
         // Экспоненциальная задержка + Jitter (Случайный разброс от 0.8x до 1.3x)
         const jitter = Math.random() * 0.5 + 0.8;
@@ -3123,7 +3135,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return result;
       } catch (err) {
         lastError = err;
-        if (attempt === attempts) break;
+        if (attempt === attempts || !isRetryableDownloadError(err)) break;
         const delay = 700 * Math.pow(2, attempt - 1);
         addLog(`${t('retryLog', {attempt, max: attempts - 1})}: ${err.message}`);
         await sleep(delay);
