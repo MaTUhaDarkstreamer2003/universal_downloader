@@ -365,6 +365,7 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
   const videoResult = await registeredAdapter.actions.fetchBoardPins();
   assert.equal(videoResult.media.length, 1, 'The single-post video should be included');
   assert.equal(videoResult.media[0].url, 'https://img10.joyreactor.cc/pics/post/webm/Asuna-(Blue-archive)-Blue-Archive-Игры-9302584.webm', 'Video downloads must use the matching exact WEBM source from the single-post player, not a URL synthesized from the post ID');
+  assert.equal(videoResult.media[0].fallbackUrl, 'https://img10.joyreactor.cc/pics/post/mp4/Asuna-(Blue-archive)-Blue-Archive-Игры-9302584.mp4', 'The alternate player source must be retained as a fallback');
   assert.equal(videoResult.media[0].type, 'video');
 
   process.stdout.write('JoyReactor feed smoke tests: PASS\n');
