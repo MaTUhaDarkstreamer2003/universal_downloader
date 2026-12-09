@@ -114,7 +114,7 @@ const decodedIds = {
 
 let registeredAdapter;
 let nsfwMode = 'nsfw';
-let visibleCards = [{ querySelector: () => ({ getAttribute: () => '/post/105' }) }];
+let visibleCards = [{ querySelector: () => ({ getAttribute: () => '/post/105' }), querySelectorAll: () => [{ currentSrc: 'https://img10.joyreactor.cc/pics/post/Asuna-Bunnysuit-5005.webp' }] }];
 let scanLimit = '1';
 let hasNextLink = true;
 const context = vm.createContext({
@@ -299,7 +299,7 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
   requests.length = 0;
   nsfwMode = 'default';
   hasNextLink = false;
-  visibleCards = [{ querySelector: () => ({ getAttribute: () => '/post/105' }) }];
+  visibleCards = [{ querySelector: () => ({ getAttribute: () => '/post/105' }), querySelectorAll: () => [{ currentSrc: 'https://img10.joyreactor.cc/pics/post/Asuna-Bunnysuit-5005.webp' }] }];
   context.location.pathname = '/search/-/tags/Asuna%20(Blue%20archive)%2CBunnysuit';
   responses = [
     {
@@ -327,7 +327,7 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
   const searchResult = await registeredAdapter.actions.fetchBoardPins();
   assert.equal(searchResult.media.length, 1, 'Search results must be scanned');
   assert.equal(searchResult.media[0].pinId, '105');
-  assert.ok(searchResult.media[0].url.includes('img1.joyreactor.cc/pics/post/full/post-5005.jpeg'), 'Image downloads must request the clean full-resolution CDN variant');
+  assert.ok(searchResult.media[0].url.includes('img1.joyreactor.cc/pics/post/full/Asuna-Bunnysuit-5005.webp'), 'Image downloads must preserve the real slug filename while requesting the clean full-resolution CDN variant');
   assert.ok(requests[0].query.includes('me { blockedTags'), 'Search scanning must still load account filters');
   assert.ok(requests[1].query.includes('visiblePost0: node(id:'), 'Search result post data must be resolved through GraphQL');
 
