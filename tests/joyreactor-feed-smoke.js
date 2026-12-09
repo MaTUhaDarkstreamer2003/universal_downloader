@@ -116,12 +116,14 @@ let registeredAdapter;
 let nsfwMode = 'nsfw';
 let visibleCards = [{ querySelector: () => ({ getAttribute: () => '/post/105' }) }];
 let scanLimit = '1';
+let hasNextLink = true;
 const context = vm.createContext({
   console: { log() {}, warn() {}, error() {} },
   chrome: { storage: { local: { get: async () => ({ booruLimit: scanLimit }) } } },
   location: {
     pathname: '/tag/genshin-impact/top',
-    origin: 'https://joyreactor.cc'
+    origin: 'https://joyreactor.cc',
+    hostname: 'joyreactor.cc'
   },
   document: {
     querySelector: selector => {
@@ -131,7 +133,7 @@ const context = vm.createContext({
       return null;
     },
     querySelectorAll: selector => {
-      if (selector === 'a[href]') {
+      if (selector === 'a[href]' && hasNextLink) {
         return [{
           textContent: 'Дальше',
           getAttribute: () => '/tag/Asuna%20(Blue%20archive)/24'
@@ -293,12 +295,41 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
   assert.equal(subscribedResult.media.length, 1, 'Subscribed users must keep Secret Sections posts');
   assert.equal(subscribedResult.media[0].pinId, '104');
 
-  context.location.pathname = '/search/-/tags/genshin';
-  await assert.rejects(
-    registeredAdapter.actions.fetchBoardPins(),
-    /Сканирование поиска JoyReactor пока не поддерживается/,
-    'Search pages must not be mistaken for single-tag pages'
-  );
+  // Search results use the same visible post cards but are not a tag.postPager feed.
+  requests.length = 0;
+  nsfwMode = 'default';
+  hasNextLink = false;
+  visibleCards = [{ querySelector: () => ({ getAttribute: () => '/post/105' }) }];
+  context.location.pathname = '/search/-/tags/Asuna%20(Blue%20archive)%2CBunnysuit';
+  responses = [
+    {
+      data: {
+        me: { blockedTags: [], subscribedTags: [] },
+        secretSectionsTag: { id: 'secret-tag-id', name: 'секретные разделы' }
+      }
+    },
+    {
+      data: {
+        visiblePost0: {
+          id: 'UG9zdDoxMDU=',
+          nsfw: false,
+          unsafe: false,
+          tags: [{ id: 'safe-id', name: 'Asuna' }],
+          seoAttributes: { title: 'Search result post' },
+          attributes: [{
+            id: 'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwNQ==',
+            image: { type: 'JPEG', hasVideo: false }
+          }]
+        }
+      }
+    }
+  ];
+  const searchResult = await registeredAdapter.actions.fetchBoardPins();
+  assert.equal(searchResult.media.length, 1, 'Search results must be scanned');
+  assert.equal(searchResult.media[0].pinId, '105');
+  assert.match(searchResult.media[0].url, /img1\\.joyreactor\\.cc\\/pics\\/post\\/full\\/post-5005\\.jpeg/, 'Image downloads must request the clean full-resolution CDN variant');
+  assert.match(requests[0].query, /me\\s*\\{\\s*blockedTags/, 'Search scanning must still load account filters');
+  assert.match(requests[1].query, /visiblePost0:\\s*node\\(id:/, 'Search result post data must be resolved through GraphQL');
 
   process.stdout.write('JoyReactor feed smoke tests: PASS\n');
 })().catch(error => {
