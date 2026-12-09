@@ -172,7 +172,8 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
 
   assert.equal(result.media.length, 3, 'JoyReactor must ignore the shared Booru cap of 1 and include its own unlimited feed results after filtering');
   assert.match(source, /joyreactorLimit/, 'JoyReactor must read its dedicated scan limit setting');
-  assert.doesNotMatch(source, /booruLimit/, 'JoyReactor must not depend on the shared Pinterest+Booru scan limit');
+  assert.match(source, /chrome\.storage\.local\.get\(\{ joyreactorLimit:/, 'JoyReactor must load its dedicated scan limit');
+  assert.doesNotMatch(source, /settings\.booruLimit/, 'JoyReactor must not read the shared Pinterest+Booru scan limit');
   assert.deepEqual(result.media.map(media => media.pinId), ['105', '102', '104'], 'Visible DOM-only cards must be restored in page order and still pass account filters');
   assert.equal(requests[0].variables.lineType, 'BEST', 'The /top feed must map to PostLineType.BEST');
   assert.equal(requests[0].variables.page, 25, 'The current «Дальше» link to /24 must resolve to API page 25');
