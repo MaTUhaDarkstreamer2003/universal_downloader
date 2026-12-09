@@ -77,7 +77,7 @@
   async function convertImageBlob(blob, inputSettings, options = {}) {
     const settings = normalizeImageSettings(inputSettings);
     if (settings.disableLimits) {
-      if (settings.format === 'original') return blob;
+      if (settings.format === 'original' && !options.cropBottomRatio) return blob;
       settings.quality = 100;
       settings.maxWidth = 0;
       settings.maxHeight = 0;
