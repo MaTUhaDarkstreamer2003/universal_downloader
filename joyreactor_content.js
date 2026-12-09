@@ -291,7 +291,7 @@ async function scanJoyReactorApi() {
           folder = 'mp4';
         }
 
-        const imageHost = location.hostname.replace(/^(?:www|old)\\./i, '');
+        const imageHost = location.hostname;
         const cdnHost = `img1.${imageHost}`;
         // JoyReactor's regular CDN variant may include a bottom watermark. Other
         // downloaders request the original through img1 + /pics/post/full/ instead.
