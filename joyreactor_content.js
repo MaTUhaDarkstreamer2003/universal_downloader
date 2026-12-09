@@ -408,7 +408,7 @@ function collectVisibleJoyReactorMediaUrls(rootDocument = document, mediaUrlMap 
   for (const card of cards) {
     const postLink = card.querySelector('a[href^="/post/"]');
     const href = postLink?.getAttribute('href') || '';
-    const match = href.match(/^\\/post\\/(\\d+)(?:\\/|$)/);
+    const match = href.match(/^\/post\/(\d+)(?:\/|$)/);
     if (!match) continue;
 
     // Preserve DOM order: GraphQL attributes use the same order as rendered media.
@@ -419,8 +419,8 @@ function collectVisibleJoyReactorMediaUrls(rootDocument = document, mediaUrlMap 
         if (!url || urls.indexOf(url) !== index) return false;
         try {
           const parsed = new URL(url, location.origin);
-          return /(^|\\.)joyreactor\\.(?:cc|com)$/i.test(parsed.hostname) &&
-            (/\\/pics\\/post\\//i.test(parsed.pathname) || /\\/(?:webm|mp4)\\//i.test(parsed.pathname));
+          return /(^|\.)joyreactor\.(?:cc|com)$/i.test(parsed.hostname) &&
+            (/\/pics\/post\//i.test(parsed.pathname) || /\/(?:webm|mp4)\//i.test(parsed.pathname));
         } catch { return false; }
       });
     mediaUrlMap.set(match[1], mediaUrls);
@@ -431,8 +431,8 @@ function collectVisibleJoyReactorMediaUrls(rootDocument = document, mediaUrlMap 
 function isJoyReactorVideoUrl(sourceUrl) {
   try {
     const url = new URL(sourceUrl, location.origin);
-    return /(^|\\.)joyreactor\\.(?:cc|com)$/i.test(url.hostname) &&
-      /\\/(?:webm|mp4)\\//i.test(url.pathname);
+    return /(^|\.)joyreactor\.(?:cc|com)$/i.test(url.hostname) &&
+      /\/(?:webm|mp4)\//i.test(url.pathname);
   } catch { return false; }
 }
 
@@ -445,7 +445,7 @@ async function fetchVisibleJoyReactorTagPosts(rootDocument = document, imageUrlM
   for (const card of cards) {
     const postLink = card.querySelector('a[href^="/post/"]');
     const href = postLink?.getAttribute('href') || '';
-    const match = href.match(/^\\/post\\/(\\d+)(?:\\/|$)/);
+    const match = href.match(/^\/post\/(\d+)(?:\/|$)/);
     if (match && !seenIds.has(match[1])) {
       seenIds.add(match[1]);
       postIds.push(match[1]);
