@@ -209,7 +209,7 @@ async function scanJoyReactorApi() {
     // On a single-post page GraphQL provides media metadata, but not the player's CDN URL.
     if (targetPostId && !visibleDomPostsLoaded) {
       visibleDomPostsLoaded = true;
-      collectVisibleJoyReactorMediaUrls(document, visibleImageUrlsByPost);
+      collectSingleJoyReactorPlayerMediaUrls(document, targetPostId, visibleImageUrlsByPost);
     }
 
     let posts = isSearchPage
@@ -301,11 +301,16 @@ async function scanJoyReactorApi() {
           folder = 'mp4';
         }
 
-        const visibleMediaUrl = visibleImageUrlsByPost.get(postId)?.[i] || '';
-        // JoyReactor videos live at their own /webm/ or /mp4/ URL with a slug filename.
-        // Synthesizing a /pics/post/.../post-ID URL for them causes HTTP 404.
-        const directVideoUrl = mediaType === 'video' && isJoyReactorVideoUrl(visibleMediaUrl)
-          ? visibleMediaUrl
+        const visibleMediaUrls = visibleImageUrlsByPost.get(postId) || [];
+        const visibleMediaUrl = visibleMediaUrls[i] || '';
+        // A single-post player exposes the real CDN URLs in nested <source> elements.
+        // Prefer the source matching GraphQL's media type (WEBM/MP4), not the post ID.
+        const preferredVideoPath = type === 'MP4' ? '/mp4/' : '/webm/';
+        const directVideoUrl = mediaType === 'video'
+          ? visibleMediaUrls.find(candidate => {
+              if (!isJoyReactorVideoUrl(candidate)) return false;
+              return new URL(candidate, location.origin).pathname.toLowerCase().includes(preferredVideoPath);
+            }) || visibleMediaUrls.find(isJoyReactorVideoUrl) || (isJoyReactorVideoUrl(visibleMediaUrl) ? visibleMediaUrl : '')
           : '';
         const cleanOriginalUrl = mediaType === 'image' && visibleMediaUrl
           ? getJoyReactorCleanOriginalUrl(visibleMediaUrl)
@@ -428,14 +433,28 @@ function collectVisibleJoyReactorMediaUrls(rootDocument = document, mediaUrlMap 
   return mediaUrlMap;
 }
 
+function collectSingleJoyReactorPlayerMediaUrls(rootDocument, postId, mediaUrlMap) {
+  const urls = [];
+  for (const video of Array.from(rootDocument.querySelectorAll('video'))) {
+    const sources = Array.from(video.querySelectorAll('source[src]'));
+    const candidates = sources.length
+      ? sources.map(source => source.getAttribute('src') || source.src || '')
+      : [video.getAttribute('src') || video.currentSrc || video.src || ''];
+    for (const candidate of candidates) {
+      if (candidate && isJoyReactorVideoUrl(candidate) && !urls.includes(candidate)) urls.push(candidate);
+    }
+  }
+  if (urls.length) mediaUrlMap.set(String(postId), urls);
+  return mediaUrlMap;
+}
+
 function isJoyReactorVideoUrl(sourceUrl) {
   try {
     const url = new URL(sourceUrl, location.origin);
-    return /(^|\.)joyreactor\.(?:cc|com)$/i.test(url.hostname) &&
-      /\/(?:webm|mp4)\//i.test(url.pathname);
+    return /(^|\\.)joyreactor\\.(?:cc|com)$/i.test(url.hostname) &&
+      /\\/(?:webm|mp4)\\//i.test(url.pathname);
   } catch { return false; }
 }
-
 async function fetchVisibleJoyReactorTagPosts(rootDocument = document, imageUrlMap = new Map()) {
   const cards = Array.from(rootDocument.querySelectorAll('.content-card.post-card'));
   const postIds = [];
