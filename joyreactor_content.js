@@ -162,7 +162,9 @@ async function scanJoyReactorApi() {
       page
     };
 
-    const json = await fetchJoyReactorGraphQL(query, variables);
+    const json = isSearchPage && accountFiltersLoaded
+      ? { data: {} }
+      : await fetchJoyReactorGraphQL(query, variables);
     if (scanCancelled) throw cancelledError();
 
     if (!targetPostId && !accountFiltersLoaded) {
