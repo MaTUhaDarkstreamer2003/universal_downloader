@@ -3055,7 +3055,12 @@ document.addEventListener('DOMContentLoaded', () => {
     return successful;
   }
 
-  function isRetryableDownloadError(error) {
+  function isRetryableDownloadError(error, url = '') {
+    // Keep the permanent-error fast-fail limited to JoyReactor video CDN files.
+    // Other sites retain the downloader's usual retry behavior.
+    const isJoyReactorVideo = /^https?:\\/\\/(?:img\\d+\\.)?(?:joyreactor|safereactor|reactor)\\.(?:cc|com)\\/pics\\/post\\/(?:webm|mp4)\\//i.test(String(url));
+    if (!isJoyReactorVideo) return true;
+
     const message = String(error?.message || error || '');
     if (/PBD_CANCELLED|CANCELLED|SERVER_BAD_CONTENT/i.test(message)) return false;
 
@@ -3075,7 +3080,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return await fetchMediaBlob(url, type, job, referrer);
       } catch (err) {
         lastError = err;
-        if (attempt === attempts || !isRetryableDownloadError(err)) break;
+        if (attempt === attempts || !isRetryableDownloadError(err, url)) break;
         
         // Экспоненциальная задержка + Jitter (Случайный разброс от 0.8x до 1.3x)
         const jitter = Math.random() * 0.5 + 0.8;
