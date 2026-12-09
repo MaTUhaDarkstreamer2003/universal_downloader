@@ -170,11 +170,11 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
 (async () => {
   const result = await registeredAdapter.actions.fetchBoardPins();
 
-  assert.equal(result.media.length, 3, 'JoyReactor must ignore the shared Booru cap of 1 and include its own unlimited feed results after filtering');
-  assert.match(source, /joyreactorLimit/, 'JoyReactor must read its dedicated scan limit setting');
-  assert.match(source, /chrome\.storage\.local\.get\(\{ joyreactorLimit:/, 'JoyReactor must load its dedicated scan limit');
-  assert.doesNotMatch(source, /settings\.booruLimit/, 'JoyReactor must not read the shared Pinterest+Booru scan limit');
-  assert.deepEqual(result.media.map(media => media.pinId), ['105', '102', '104'], 'Visible DOM-only cards must be restored in page order and still pass account filters');
+  assert.equal(result.media.length, 1, 'The shared scan limit of 1 must cap JoyReactor results');
+  assert.match(source, /chrome\.storage\.local\.get\(\{ booruLimit:/, 'JoyReactor must load the shared Pinterest+Booru scan limit');
+  assert.match(source, /settings\.booruLimit/, 'JoyReactor must read the configured shared scan limit');
+  assert.doesNotMatch(source, /joyreactorLimit/, 'JoyReactor must not use a separate scan limit setting');
+  assert.deepEqual(result.media.map(media => media.pinId), ['105'], 'The shared cap must apply after visible DOM cards are restored and account filters are applied');
   assert.equal(requests[0].variables.lineType, 'BEST', 'The /top feed must map to PostLineType.BEST');
   assert.equal(requests[0].variables.page, 25, 'The current «Дальше» link to /24 must resolve to API page 25');
   assert.match(requests[1].query, /visiblePost0:\s*node\(id:/, 'DOM-only visible cards must be fetched through GraphQL');
