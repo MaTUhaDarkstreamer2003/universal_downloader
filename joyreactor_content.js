@@ -30,6 +30,7 @@ async function scanJoyReactorApi() {
   let isSearchPage = false;
   let searchDocument = document;
   let searchNextUrl = '';
+  const visibleImageUrlsByPost = new Map();
   let page = null;
   let hasOlderPage = false;
 
@@ -100,6 +101,9 @@ async function scanJoyReactorApi() {
   let secretSectionsTagId = '';
   let isSubscribedToSecretSections = false;
   let visibleDomPostsLoaded = false;
+  // Map each visible post's real image URLs to its GraphQL attributes. JoyReactor
+  // filenames contain slugs, so rebuilding them from the numeric attribute ID
+  // silently falls back to a watermarked/invalid CDN variant.
 
   console.log(targetPostId
     ? `[JoyReactor API] Сканируем пост: ${targetPostId}`
@@ -291,13 +295,19 @@ async function scanJoyReactorApi() {
           folder = 'mp4';
         }
 
+        const visibleImageUrl = visibleImageUrlsByPost.get(postId)?.[i] || '';
+        // Use the real filename from the rendered card. JoyReactor embeds slugs
+        // in image filenames; the GraphQL attribute ID is NOT the filename.
+        const cleanOriginalUrl = visibleImageUrl
+          ? getJoyReactorCleanOriginalUrl(visibleImageUrl)
+          : '';
         const imageHost = location.hostname;
         const cdnHost = `img1.${imageHost}`;
-        // JoyReactor's regular CDN variant may include a bottom watermark. Other
-        // downloaders request the original through img1 + /pics/post/full/ instead.
-        const url = folder === ''
+        // Keep the ID-based path only as a fallback for API-only posts with no DOM image.
+        const fallbackUrl = folder === ''
           ? `https://${cdnHost}/pics/post/post-${picId}.${ext}`
           : `https://${cdnHost}/pics/post/${folder}/post-${picId}.${ext}`;
+        const url = mediaType === 'image' && cleanOriginalUrl ? cleanOriginalUrl : fallbackUrl;
         const previewUrl = `https://img10.reactor.cc/pics/post/post-${picId}.jpeg`;
 
         if (!seenUrls.has(url)) {
@@ -370,6 +380,20 @@ function findJoyReactorNextPageUrl(rootDocument) {
   }
 }
 
+function getJoyReactorCleanOriginalUrl(sourceUrl) {
+  try {
+    const url = new URL(sourceUrl, location.origin);
+    if (!/(^|\\.)joyreactor\\.(?:cc|com)$/i.test(url.hostname)) return '';
+    url.hostname = url.hostname.replace(/^img\\d+\\./i, 'img1.');
+    if (url.pathname.includes('/pics/post/') && !url.pathname.includes('/pics/post/full/')) {
+      url.pathname = url.pathname.replace('/pics/post/', '/pics/post/full/');
+    }
+    return url.href;
+  } catch {
+    return '';
+  }
+}
+
 async function fetchVisibleJoyReactorTagPosts(rootDocument = document) {
   const cards = Array.from(rootDocument.querySelectorAll('.content-card.post-card'));
   const postIds = [];
@@ -382,6 +406,10 @@ async function fetchVisibleJoyReactorTagPosts(rootDocument = document) {
     if (match && !seenIds.has(match[1])) {
       seenIds.add(match[1]);
       postIds.push(match[1]);
+      const imageUrls = Array.from(card.querySelectorAll('img[src*="/pics/post/"]'))
+        .map(image => image.currentSrc || image.src || image.getAttribute('src') || '')
+        .filter(Boolean);
+      visibleImageUrlsByPost.set(match[1], imageUrls);
     }
   }
 
