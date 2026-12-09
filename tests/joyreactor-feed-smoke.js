@@ -117,7 +117,7 @@ let nsfwMode = 'nsfw';
 let visibleCards = [{ querySelector: () => ({ getAttribute: () => '/post/105' }) }];
 const context = vm.createContext({
   console: { log() {}, warn() {}, error() {} },
-  chrome: { storage: { local: { get: async () => ({ booruLimit: '1', joyreactorLimit: 'unlimited' }) } } },
+  chrome: { storage: { local: { get: async () => ({ booruLimit: '1' }) } } },
   location: {
     pathname: '/tag/genshin-impact/top',
     origin: 'https://joyreactor.cc'
