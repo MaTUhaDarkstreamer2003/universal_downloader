@@ -3059,7 +3059,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const message = String(error?.message || error || '');
     if (/PBD_CANCELLED|CANCELLED|SERVER_BAD_CONTENT/i.test(message)) return false;
 
-    const httpStatus = message.match(/\\bHTTP\\s+(\\d{3})\\b/i);
+    const httpStatus = message.match(/HTTP[ ]+([0-9]{3})/i);
     if (httpStatus) {
       const status = Number(httpStatus[1]);
       if (status >= 400 && status < 500 && ![408, 425, 429].includes(status)) return false;
