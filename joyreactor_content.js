@@ -1,4 +1,4 @@
-console.log('[Universal] JoyReactor adapter loaded v0.10.2 (pagination link detection)');
+console.log('[Universal] JoyReactor adapter loaded v0.10.3 (visible feed card recovery)');
 
 let scanCancelled = false;
 
@@ -81,6 +81,7 @@ async function scanJoyReactorApi() {
   let accountFiltersLoaded = false;
   let secretSectionsTagId = '';
   let isSubscribedToSecretSections = false;
+  let visibleDomPostsLoaded = false;
 
   console.log(targetPostId
     ? `[JoyReactor API] Сканируем пост: ${targetPostId}`
@@ -179,9 +180,31 @@ async function scanJoyReactorApi() {
       throw new Error(json.errors.map(error => error.message).join('; '));
     }
 
-    const posts = targetPostId
+    let posts = targetPostId
       ? (json?.data?.node ? [json.data.node] : [])
       : json?.data?.tag?.postPager?.posts;
+
+    // The current JoyReactor page can render visible cards that are absent
+    // from tag.postPager.posts (notably cards above the "Скрыто постов" banner).
+    // Recover only cards actually present in the DOM, then ask GraphQL for their
+    // full post data so the normal NSFW / blocked-tag / Secret Sections filters
+    // still apply. Hidden posts have no .content-card.post-card in the DOM.
+    if (!targetPostId && !visibleDomPostsLoaded) {
+      visibleDomPostsLoaded = true;
+      try {
+        const visiblePosts = await fetchVisibleJoyReactorTagPosts();
+        if (visiblePosts.length) {
+          const visibleIds = new Set(visiblePosts.map(post => post.id).filter(Boolean));
+          posts = [
+            ...visiblePosts,
+            ...(Array.isArray(posts) ? posts.filter(post => !visibleIds.has(post?.id)) : [])
+          ];
+          console.log(`[JoyReactor API] Восстановлено видимых карточек из DOM: ${visiblePosts.length}.`);
+        }
+      } catch (error) {
+        console.warn('[JoyReactor API] Не удалось дополнить ленту видимыми карточками DOM:', error?.message || error);
+      }
+    }
 
     if (!posts || posts.length === 0) {
       console.log('[JoyReactor API] Посты закончились.');
@@ -287,6 +310,51 @@ async function scanJoyReactorApi() {
       boardPinCount: allMedia.length
     }
   };
+}
+
+async function fetchVisibleJoyReactorTagPosts() {
+  const cards = Array.from(document.querySelectorAll('.content-card.post-card'));
+  const postIds = [];
+  const seenIds = new Set();
+
+  for (const card of cards) {
+    const postLink = card.querySelector('a[href^="/post/"]');
+    const href = postLink?.getAttribute('href') || '';
+    const match = href.match(/^\/post\/(\d+)(?:\/|$)/);
+    if (match && !seenIds.has(match[1])) {
+      seenIds.add(match[1]);
+      postIds.push(match[1]);
+    }
+  }
+
+  if (!postIds.length) return [];
+
+  const fields = `... on Post {
+    id
+    nsfw
+    unsafe
+    tags {
+      id
+      name
+      seoName
+      mainTag { id name seoName }
+    }
+    seoAttributes { title }
+    attributes {
+      ... on AttributePicture {
+        id
+        image { type width height hasVideo }
+      }
+    }
+  }`;
+  const aliases = postIds.map((id, index) =>
+    `visiblePost${index}: node(id:"${btoa(`Post:${id}`)}") { ${fields} }`
+  );
+  const query = `query VisibleTagFeedPosts { ${aliases.join(' ')} }`;
+  const json = await fetchJoyReactorGraphQL(query);
+  return postIds
+    .map((_id, index) => json?.data?.[`visiblePost${index}`])
+    .filter(post => post?.id);
 }
 
 async function fetchJoyReactorGraphQL(query, variables) {
