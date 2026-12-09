@@ -3077,7 +3077,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
       
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) throw new Error(`HTTP ${response.status} — ${url}`);
       const blob = await response.blob();
       if (!blob.size) throw new Error('пустой файл');
       return blob;
