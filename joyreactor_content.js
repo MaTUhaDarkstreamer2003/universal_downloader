@@ -207,7 +207,7 @@ async function scanJoyReactorApi() {
     }
 
     let posts = isSearchPage
-      ? await fetchVisibleJoyReactorTagPosts(searchDocument)
+      ? await fetchVisibleJoyReactorTagPosts(searchDocument, visibleImageUrlsByPost)
       : targetPostId
       ? (json?.data?.node ? [json.data.node] : [])
       : json?.data?.tag?.postPager?.posts;
@@ -220,7 +220,7 @@ async function scanJoyReactorApi() {
     if (!targetPostId && !isSearchPage && !visibleDomPostsLoaded) {
       visibleDomPostsLoaded = true;
       try {
-        const visiblePosts = await fetchVisibleJoyReactorTagPosts();
+        const visiblePosts = await fetchVisibleJoyReactorTagPosts(document, visibleImageUrlsByPost);
         if (visiblePosts.length) {
           const visibleIds = new Set(visiblePosts.map(post => post.id).filter(Boolean));
           posts = [
@@ -322,6 +322,7 @@ async function scanJoyReactorApi() {
             pinUrl: `${location.origin}/post/${postId}`,
             boardName: tagName || `post-${postId}`,
             mediaIndex: i,
+            cropBottomRatio: mediaType === 'image' ? 0.012 : 0,
             mediaCount: attrs.length,
             isCarousel: attrs.length > 1
           });
@@ -383,8 +384,8 @@ function findJoyReactorNextPageUrl(rootDocument) {
 function getJoyReactorCleanOriginalUrl(sourceUrl) {
   try {
     const url = new URL(sourceUrl, location.origin);
-    if (!/(^|\\.)joyreactor\\.(?:cc|com)$/i.test(url.hostname)) return '';
-    url.hostname = url.hostname.replace(/^img\\d+\\./i, 'img1.');
+    if (!/(^|\.)joyreactor\.(?:cc|com)$/i.test(url.hostname)) return '';
+    url.hostname = url.hostname.replace(/^img\d+\./i, 'img1.');
     if (url.pathname.includes('/pics/post/') && !url.pathname.includes('/pics/post/full/')) {
       url.pathname = url.pathname.replace('/pics/post/', '/pics/post/full/');
     }
@@ -394,7 +395,7 @@ function getJoyReactorCleanOriginalUrl(sourceUrl) {
   }
 }
 
-async function fetchVisibleJoyReactorTagPosts(rootDocument = document) {
+async function fetchVisibleJoyReactorTagPosts(rootDocument = document, imageUrlMap = new Map()) {
   const cards = Array.from(rootDocument.querySelectorAll('.content-card.post-card'));
   const postIds = [];
   const seenIds = new Set();
@@ -409,7 +410,7 @@ async function fetchVisibleJoyReactorTagPosts(rootDocument = document) {
       const imageUrls = Array.from(card.querySelectorAll('img[src*="/pics/post/"]'))
         .map(image => image.currentSrc || image.src || image.getAttribute('src') || '')
         .filter(Boolean);
-      visibleImageUrlsByPost.set(match[1], imageUrls);
+      imageUrlMap.set(match[1], imageUrls);
     }
   }
 
