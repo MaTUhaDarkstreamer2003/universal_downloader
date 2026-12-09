@@ -2053,7 +2053,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if(videoFormatSelect?.selectedOptions?.[0]?.disabled)videoFormatSelect.value='original';
     const s=getVideoProcessingSettings();
     if(videoQualityLabel)videoQualityLabel.textContent=t(s.format==='gif'?'gifQualityLabel':'videoQualityLabel',{value:s.quality});
-    for(const e of [videoQualityInput,maxVideoWidthInput,maxVideoHeightInput,maxVideoFileSizeInput])if(e)e.disabled=s.disableLimits;
+    if(videoQualityInput)videoQualityInput.disabled=s.disableLimits||s.format==='original';
+    for(const e of [maxVideoWidthInput,maxVideoHeightInput,maxVideoFileSizeInput])if(e)e.disabled=s.disableLimits;
   }
   function getImageFormat() {
     return imageFormatSelect?.value || 'original';
@@ -2094,7 +2095,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (pin.type === 'video') {
       const v=UDVideoProcessing.normalizeVideoSettings(videoSettings||getVideoProcessingSettings());
-      const hasVideoProcessing=v.format!=='original'||(!v.disableLimits&&(v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0||v.quality!==85));
+      const hasVideoProcessing=v.format!=='original'||(!v.disableLimits&&(v.maxWidth>0||v.maxHeight>0||v.maxFileSizeMB>0));
       const variant=[v.format,hasVideoProcessing&&v.quality!==85?'q'+v.quality:'',v.maxWidth?'w'+v.maxWidth:'',v.maxHeight?'h'+v.maxHeight:'',v.maxFileSizeMB?'s'+v.maxFileSizeMB+'mb':''].filter(Boolean).join('_')||'original';
       return {...pin,variant};
     }
@@ -2266,7 +2267,22 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const videoSettings=job?.mediaSettings?.video||getVideoProcessingSettings();
     if(getExtension(pin?.url,pin?.type)==='gif'){const source=await fetchMediaBlobWithRetry(pin.url,'image',3,job);return UDVideoProcessing.convertGifBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});}
-    if(pin.type==='video'){const source=await fetchMediaBlobWithRetry(pin.url,'video',3,job);return UDVideoProcessing.convertVideoBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});}
+    if(pin.type==='video'){
+      const isJoyReactorVideo = /^https?:\/\/(?:www\.)?(?:joyreactor|safereactor|reactor)\.(?:cc|com)\//i.test(pin.pinUrl || '');
+      let source;
+      try {
+        source = await fetchMediaBlobWithRetry(pin.url, 'video', 3, job, pin.pinUrl || '');
+      } catch (primaryError) {
+        if (!isJoyReactorVideo || !pin.fallbackUrl || !/HTTP (?:403|404)\b/.test(String(primaryError?.message || primaryError))) throw primaryError;
+        addLog('↪ Основной видеофайл недоступен. Пробуем альтернативный источник JoyReactor...');
+        try {
+          source = await fetchMediaBlobWithRetry(pin.fallbackUrl, 'video', 3, job, pin.pinUrl || '');
+        } catch (fallbackError) {
+          throw new Error(`Основной источник JoyReactor недоступен: ${primaryError?.message || primaryError}. Резервный источник также недоступен: ${fallbackError?.message || fallbackError}.`);
+        }
+      }
+      return UDVideoProcessing.convertVideoBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});
+    }
     const imageSettings = job?.mediaSettings?.image || getImageProcessingSettings();
     if (imageSettings.format === 'original' && imageSettings.disableLimits && !pin.cropBottomRatio) {
       return fetchMediaBlobWithRetry(pin.url, pin.type, 3, job);
@@ -2517,7 +2533,8 @@ document.addEventListener('DOMContentLoaded', () => {
           
           const isPixiv = pin.url && pin.url.includes('pximg.net');
           const videoSettings=job?.mediaSettings?.video||getVideoProcessingSettings();
-          const directOriginalVideo=pin.type==='video'&&getExtension(pin?.url,pin?.type)!=='gif'&&pin.mediaKind!=='ugoira'&&videoSettings.format==='original'&&videoSettings.quality===85&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
+          const isJoyReactorVideo=pin.type==='video'&&/^https?:\/\/(?:www\.)?(?:joyreactor|safereactor|reactor)\.(?:cc|com)\//i.test(pin.pinUrl||'');
+          const directOriginalVideo=pin.type==='video'&&(!pin.fallbackUrl||isJoyReactorVideo)&&getExtension(pin?.url,pin?.type)!=='gif'&&pin.mediaKind!=='ugoira'&&videoSettings.format==='original'&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
           const isGif=getExtension(pin?.url,pin?.type)==='gif';
           const directOriginalGif=isGif&&(videoSettings.format==='original'||videoSettings.format==='gif')&&videoSettings.quality===85&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
           const activeImageSettings=job?.mediaSettings?.image||getImageProcessingSettings();
@@ -3039,15 +3056,32 @@ document.addEventListener('DOMContentLoaded', () => {
     return successful;
   }
 
-  async function fetchMediaBlobWithRetry(url, type, attempts, job) {
+  function isRetryableDownloadError(error, url = '') {
+    // Keep the permanent-error fast-fail limited to JoyReactor video CDN files.
+    // Other sites retain the downloader's usual retry behavior.
+    const isJoyReactorVideo = /^https?:\/\/(?:img\d+\.)?(?:joyreactor|safereactor|reactor)\.(?:cc|com)\/pics\/post\/(?:webm|mp4)\//i.test(String(url));
+    if (!isJoyReactorVideo) return true;
+
+    const message = String(error?.message || error || '');
+    if (/PBD_CANCELLED|CANCELLED|SERVER_BAD_CONTENT/i.test(message)) return false;
+
+    const httpStatus = message.match(/HTTP[ ]+([0-9]{3})/i);
+    if (httpStatus) {
+      const status = Number(httpStatus[1]);
+      if (status >= 400 && status < 500 && ![408, 425, 429].includes(status)) return false;
+    }
+    return true;
+  }
+
+  async function fetchMediaBlobWithRetry(url, type, attempts, job, referrer = '') {
     let lastError = null;
     for (let attempt = 1; attempt <= attempts; attempt++) {
       try {
         if (job && job.cancelled) throw cancelledError();
-        return await fetchMediaBlob(url, type, job);
+        return await fetchMediaBlob(url, type, job, referrer);
       } catch (err) {
         lastError = err;
-        if (attempt === attempts) break;
+        if (attempt === attempts || !isRetryableDownloadError(err, url)) break;
         
         // Экспоненциальная задержка + Jitter (Случайный разброс от 0.8x до 1.3x)
         const jitter = Math.random() * 0.5 + 0.8;
@@ -3061,13 +3095,21 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
 
-  async function fetchMediaBlob(url, type, job) {
+  async function fetchMediaBlob(url, type, job, referrer = '') {
     if (job && job.cancelled) throw cancelledError();
     const controller = new AbortController();
     if (job) job.controllers.add(controller);
     const timeoutId = setTimeout(() => controller.abort(), 30000);
     try {
-      let response = await fetch(url, { credentials: 'omit', cache: 'no-store', signal: controller.signal });
+      const isJoyReactorRequest = /^(?:https?:\/\/)?(?:www\.)?(?:joyreactor|safereactor|reactor)\.(?:cc|com)(?:\/|$)/i.test(referrer);
+      // JoyReactor CDN requests receive their site Referer through the narrowly
+      // scoped declarativeNetRequest rule in rules/cdn_rules.json. Keep cookies omitted.
+      const requestOptions = { credentials: 'omit', cache: 'no-store', signal: controller.signal };
+      if (referrer && !isJoyReactorRequest) {
+        requestOptions.referrer = referrer;
+        requestOptions.referrerPolicy = 'no-referrer-when-downgrade';
+      }
+      let response = await fetch(url, requestOptions);
       
       if (!response.ok && (response.status === 403 || response.status === 404) && url.includes('pximg.net/img-original/')) {
         const ext = url.endsWith('.jpg') ? '.png' : (url.endsWith('.png') ? '.jpg' : null);
@@ -3077,7 +3119,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
       
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) throw new Error(`HTTP ${response.status} — ${url}`);
       const blob = await response.blob();
       if (!blob.size) throw new Error('пустой файл');
       return blob;
@@ -3099,7 +3141,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return result;
       } catch (err) {
         lastError = err;
-        if (attempt === attempts) break;
+        if (attempt === attempts || !isRetryableDownloadError(err, url)) break;
         const delay = 700 * Math.pow(2, attempt - 1);
         addLog(`${t('retryLog', {attempt, max: attempts - 1})}: ${err.message}`);
         await sleep(delay);
@@ -3275,7 +3317,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (item.state === 'interrupted') {
           if (job) job.downloadIds.delete(downloadId);
-          throw new Error(`${t('downloadInterrupted')}${item.error ? `: ${item.error}` : ''}`);
+          const diagnostics = [
+            'URL: ' + (item.finalUrl || item.url || 'unknown'),
+            'Referrer: ' + (item.referrer || 'none'),
+            'MIME: ' + (item.mime || 'unknown'),
+            'Bytes: ' + (Number.isFinite(item.bytesReceived) ? item.bytesReceived : '?') + ' / ' + (Number.isFinite(item.totalBytes) ? item.totalBytes : '?')
+          ].join(' | ');
+          throw new Error(t('downloadInterrupted') + (item.error ? ': ' + item.error : '') + ' | ' + diagnostics);
         }
         await sleep(350);
       }

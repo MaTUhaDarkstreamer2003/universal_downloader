@@ -53,8 +53,9 @@
 
   function needsProcessing(blob, inputSettings, metadata) {
     const settings = normalizeVideoSettings(inputSettings);
+    // Quality only affects re-encoded output. Original mode must preserve the
+    // source bytes; only explicit size/dimension limits can require processing.
     return settings.format !== 'original'
-      || (!settings.disableLimits && settings.quality !== DEFAULTS.quality)
       || (settings.maxFileSizeMB > 0 && blob.size > settings.maxFileSizeMB * 1024 * 1024)
       || (settings.maxWidth > 0 && metadata.width > settings.maxWidth)
       || (settings.maxHeight > 0 && metadata.height > settings.maxHeight);

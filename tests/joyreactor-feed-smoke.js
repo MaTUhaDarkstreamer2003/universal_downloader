@@ -115,6 +115,7 @@ const decodedIds = {
 let registeredAdapter;
 let nsfwMode = 'nsfw';
 let visibleCards = [{ querySelector: () => ({ getAttribute: () => '/post/105' }), querySelectorAll: () => [{ currentSrc: 'https://img10.joyreactor.cc/pics/post/Asuna-Bunnysuit-5005.webp' }] }];
+let playerVideos = [];
 let scanLimit = '1';
 let hasNextLink = true;
 const context = vm.createContext({
@@ -140,6 +141,7 @@ const context = vm.createContext({
         }];
       }
       if (selector === '.content-card.post-card') return visibleCards;
+      if (selector === 'video') return playerVideos;
       return [];
     }
   },
@@ -331,6 +333,40 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
   assert.ok(searchResult.media[0].url.includes('img1.joyreactor.cc/pics/post/full/Asuna-Bunnysuit-5005.webp'), 'Image downloads must preserve the real slug filename while requesting the clean full-resolution CDN variant');
   assert.ok(requests[0].query.includes('me { blockedTags'), 'Search scanning must still load account filters');
   assert.ok(requests[1].query.includes('visiblePost0: node(id:'), 'Search result post data must be resolved through GraphQL');
+
+
+  // A single-post page must use the exact video URL exposed by its player.
+  requests.length = 0;
+  context.location.pathname = '/post/6284076';
+  visibleCards = [];
+  playerVideos = [{
+    getAttribute: () => '',
+    querySelectorAll: selector => selector === 'source[src]' ? [
+      { getAttribute: () => 'https://img10.joyreactor.cc/pics/post/webm/Asuna-(Blue-archive)-Blue-Archive-Игры-9302584.webm' },
+      { getAttribute: () => 'https://img10.joyreactor.cc/pics/post/mp4/Asuna-(Blue-archive)-Blue-Archive-Игры-9302584.mp4' }
+    ] : []
+  }];
+  responses = [{
+    data: {
+      node: {
+        id: 'UG9zdDo2Mjg0MDc2',
+        nsfw: false,
+        unsafe: false,
+        seoAttributes: { title: 'Video post' },
+        attributes: [{
+          id: 'UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwNg==',
+          image: { type: 'WEBM', hasVideo: true }
+        }]
+      }
+    }
+  }];
+  decodedIds['UG9zdDo2Mjg0MDc2'] = 'Post:6284076';
+  decodedIds['UG9zdEF0dHJpYnV0ZVBpY3R1cmU6NTAwNg=='] = 'PostAttributePicture:5006';
+  const videoResult = await registeredAdapter.actions.fetchBoardPins();
+  assert.equal(videoResult.media.length, 1, 'The single-post video should be included');
+  assert.equal(videoResult.media[0].url, 'https://img10.joyreactor.cc/pics/post/webm/Asuna-(Blue-archive)-Blue-Archive-Игры-9302584.webm', 'Video downloads must use the matching exact WEBM source from the single-post player, not a URL synthesized from the post ID');
+  assert.equal(videoResult.media[0].fallbackUrl, 'https://img10.joyreactor.cc/pics/post/mp4/Asuna-(Blue-archive)-Blue-Archive-Игры-9302584.mp4', 'The alternate player source must be retained as a fallback');
+  assert.equal(videoResult.media[0].type, 'video');
 
   process.stdout.write('JoyReactor feed smoke tests: PASS\n');
 })().catch(error => {
