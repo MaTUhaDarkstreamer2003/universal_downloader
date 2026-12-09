@@ -2268,11 +2268,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if(getExtension(pin?.url,pin?.type)==='gif'){const source=await fetchMediaBlobWithRetry(pin.url,'image',3,job);return UDVideoProcessing.convertGifBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});}
     if(pin.type==='video'){const source=await fetchMediaBlobWithRetry(pin.url,'video',3,job);return UDVideoProcessing.convertVideoBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});}
     const imageSettings = job?.mediaSettings?.image || getImageProcessingSettings();
-    if (imageSettings.format === 'original' && imageSettings.disableLimits) {
+    if (imageSettings.format === 'original' && imageSettings.disableLimits && !pin.cropBottomRatio) {
       return fetchMediaBlobWithRetry(pin.url, pin.type, 3, job);
     }
     const source = await fetchMediaBlobWithRetry(pin.url, 'image', 3, job);
-    return UDMediaProcessing.convertImageBlob(source, imageSettings, { shouldCancel: () => Boolean(job?.cancelled) });
+    return UDMediaProcessing.convertImageBlob(source, imageSettings, { shouldCancel: () => Boolean(job?.cancelled), cropBottomRatio: pin.cropBottomRatio });
   }
 
 
