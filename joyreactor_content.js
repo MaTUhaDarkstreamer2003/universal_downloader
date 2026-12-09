@@ -27,6 +27,9 @@ async function scanJoyReactorApi() {
   const targetPostId = postMatch ? postMatch[1] : '';
   let tagName = '';
   let lineType = 'GOOD';
+  let isSearchPage = false;
+  let searchDocument = document;
+  let searchNextUrl = '';
   let page = null;
   let hasOlderPage = false;
 
@@ -65,11 +68,20 @@ async function scanJoyReactorApi() {
       }
     }
   } else if (path.startsWith('/search/')) {
-    throw new Error('Сканирование поиска JoyReactor пока не поддерживается. Откройте страницу одного тега.');
+    // Search results are rendered as ordinary post cards, but JoyReactor does
+    // not expose the same tag.postPager GraphQL connection for combined searches.
+    // Read only cards rendered in the current search page and resolve their full
+    // metadata through GraphQL, preserving account filters and hidden-post rules.
+    isSearchPage = true;
+    const searchParts = location.pathname.split('/').filter(Boolean);
+    if (searchParts.length < 2) {
+      throw new Error('Не удалось разобрать адрес поиска JoyReactor.');
+    }
+    searchNextUrl = findJoyReactorNextPageUrl(searchDocument);
   }
 
-  if (!tagName && !targetPostId) {
-    throw new Error('Откройте страницу тега или отдельную публикацию JoyReactor.');
+  if (!tagName && !targetPostId && !isSearchPage) {
+    throw new Error('Откройте страницу тега, результаты поиска или отдельную публикацию JoyReactor.');
   }
 
   // JoyReactor switcher has three modes: default (all allowed by site),
@@ -99,7 +111,9 @@ async function scanJoyReactorApi() {
     const accountFiltersQuery = accountFiltersLoaded
       ? ''
       : 'me { blockedTags { id name seoName } subscribedTags { id name } } secretSectionsTag: tag(name: "секретные разделы") { id name }';
-    const query = targetPostId
+    const query = isSearchPage
+      ? `{ ${accountFiltersQuery} }`
+      : targetPostId
       ? `{
           node(id:"${btoa(`Post:${targetPostId}`)}") {
             ... on Post {
@@ -142,7 +156,7 @@ async function scanJoyReactorApi() {
           }
         }`;
 
-    const variables = targetPostId ? undefined : {
+    const variables = (targetPostId || isSearchPage) ? undefined : {
       name: tagName,
       lineType,
       page
@@ -186,7 +200,9 @@ async function scanJoyReactorApi() {
       throw new Error(json.errors.map(error => error.message).join('; '));
     }
 
-    let posts = targetPostId
+    let posts = isSearchPage
+      ? await fetchVisibleJoyReactorTagPosts(searchDocument)
+      : targetPostId
       ? (json?.data?.node ? [json.data.node] : [])
       : json?.data?.tag?.postPager?.posts;
 
@@ -195,7 +211,7 @@ async function scanJoyReactorApi() {
     // Recover only cards actually present in the DOM, then ask GraphQL for their
     // full post data so the normal NSFW / blocked-tag / Secret Sections filters
     // still apply. Hidden posts have no .content-card.post-card in the DOM.
-    if (!targetPostId && !visibleDomPostsLoaded) {
+    if (!targetPostId && !isSearchPage && !visibleDomPostsLoaded) {
       visibleDomPostsLoaded = true;
       try {
         const visiblePosts = await fetchVisibleJoyReactorTagPosts();
@@ -273,9 +289,13 @@ async function scanJoyReactorApi() {
           folder = 'mp4';
         }
 
+        const imageHost = location.hostname.replace(/^(?:www|old)\\./i, '');
+        const cdnHost = `img1.${imageHost}`;
+        // JoyReactor's regular CDN variant may include a bottom watermark. Other
+        // downloaders request the original through img1 + /pics/post/full/ instead.
         const url = folder === ''
-          ? `https://img10.reactor.cc/pics/post/post-${picId}.${ext}`
-          : `https://img10.reactor.cc/pics/post/${folder}/post-${picId}.${ext}`;
+          ? `https://${cdnHost}/pics/post/post-${picId}.${ext}`
+          : `https://${cdnHost}/pics/post/${folder}/post-${picId}.${ext}`;
         const previewUrl = `https://img10.reactor.cc/pics/post/post-${picId}.jpeg`;
 
         if (!seenUrls.has(url)) {
@@ -297,7 +317,22 @@ async function scanJoyReactorApi() {
       }
     }
 
-    if (targetPostId || !hasOlderPage || page === null || page <= 1) break;
+    if (targetPostId) break;
+
+    if (isSearchPage) {
+      if (!searchNextUrl) break;
+      // Search results are HTML-paginated rather than exposed through the tag API.
+      // Keep the user's session cookies so account-specific visible results match the page.
+      await waitForJoyReactorNextPage(3000 + Math.floor(Math.random() * 3001));
+      const pageResponse = await fetch(searchNextUrl, { credentials: 'include' });
+      if (!pageResponse.ok) throw new Error(`Не удалось открыть следующую страницу поиска JoyReactor: HTTP ${pageResponse.status}`);
+      const pageHtml = await pageResponse.text();
+      searchDocument = new DOMParser().parseFromString(pageHtml, 'text/html');
+      searchNextUrl = findJoyReactorNextPageUrl(searchDocument);
+      continue;
+    }
+
+    if (!hasOlderPage || page === null || page <= 1) break;
     page--;
     // У API Реактора строгие лимиты. Делаем паузу 3–6 секунд между страницами.
     await waitForJoyReactorNextPage(3000 + Math.floor(Math.random() * 3001));
@@ -318,8 +353,23 @@ async function scanJoyReactorApi() {
   };
 }
 
-async function fetchVisibleJoyReactorTagPosts() {
-  const cards = Array.from(document.querySelectorAll('.content-card.post-card'));
+function findJoyReactorNextPageUrl(rootDocument) {
+  const links = Array.from(rootDocument.querySelectorAll('a[href]'));
+  const next = links.find(link =>
+    (link.textContent || '').replace(/\\s+/g, ' ').trim().toLocaleLowerCase() === 'дальше'
+  );
+  const href = next?.getAttribute('href') || '';
+  if (!href) return '';
+  try {
+    const url = new URL(href, location.origin);
+    return url.origin === location.origin ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
+async function fetchVisibleJoyReactorTagPosts(rootDocument = document) {
+  const cards = Array.from(rootDocument.querySelectorAll('.content-card.post-card'));
   const postIds = [];
   const seenIds = new Set();
 
