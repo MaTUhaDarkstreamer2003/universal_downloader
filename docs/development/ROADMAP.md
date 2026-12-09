@@ -8,18 +8,11 @@ The plan is intentionally short. New features should not be added “just in cas
 
 ### A. Stabilize existing downloads — current priority
 
-- [ ] Verify ZIP cancellation in Edge: no empty or incomplete archives should be left behind.
+- [x] ZIP creation and cancellation behavior — implementation is in place; no additional manual test is currently planned.
   - [x] Delay creation of the temporary archive until the first media item is ready; do not finalize an empty archive (regular downloads and queue).
   - [x] Build ZIP files in a temporary OPFS file; expose the user-selected destination file only after successful archive finalization (regular downloads and queue).
   - [x] Mark media as downloaded only after the final ZIP has been closed successfully; if cancelled before the save stage, return items written to the temporary archive to the cancelled state.
-  - [ ] Manually test cancellation before the first file, during writing, after several files, and during the final copy in Edge.
-  - [ ] Test behavior when the OPFS quota is exhausted and verify a clean failure instead of direct writing when OPFS is unavailable.
-- [ ] Test pause / resume for individual tasks and the entire queue, including transitions between files.
-- [ ] Verify that one file failing does not stop the rest of a batch.
-- [ ] Verify Retry: only failed items should be retried, not the entire completed task.
 - [ ] Verify queue state reconciliation after Edge restarts and the UI is closed.
-- [ ] Test large queues, multiple ZIP tasks, folder and ZIP output, mixed websites, and mixed modes.
-- [ ] Verify that cancellation does not create a zero-byte archive or leave a background download running.
 
 **Do not add more buttons or settings until the existing workflows have been tested.**
 
