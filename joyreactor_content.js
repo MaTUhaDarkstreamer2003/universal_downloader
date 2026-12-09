@@ -306,11 +306,12 @@ async function scanJoyReactorApi() {
         // A single-post player exposes the real CDN URLs in nested <source> elements.
         // Prefer the source matching GraphQL's media type (WEBM/MP4), not the post ID.
         const preferredVideoPath = type === 'MP4' ? '/mp4/' : '/webm/';
+        const videoSourceUrls = mediaType === 'video' ? visibleMediaUrls.filter(isJoyReactorVideoUrl) : [];
         const directVideoUrl = mediaType === 'video'
-          ? visibleMediaUrls.find(candidate => {
-              if (!isJoyReactorVideoUrl(candidate)) return false;
-              return new URL(candidate, location.origin).pathname.toLowerCase().includes(preferredVideoPath);
-            }) || visibleMediaUrls.find(isJoyReactorVideoUrl) || (isJoyReactorVideoUrl(visibleMediaUrl) ? visibleMediaUrl : '')
+          ? videoSourceUrls.find(candidate => new URL(candidate, location.origin).pathname.toLowerCase().includes(preferredVideoPath)) || videoSourceUrls[0] || (isJoyReactorVideoUrl(visibleMediaUrl) ? visibleMediaUrl : '')
+          : '';
+        const fallbackVideoUrl = directVideoUrl
+          ? videoSourceUrls.find(candidate => candidate !== directVideoUrl) || ''
           : '';
         const cleanOriginalUrl = mediaType === 'image' && visibleMediaUrl
           ? getJoyReactorCleanOriginalUrl(visibleMediaUrl)
@@ -327,6 +328,7 @@ async function scanJoyReactorApi() {
           seenUrls.add(url);
           allMedia.push({
             url,
+            ...(fallbackVideoUrl ? { fallbackUrl: fallbackVideoUrl } : {}),
             previewUrl: type === 'GIF' ? url : previewUrl,
             type: mediaType,
             pinId: postId,
