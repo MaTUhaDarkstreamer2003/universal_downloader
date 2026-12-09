@@ -3101,8 +3101,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const timeoutId = setTimeout(() => controller.abort(), 30000);
     try {
       const isJoyReactorRequest = /^(?:https?:\/\/)?(?:www\.)?(?:joyreactor|safereactor|reactor)\.(?:cc|com)(?:\/|$)/i.test(referrer);
-      // JoyReactor's CDN media is public. Avoid cookies and synthetic Referer
-      // headers: both can trigger hotlink checks on extension-origin fetches.
+      // JoyReactor CDN requests receive their site Referer through the narrowly
+      // scoped declarativeNetRequest rule in rules/cdn_rules.json. Keep cookies omitted.
       const requestOptions = { credentials: 'omit', cache: 'no-store', signal: controller.signal };
       if (referrer && !isJoyReactorRequest) {
         requestOptions.referrer = referrer;
