@@ -83,7 +83,7 @@
       settings.maxHeight = 0;
       settings.maxFileSizeMB = 0;
     }
-    if (canKeepOriginalBlob(blob, settings)) return blob;
+    if (!options.cropBottomRatio && canKeepOriginalBlob(blob, settings)) return blob;
     if (blob?.type === 'image/gif') return blob;
     const outputFormat = settings.format === 'original' ? blob.type : (settings.format === 'jpg' ? 'image/jpeg' : `image/${settings.format}`);
 
