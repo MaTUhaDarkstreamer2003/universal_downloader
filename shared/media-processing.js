@@ -77,13 +77,13 @@
   async function convertImageBlob(blob, inputSettings, options = {}) {
     const settings = normalizeImageSettings(inputSettings);
     if (settings.disableLimits) {
-      if (settings.format === 'original') return blob;
+      if (settings.format === 'original' && !options.cropBottomRatio) return blob;
       settings.quality = 100;
       settings.maxWidth = 0;
       settings.maxHeight = 0;
       settings.maxFileSizeMB = 0;
     }
-    if (canKeepOriginalBlob(blob, settings)) return blob;
+    if (!options.cropBottomRatio && canKeepOriginalBlob(blob, settings)) return blob;
     if (blob?.type === 'image/gif') return blob;
     const outputFormat = settings.format === 'original' ? blob.type : (settings.format === 'jpg' ? 'image/jpeg' : `image/${settings.format}`);
 
@@ -99,7 +99,11 @@
     const bitmap = await createImageBitmap(blob);
     try {
       checkCancelled();
-      let dimensions = calculateOutputDimensions(bitmap.width, bitmap.height, settings);
+      // JoyReactor overlays a narrow yellow watermark strip at the very bottom
+      // of delivered images. Crop only that site's explicit metadata, not other sources.
+      const cropRatio = Math.min(0.05, Math.max(0, Number(options.cropBottomRatio) || 0));
+      const sourceHeight = Math.max(1, Math.round(bitmap.height * (1 - cropRatio)));
+      let dimensions = calculateOutputDimensions(bitmap.width, sourceHeight, settings);
       const withinSizeLimit = !settings.maxFileSizeMB || blob.size <= settings.maxFileSizeMB * 1024 * 1024;
       const applyOriginalQuality = settings.format === 'original'
         && ['image/jpeg', 'image/webp'].includes(blob.type)
@@ -124,7 +128,7 @@
       }
       context.imageSmoothingEnabled = true;
       context.imageSmoothingQuality = 'high';
-      context.drawImage(bitmap, 0, 0, dimensions.width, dimensions.height);
+      context.drawImage(bitmap, 0, 0, bitmap.width, sourceHeight, 0, 0, dimensions.width, dimensions.height);
 
       const mime = outputFormat;
       const encodeAtQuality = (qualityValue) => new Promise((resolve, reject) => {
@@ -151,7 +155,7 @@
         dimensions = { width: Math.max(1, Math.round(canvas.width * 0.85)), height: Math.max(1, Math.round(canvas.height * 0.85)) };
         canvas.width = dimensions.width; canvas.height = dimensions.height;
         if (mime === 'image/jpeg') { context.fillStyle = '#fff'; context.fillRect(0, 0, canvas.width, canvas.height); }
-        context.drawImage(bitmap, 0, 0, dimensions.width, dimensions.height);
+        context.drawImage(bitmap, 0, 0, bitmap.width, sourceHeight, 0, 0, dimensions.width, dimensions.height);
         converted = await encodeAtQuality(settings.quality);
       }
       checkCancelled();

@@ -294,6 +294,7 @@ async function getCreatedProfileMedia(profileBoard) {
 }
 
 async function getPinterestMediaLimit() {
+  // Pinterest shares booruLimit with Booru by design; JoyReactor uses its own independent setting.
   try {
     const settings = await chrome.storage.local.get({ booruLimit: '500' });
     if (String(settings.booruLimit) === 'unlimited') return Infinity;
