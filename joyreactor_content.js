@@ -451,8 +451,8 @@ function collectSingleJoyReactorPlayerMediaUrls(rootDocument, postId, mediaUrlMa
 function isJoyReactorVideoUrl(sourceUrl) {
   try {
     const url = new URL(sourceUrl, location.origin);
-    return /(^|\\.)joyreactor\\.(?:cc|com)$/i.test(url.hostname) &&
-      /\\/(?:webm|mp4)\\//i.test(url.pathname);
+    return /(^|\.)joyreactor\.(?:cc|com)$/i.test(url.hostname) &&
+      /\/(?:webm|mp4)\//i.test(url.pathname);
   } catch { return false; }
 }
 async function fetchVisibleJoyReactorTagPosts(rootDocument = document, imageUrlMap = new Map()) {
