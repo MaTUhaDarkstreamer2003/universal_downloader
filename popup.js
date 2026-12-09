@@ -2266,7 +2266,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const videoSettings=job?.mediaSettings?.video||getVideoProcessingSettings();
     if(getExtension(pin?.url,pin?.type)==='gif'){const source=await fetchMediaBlobWithRetry(pin.url,'image',3,job);return UDVideoProcessing.convertGifBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});}
-    if(pin.type==='video'){const source=await fetchMediaBlobWithRetry(pin.url,'video',3,job);return UDVideoProcessing.convertVideoBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});}
+    if(pin.type==='video'){
+      let source;
+      try {
+        source = await fetchMediaBlobWithRetry(pin.url, 'video', 3, job);
+      } catch (primaryError) {
+        if (!pin.fallbackUrl || !/HTTP (?:403|404)\b/.test(String(primaryError?.message || primaryError))) throw primaryError;
+        addLog('↪ Основной видеофайл недоступен. Пробуем альтернативный источник JoyReactor...');
+        source = await fetchMediaBlobWithRetry(pin.fallbackUrl, 'video', 3, job);
+      }
+      return UDVideoProcessing.convertVideoBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});
+    }
     const imageSettings = job?.mediaSettings?.image || getImageProcessingSettings();
     if (imageSettings.format === 'original' && imageSettings.disableLimits && !pin.cropBottomRatio) {
       return fetchMediaBlobWithRetry(pin.url, pin.type, 3, job);
@@ -2517,7 +2527,7 @@ document.addEventListener('DOMContentLoaded', () => {
           
           const isPixiv = pin.url && pin.url.includes('pximg.net');
           const videoSettings=job?.mediaSettings?.video||getVideoProcessingSettings();
-          const directOriginalVideo=pin.type==='video'&&getExtension(pin?.url,pin?.type)!=='gif'&&pin.mediaKind!=='ugoira'&&videoSettings.format==='original'&&videoSettings.quality===85&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
+          const directOriginalVideo=pin.type==='video'&&!pin.fallbackUrl&&getExtension(pin?.url,pin?.type)!=='gif'&&pin.mediaKind!=='ugoira'&&videoSettings.format==='original'&&videoSettings.quality===85&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
           const isGif=getExtension(pin?.url,pin?.type)==='gif';
           const directOriginalGif=isGif&&(videoSettings.format==='original'||videoSettings.format==='gif')&&videoSettings.quality===85&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
           const activeImageSettings=job?.mediaSettings?.image||getImageProcessingSettings();
