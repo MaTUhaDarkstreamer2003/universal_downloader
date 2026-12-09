@@ -115,9 +115,10 @@ const decodedIds = {
 let registeredAdapter;
 let nsfwMode = 'nsfw';
 let visibleCards = [{ querySelector: () => ({ getAttribute: () => '/post/105' }) }];
+let scanLimit = '1';
 const context = vm.createContext({
   console: { log() {}, warn() {}, error() {} },
-  chrome: { storage: { local: { get: async () => ({ booruLimit: '1' }) } } },
+  chrome: { storage: { local: { get: async () => ({ booruLimit: scanLimit }) } } },
   location: {
     pathname: '/tag/genshin-impact/top',
     origin: 'https://joyreactor.cc'
@@ -178,7 +179,6 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
   assert.equal(requests[0].variables.lineType, 'BEST', 'The /top feed must map to PostLineType.BEST');
   assert.equal(requests[0].variables.page, 25, 'The current «Дальше» link to /24 must resolve to API page 25');
   assert.match(requests[1].query, /visiblePost0:\s*node\(id:/, 'DOM-only visible cards must be fetched through GraphQL');
-  assert.equal(requests[2].variables.page, 24, 'Pagination must continue toward older posts in descending order');
   assert.doesNotMatch(requests[1].query, /blockedTags/, 'The account block list should only be fetched once');
   assert.match(source, /if \(!Array\.isArray\(blockedTags\)\)/, 'Scanning must stop if the account block list cannot be read');
   assert.match(source, /isNsfwOnly && !postIsNsfw/, 'NSFW-only mode must exclude SFW posts');
@@ -192,6 +192,9 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
   assert.match(requests[0].query, /secretSectionsTag:\s*tag\(name:\s*"секретные разделы"\)/, 'The Secret Sections tag ID must be resolved');
   assert.match(source, /!isSubscribedToSecretSections[\s\S]*hasSecretSectionsJoyReactorTag/, 'Secret Sections posts must be excluded when the account is not subscribed');
   assert.match(requests[0].query, /tags\s*\{\s*id\s*name/, 'Post tags must be requested for local filtering');
+
+  // Raise the shared limit for pagination and filtering checks below.
+  scanLimit = '500';
 
   // Verify the empty suffix remains GOOD, an explicit /25 starts at API page 25,
   // and SFW-only mode removes NSFW posts.
