@@ -2269,11 +2269,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if(pin.type==='video'){
       let source;
       try {
-        source = await fetchMediaBlobWithRetry(pin.url, 'video', 3, job);
+        source = await fetchMediaBlobWithRetry(pin.url, 'video', 3, job, pin.pinUrl || '');
       } catch (primaryError) {
         if (!pin.fallbackUrl || !/HTTP (?:403|404)\b/.test(String(primaryError?.message || primaryError))) throw primaryError;
         addLog('↪ Основной видеофайл недоступен. Пробуем альтернативный источник JoyReactor...');
-        source = await fetchMediaBlobWithRetry(pin.fallbackUrl, 'video', 3, job);
+        source = await fetchMediaBlobWithRetry(pin.fallbackUrl, 'video', 3, job, pin.pinUrl || '');
       }
       return UDVideoProcessing.convertVideoBlob(source,videoSettings,{shouldCancel:()=>Boolean(job?.cancelled)});
     }
@@ -3049,12 +3049,12 @@ document.addEventListener('DOMContentLoaded', () => {
     return successful;
   }
 
-  async function fetchMediaBlobWithRetry(url, type, attempts, job) {
+  async function fetchMediaBlobWithRetry(url, type, attempts, job, referrer = '') {
     let lastError = null;
     for (let attempt = 1; attempt <= attempts; attempt++) {
       try {
         if (job && job.cancelled) throw cancelledError();
-        return await fetchMediaBlob(url, type, job);
+        return await fetchMediaBlob(url, type, job, referrer);
       } catch (err) {
         lastError = err;
         if (attempt === attempts) break;
@@ -3071,13 +3071,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
 
-  async function fetchMediaBlob(url, type, job) {
+  async function fetchMediaBlob(url, type, job, referrer = '') {
     if (job && job.cancelled) throw cancelledError();
     const controller = new AbortController();
     if (job) job.controllers.add(controller);
     const timeoutId = setTimeout(() => controller.abort(), 30000);
     try {
-      let response = await fetch(url, { credentials: 'omit', cache: 'no-store', signal: controller.signal });
+      let response = await fetch(url, { credentials: 'omit', cache: 'no-store', signal: controller.signal, ...(referrer ? { referrer, referrerPolicy: 'no-referrer-when-downgrade' } : {}) });
       
       if (!response.ok && (response.status === 403 || response.status === 404) && url.includes('pximg.net/img-original/')) {
         const ext = url.endsWith('.jpg') ? '.png' : (url.endsWith('.png') ? '.jpg' : null);
