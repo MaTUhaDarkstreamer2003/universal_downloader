@@ -230,7 +230,7 @@
     const hasVideoLimits=!videoSettings.disableLimits&&(videoSettings.maxWidth>0||videoSettings.maxHeight>0||videoSettings.maxFileSizeMB>0);
     const shouldProcessVideo=isVideo&&(videoSettings.format!=='original'||(!videoSettings.disableLimits&&(hasVideoLimits||videoSettings.quality!==85)));
     const shouldProcessGif=isGif&&((videoSettings.format!=='original'&&videoSettings.format!=='gif')||(!videoSettings.disableLimits&&(hasVideoLimits||videoSettings.quality!==85)));
-    const shouldConvert = shouldProcessVideo || shouldProcessGif || media.mediaKind === 'ugoira' || (media.type !== 'video' && ext !== 'gif' && (settings.format !== 'original' || (!settings.disableLimits && (settings.quality !== 92 || settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0))));
+    const shouldConvert = shouldProcessVideo || shouldProcessGif || media.mediaKind === 'ugoira' || (media.type !== 'video' && ext !== 'gif' && (Boolean(media.cropBottomRatio) || settings.format !== 'original' || (!settings.disableLimits && (settings.quality !== 92 || settings.maxWidth > 0 || settings.maxHeight > 0 || settings.maxFileSizeMB > 0))));
     const fetchPixivOriginal = isPixivImageMedia(media);
     if (!shouldConvert && !fetchPixivOriginal) return null;
     const controller = new AbortController();
@@ -254,7 +254,7 @@
           }
         });
       }
-      const converted = await globalThis.UDMediaProcessing.convertImageBlob(source, settings, {shouldCancel:() => controller.signal.aborted});
+      const converted = await globalThis.UDMediaProcessing.convertImageBlob(source, settings, {shouldCancel:() => controller.signal.aborted, cropBottomRatio: media.cropBottomRatio});
       if(onFetchProgress)await onFetchProgress(1);
       await patchTask(item.id,{progress:90});
       return converted;
