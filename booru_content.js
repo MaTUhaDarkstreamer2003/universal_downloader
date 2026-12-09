@@ -19,6 +19,7 @@ globalThis.UDAdapter.register({
 });
 
 async function scanBooru() {
+  // This is the shared Pinterest+Booru media cap exposed in Settings; do not reuse it for other adapters.
   const settings = await chrome.storage.local.get({ booruLimit: '500' });
   const maxPosts = settings.booruLimit === 'unlimited' ? Infinity : Number(settings.booruLimit);
   
