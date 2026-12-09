@@ -13,11 +13,10 @@ globalThis.UDAdapter.register({
 });
 
 async function scanJoyReactorApi() {
-  // JoyReactor has its own cap: booruLimit is intentionally reserved for Pinterest and Booru.
-  // Default to unlimited because the feed API already provides a natural end; users can add
-  // a separate safety cap in Settings if they want to bound memory use.
-  const settings = await chrome.storage.local.get({ joyreactorLimit: 'unlimited' });
-  const configuredLimit = String(settings.joyreactorLimit ?? 'unlimited');
+  // Keep JoyReactor on the shared Pinterest/Booru scan limit so the limit selected
+  // in Settings consistently applies to every supported feed scanner.
+  const settings = await chrome.storage.local.get({ booruLimit: '500' });
+  const configuredLimit = String(settings.booruLimit ?? '500');
   const numericLimit = Number(configuredLimit);
   const maxPosts = configuredLimit === 'unlimited' || !Number.isFinite(numericLimit) || numericLimit <= 0
     ? Infinity
