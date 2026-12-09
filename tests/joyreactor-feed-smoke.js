@@ -327,9 +327,9 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
   const searchResult = await registeredAdapter.actions.fetchBoardPins();
   assert.equal(searchResult.media.length, 1, 'Search results must be scanned');
   assert.equal(searchResult.media[0].pinId, '105');
-  assert.match(searchResult.media[0].url, /img1\\.joyreactor\\.cc\\/pics\\/post\\/full\\/post-5005\\.jpeg/, 'Image downloads must request the clean full-resolution CDN variant');
-  assert.match(requests[0].query, /me\\s*\\{\\s*blockedTags/, 'Search scanning must still load account filters');
-  assert.match(requests[1].query, /visiblePost0:\\s*node\\(id:/, 'Search result post data must be resolved through GraphQL');
+  assert.ok(searchResult.media[0].url.includes('img1.joyreactor.cc/pics/post/full/post-5005.jpeg'), 'Image downloads must request the clean full-resolution CDN variant');
+  assert.ok(requests[0].query.includes('me { blockedTags'), 'Search scanning must still load account filters');
+  assert.ok(requests[1].query.includes('visiblePost0: node(id:'), 'Search result post data must be resolved through GraphQL');
 
   process.stdout.write('JoyReactor feed smoke tests: PASS\n');
 })().catch(error => {
