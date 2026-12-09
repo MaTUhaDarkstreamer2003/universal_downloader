@@ -13,8 +13,15 @@ globalThis.UDAdapter.register({
 });
 
 async function scanJoyReactorApi() {
-  const settings = await chrome.storage.local.get({ booruLimit: '500' });
-  const maxPosts = settings.booruLimit === 'unlimited' ? Infinity : Number(settings.booruLimit);
+  // JoyReactor has its own cap: booruLimit is intentionally reserved for Pinterest and Booru.
+  // Default to unlimited because the feed API already provides a natural end; users can add
+  // a separate safety cap in Settings if they want to bound memory use.
+  const settings = await chrome.storage.local.get({ joyreactorLimit: 'unlimited' });
+  const configuredLimit = String(settings.joyreactorLimit ?? 'unlimited');
+  const numericLimit = Number(configuredLimit);
+  const maxPosts = configuredLimit === 'unlimited' || !Number.isFinite(numericLimit) || numericLimit <= 0
+    ? Infinity
+    : Math.floor(numericLimit);
 
   const path = location.pathname.toLowerCase();
   const postMatch = path.match(/^\/post\/(\d+)(?:\/|$)/);
