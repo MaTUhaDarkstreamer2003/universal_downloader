@@ -3299,7 +3299,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (item.state === 'interrupted') {
           if (job) job.downloadIds.delete(downloadId);
-          throw new Error(`${t('downloadInterrupted')}${item.error ? `: ${item.error}` : ''}`);
+          const diagnostics = [
+            'URL: ' + (item.finalUrl || item.url || 'unknown'),
+            'Referrer: ' + (item.referrer || 'none'),
+            'MIME: ' + (item.mime || 'unknown'),
+            'Bytes: ' + (Number.isFinite(item.bytesReceived) ? item.bytesReceived : '?') + ' / ' + (Number.isFinite(item.totalBytes) ? item.totalBytes : '?')
+          ].join(' | ');
+          throw new Error(t('downloadInterrupted') + (item.error ? ': ' + item.error : '') + ' | ' + diagnostics);
         }
         await sleep(350);
       }
