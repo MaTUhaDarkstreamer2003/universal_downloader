@@ -2527,7 +2527,8 @@ document.addEventListener('DOMContentLoaded', () => {
           
           const isPixiv = pin.url && pin.url.includes('pximg.net');
           const videoSettings=job?.mediaSettings?.video||getVideoProcessingSettings();
-          const directOriginalVideo=pin.type==='video'&&!pin.fallbackUrl&&getExtension(pin?.url,pin?.type)!=='gif'&&pin.mediaKind!=='ugoira'&&videoSettings.format==='original'&&videoSettings.quality===85&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
+          const isJoyReactorVideo=pin.type==='video'&&/^https?:\/\/(?:www\.)?(?:joyreactor|safereactor|reactor)\.(?:cc|com)\//i.test(pin.pinUrl||'');
+          const directOriginalVideo=pin.type==='video'&&(!pin.fallbackUrl||isJoyReactorVideo)&&getExtension(pin?.url,pin?.type)!=='gif'&&pin.mediaKind!=='ugoira'&&videoSettings.format==='original'&&videoSettings.quality===85&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
           const isGif=getExtension(pin?.url,pin?.type)==='gif';
           const directOriginalGif=isGif&&(videoSettings.format==='original'||videoSettings.format==='gif')&&videoSettings.quality===85&&(videoSettings.disableLimits||(!videoSettings.maxWidth&&!videoSettings.maxHeight&&!videoSettings.maxFileSizeMB));
           const activeImageSettings=job?.mediaSettings?.image||getImageProcessingSettings();
@@ -3077,7 +3078,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (job) job.controllers.add(controller);
     const timeoutId = setTimeout(() => controller.abort(), 30000);
     try {
-      let response = await fetch(url, { credentials: 'omit', cache: 'no-store', signal: controller.signal, ...(referrer ? { referrer, referrerPolicy: 'no-referrer-when-downgrade' } : {}) });
+      const isJoyReactorRequest = /^(?:https?:\/\/)?(?:www\.)?(?:joyreactor|safereactor|reactor)\.(?:cc|com)(?:\/|$)/i.test(referrer);
+      let response = await fetch(url, { credentials: isJoyReactorRequest ? 'include' : 'omit', cache: 'no-store', signal: controller.signal, ...(referrer ? { referrer, referrerPolicy: 'no-referrer-when-downgrade' } : {}) });
       
       if (!response.ok && (response.status === 403 || response.status === 404) && url.includes('pximg.net/img-original/')) {
         const ext = url.endsWith('.jpg') ? '.png' : (url.endsWith('.png') ? '.jpg' : null);
