@@ -3058,7 +3058,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function isRetryableDownloadError(error, url = '') {
     // Keep the permanent-error fast-fail limited to JoyReactor video CDN files.
     // Other sites retain the downloader's usual retry behavior.
-    const isJoyReactorVideo = /^https?:\\/\\/(?:img\\d+\\.)?(?:joyreactor|safereactor|reactor)\\.(?:cc|com)\\/pics\\/post\\/(?:webm|mp4)\\//i.test(String(url));
+    const isJoyReactorVideo = /^https?:\/\/(?:img\d+\.)?(?:joyreactor|safereactor|reactor)\.(?:cc|com)\/pics\/post\/(?:webm|mp4)\//i.test(String(url));
     if (!isJoyReactorVideo) return true;
 
     const message = String(error?.message || error || '');
@@ -3140,7 +3140,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return result;
       } catch (err) {
         lastError = err;
-        if (attempt === attempts || !isRetryableDownloadError(err)) break;
+        if (attempt === attempts || !isRetryableDownloadError(err, url)) break;
         const delay = 700 * Math.pow(2, attempt - 1);
         addLog(`${t('retryLog', {attempt, max: attempts - 1})}: ${err.message}`);
         await sleep(delay);
