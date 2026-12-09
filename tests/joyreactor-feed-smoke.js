@@ -327,7 +327,7 @@ new vm.Script(source, { filename: 'joyreactor_content.js' }).runInContext(contex
   const searchResult = await registeredAdapter.actions.fetchBoardPins();
   assert.equal(searchResult.media.length, 1, 'Search results must be scanned');
   assert.equal(searchResult.media[0].pinId, '105');
-  assert.equal(searchResult.media[0].cropBottomRatio, 0.012, 'JoyReactor still images must request a small bottom crop to remove the site's yellow watermark');
+  assert.equal(searchResult.media[0].cropBottomRatio, 0.012, 'JoyReactor still images must request a small bottom crop to remove the site yellow watermark');
   assert.ok(searchResult.media[0].url.includes('img1.joyreactor.cc/pics/post/full/Asuna-Bunnysuit-5005.webp'), 'Image downloads must preserve the real slug filename while requesting the clean full-resolution CDN variant');
   assert.ok(requests[0].query.includes('me { blockedTags'), 'Search scanning must still load account filters');
   assert.ok(requests[1].query.includes('visiblePost0: node(id:'), 'Search result post data must be resolved through GraphQL');
