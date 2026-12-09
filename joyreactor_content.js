@@ -439,9 +439,12 @@ function collectSingleJoyReactorPlayerMediaUrls(rootDocument, postId, mediaUrlMa
   const urls = [];
   for (const video of Array.from(rootDocument.querySelectorAll('video'))) {
     const sources = Array.from(video.querySelectorAll('source[src]'));
+    // Prefer the browser-resolved URL: source.getAttribute('src') may contain
+    // raw non-ASCII characters, while source.src returns the correctly encoded
+    // absolute URL that the browser actually requests when opening the video.
     const candidates = sources.length
-      ? sources.map(source => source.getAttribute('src') || source.src || '')
-      : [video.getAttribute('src') || video.currentSrc || video.src || ''];
+      ? sources.map(source => source.src || source.getAttribute('src') || '')
+      : [video.currentSrc || video.src || video.getAttribute('src') || ''];
     for (const candidate of candidates) {
       if (candidate && isJoyReactorVideoUrl(candidate) && !urls.includes(candidate)) urls.push(candidate);
     }
